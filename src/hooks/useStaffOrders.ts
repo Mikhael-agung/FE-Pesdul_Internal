@@ -1,21 +1,27 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, unwrap } from "../lib/api";
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../lib/api';
+import type { CashierBoard, KitchenCard, StaffOrder } from '../lib/types';
 
-export function useStaffOrders<T>(url: string) {
-  const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(true);
+// refetchIntervalInBackground default false di react-query: polling berhenti saat tab tidak aktif (PRD bagian 9).
+export const POLL_MS = 5_000;
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    try {
-      setData(unwrap(await api.get(url)));
-    } finally {
-      setLoading(false);
-    }
-  }, [url]);
+export const useCashierBoard = () =>
+  useQuery({
+    queryKey: ['cashier-board'],
+    queryFn: async () => (await api.get('/internal/cashier/board')).data.data as CashierBoard,
+    refetchInterval: POLL_MS,
+  });
 
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-  return { data, loading, refresh };
-}
+export const useKitchenQueue = () =>
+  useQuery({
+    queryKey: ['kitchen-queue'],
+    queryFn: async () => (await api.get('/internal/kitchen/queue')).data.data as KitchenCard[],
+    refetchInterval: POLL_MS,
+  });
+
+export const useStaffOrder = (code: string | null) =>
+  useQuery({
+    queryKey: ['staff-order', code],
+    enabled: !!code,
+    queryFn: async () => (await api.get(`/internal/orders/${code}`)).data.data as StaffOrder,
+  });

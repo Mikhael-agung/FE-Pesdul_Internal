@@ -1,34 +1,58 @@
-import type { StaffOrder } from "../lib/types";
-import { formatRupiah } from "../lib/format";
+import { useStaffOrder } from '../hooks/useStaffOrders';
+import { dateTime, rupiah, spiceLabel } from '../lib/format';
+import { ErrorBox, Loading, Modal, StatusBadge, TypeBadge } from '../components/ui';
 
-export default function OrderDetailModal({
-  order,
-  onClose,
-}: {
-  order: StaffOrder;
-  onClose: () => void;
-}) {
+/** Detail pesanan (FR-15): nama konsumen, item, tipe, status. */
+export default function OrderDetailModal({ code, onClose }: { code: string; onClose: () => void }) {
+  const q = useStaffOrder(code);
+  const o = q.data;
+
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true">
-      <section className="modal">
-        <button type="button" className="modal-close" onClick={onClose}>
-          ×
-        </button>
-        <h2>{order.code}</h2>
-        <p>{order.customer_name}</p>
-        {order.items.map((item) => (
-          <div className="detail-row" key={item.menu_id}>
-            <span>
-              {item.qty}× {item.name}
-            </span>
-            <strong>{formatRupiah(item.qty * item.unit_price)}</strong>
+    <Modal title={code} onClose={onClose}>
+      {q.isLoading && <Loading />}
+      {q.isError && <ErrorBox onRetry={() => q.refetch()} />}
+      {o && (
+        <div className="flex flex-col gap-4">
+          <div>
+            <p className="text-xs text-on-surface-variant">Konsumen</p>
+            <p className="font-headline text-xl font-extrabold">{o.customer_name}</p>
           </div>
-        ))}
-        <div className="detail-total">
-          <span>Total</span>
-          <strong>{formatRupiah(order.total)}</strong>
+          <div className="flex flex-wrap items-center gap-2">
+            <TypeBadge type={o.order_type} large />
+            <StatusBadge status={o.status} />
+          </div>
+          <ul className="divide-y divide-surface-container-high rounded-2xl bg-surface-container-low px-4">
+            {o.items.map((it, i) => (
+              <li key={i} className="flex items-start justify-between gap-3 py-3 text-sm">
+                <div className="min-w-0">
+                  <p className="font-semibold">
+                    {it.qty}× {it.name}
+                    {spiceLabel(it.spice_level) && (
+                      <span className="ml-2 rounded bg-secondary-fixed px-1.5 py-0.5 text-[11px] font-bold text-primary">{spiceLabel(it.spice_level)}</span>
+                    )}
+                  </p>
+                  {it.note && <p className="mt-0.5 text-xs italic text-on-surface-variant">“{it.note}”</p>}
+                </div>
+                <span className="shrink-0 text-on-surface-variant">{rupiah(it.unit_price * it.qty)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="flex items-center justify-between font-headline font-extrabold">
+            <span>Total</span>
+            <span>{rupiah(o.total)}</span>
+          </div>
+          <dl className="grid grid-cols-2 gap-2 text-xs text-on-surface-variant">
+            <div>
+              <dt>Discan</dt>
+              <dd className="font-semibold text-on-surface">{o.scanned_at ? dateTime(o.scanned_at) : '-'}</dd>
+            </div>
+            <div>
+              <dt>Selesai</dt>
+              <dd className="font-semibold text-on-surface">{o.done_at ? dateTime(o.done_at) : '-'}</dd>
+            </div>
+          </dl>
         </div>
-      </section>
-    </div>
+      )}
+    </Modal>
   );
 }

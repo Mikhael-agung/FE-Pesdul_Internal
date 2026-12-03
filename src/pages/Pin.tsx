@@ -1,108 +1,133 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { api, unwrap } from "../lib/api";
+import { useCallback, useEffect, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { useStaff } from '../auth/StaffAuth';
+import { homeFor, parseError } from '../lib/api';
+import { Alert, Icon } from '../components/ui';
+
+const MIN = 4;
+const MAX = 8;
 
 export default function Pin() {
-  const [pin, setPin] = useState("");
-  const [error, setError] = useState("");
-  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
-  const [seconds, setSeconds] = useState(0);
-  const navigate = useNavigate();
+  const { role, loginPin } = useStaff();
+  const nav = useNavigate();
+  const [pin, setPin] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [wait, setWait] = useState(0);
+  const [shake, setShake] = useState(false);
 
   useEffect(() => {
-    if (!lockedUntil) return;
-    const timer = window.setInterval(() => {
-      const left = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000));
-      setSeconds(left);
-      if (!left) setLockedUntil(null);
-    }, 250);
-    return () => window.clearInterval(timer);
-  }, [lockedUntil]);
+    if (wait <= 0) return;
+    const id = setInterval(() => setWait((w) => Math.max(0, w - 1)), 1000);
+    return () => clearInterval(id);
+  }, [wait > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const submit = async () => {
-    if (!pin || lockedUntil) return;
+  const locked = busy || wait > 0;
+
+  const press = useCallback(
+    (d: string) => {
+      if (locked) return;
+      setErr('');
+      setPin((p) => (p.length < MAX ? p + d : p));
+    },
+    [locked],
+  );
+  const del = useCallback(() => {
+    if (locked) return;
+    setPin((p) => p.slice(0, -1));
+  }, [locked]);
+
+  const submit = useCallback(async () => {
+    if (locked || pin.length < MIN) return;
+    setBusy(true);
+    setErr('');
     try {
-      const data = unwrap<{ role: "kasir" | "dapur" | "admin"; token: string }>(
-        await api.post("/internal/auth/pin", { pin }),
-      );
-      localStorage.setItem("pesduls_staff_token", data.token);
-      localStorage.setItem("pesduls_staff_role", data.role);
-      navigate(
-        data.role === "kasir"
-          ? "/kasir"
-          : data.role === "dapur"
-            ? "/dapur"
-            : "/admin",
-      );
-    } catch (err: any) {
-      if (err?.response?.status === 429) {
-        const retry = Number(err.response.headers["retry-after"] || 30);
-        setLockedUntil(Date.now() + retry * 1000);
-        setSeconds(retry);
+      const r = await loginPin(pin);
+      nav(homeFor(r), { replace: true });
+    } catch (x) {
+      const p = parseError(x);
+      setPin('');
+      setShake(true);
+      setTimeout(() => setShake(false), 350);
+      if (p.code === 'TOO_MANY_ATTEMPTS') {
+        setWait(p.retryAfter ?? 60);
+        setErr('Terlalu banyak percobaan.');
+      } else if (p.code === 'PIN_INVALID') {
+        setErr('PIN salah.');
       } else {
-        setError("PIN salah.");
+        setErr(p.message);
       }
+    } finally {
+      setBusy(false);
     }
-  };
+  }, [locked, pin, loginPin, nav]);
 
-  const locked = lockedUntil !== null;
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (/^[0-9]$/.test(e.key)) press(e.key);
+      else if (e.key === 'Backspace') del();
+      else if (e.key === 'Enter') submit();
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [press, del, submit]);
+
+  if (role) return <Navigate to={homeFor(role)} replace />;
+
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+  const keyCls =
+    'flex h-16 items-center justify-center rounded-2xl bg-surface-container-lowest font-headline text-2xl font-extrabold shadow-sm transition-all active:scale-95 active:bg-secondary-fixed disabled:opacity-40 sm:h-20';
+
   return (
-    <main className="pin-page">
-      <section className="pin-card">
-        <div className="brand-mark large">P</div>
-        <h1>PESDULS</h1>
-        <p>Masukkan PIN staf</p>
-        <div className="pin-dots">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <span className={i < pin.length ? "filled" : ""} key={i} />
+    <div className="flex min-h-dvh items-center justify-center p-4">
+      <main className="w-full max-w-xs">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <img src="/logo-icon.svg" alt="" className="mb-3 h-16 w-16 drop-shadow-lg" />
+          <h1 className="font-headline text-2xl font-extrabold tracking-tight">PESDUL'S Internal</h1>
+          <p className="mt-1 text-sm font-semibold text-primary">Masukkan PIN</p>
+        </div>
+
+        <div
+          data-testid="pin-dots"
+          aria-label={`${pin.length} digit dimasukkan`}
+          className={`mb-4 flex h-6 items-center justify-center gap-3 ${shake ? 'shake' : ''}`}
+        >
+          {Array.from({ length: Math.max(MIN, pin.length) }).map((_, i) => (
+            <span key={i} className={`h-3.5 w-3.5 rounded-full transition-colors ${i < pin.length ? 'bg-primary' : 'bg-outline-variant'}`} />
           ))}
         </div>
-        {error && (
-          <div className="error-text" role="alert">
-            {error}
-          </div>
-        )}
-        {locked && (
-          <div className="error-text">Coba lagi dalam {seconds} detik</div>
-        )}
-        <div className="keypad">
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-            <button
-              type="button"
-              key={n}
-              disabled={locked}
-              onClick={() => setPin((v) => (v.length < 6 ? v + n : v))}
-            >
-              {n}
+
+        <div className="mb-3 min-h-10">
+          {err && (
+            <Alert>
+              {err}
+              {wait > 0 && ` Coba lagi dalam ${wait} detik.`}
+            </Alert>
+          )}
+        </div>
+
+        <div className="grid grid-cols-3 gap-3">
+          {keys.map((k) => (
+            <button key={k} onClick={() => press(k)} disabled={locked} className={keyCls}>
+              {k}
             </button>
           ))}
-          <button type="button" disabled={locked} onClick={() => setPin("")}>
-            C
+          <button onClick={del} disabled={locked} aria-label="Hapus" className={keyCls}>
+            <Icon name="backspace" size={26} />
           </button>
-          <button
-            type="button"
-            disabled={locked}
-            onClick={() => setPin((v) => (v.length < 6 ? v + "0" : v))}
-          >
+          <button onClick={() => press('0')} disabled={locked} className={keyCls}>
             0
           </button>
           <button
-            type="button"
-            disabled={locked}
-            onClick={() => setPin((v) => v.slice(0, -1))}
+            onClick={submit}
+            disabled={locked || pin.length < MIN}
+            aria-label="Masuk"
+            className="flex h-16 items-center justify-center rounded-2xl bg-primary text-on-primary shadow-sm transition-all active:scale-95 disabled:opacity-40 sm:h-20"
           >
-            ⌫
+            <Icon name={busy ? 'progress_activity' : 'login'} size={26} />
           </button>
         </div>
-        <button
-          className="primary wide"
-          type="button"
-          disabled={locked || !pin}
-          onClick={submit}
-        >
-          Masuk
-        </button>
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }
