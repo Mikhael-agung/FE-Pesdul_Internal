@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-headline: "Plus Jakarta Sans", sans-serif;
-  --font-body: Inter, sans-serif;
+  --font-headline: "Plus Jakarta Sans Variable", sans-serif;
+  --font-body: "Inter Variable", sans-serif;
   --color-primary: #a23a00;
   --color-primary-container: #cb4a00;
   --color-on-primary: #ffffff;
@@ -39,8 +39,17 @@ body {
 }
 
 @keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-8px); }
-  75% { transform: translateX(8px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-8px);
+  }
+  75% {
+    transform: translateX(8px);
+  }
 }
-.shake { animation: shake 0.3s; }
+.shake {
+  animation: shake 0.3s;
+}

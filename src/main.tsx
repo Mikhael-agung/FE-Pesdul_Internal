@@ -4,6 +4,10 @@ import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StaffAuthProvider } from './auth/StaffAuth';
 import App from './App';
+import 'material-symbols/outlined.css';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/plus-jakarta-sans';
+import './index.css';
 import './index.css';
 
 const qc = new QueryClient({

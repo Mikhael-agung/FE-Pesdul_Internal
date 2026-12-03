@@ -27,8 +27,8 @@ export function StaffShell() {
                             aria-label="Perbarui"
                             className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-on-surface-variant hover:bg-surface-container-high"
                         >
-                            <span className={fetching ? 'animate-spin' : ''}>
-                                <Icon name="refresh" />
+                            <span className={`flex h-5 w-5 items-center justify-center ${fetching ? 'animate-spin' : ''}`}>
+                                <Icon name="sync" />
                             </span>
                             <span className="hidden sm:inline">Perbarui</span>
                         </button>
