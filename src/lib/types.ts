@@ -1,56 +1,77 @@
-import type { ActivityAction, OrderStatus, OrderType, StaffRole } from './types';
+export type OrderType = 'dine_in' | 'takeaway';
+export type OrderStatus = 'pending_payment' | 'paid' | 'cooking' | 'done' | 'picked_up' | 'expired';
+export type StaffRole = 'kasir' | 'dapur' | 'admin';
 
-const idr = new Intl.NumberFormat('id-ID');
-export const rupiah = (n: number) => `Rp ${idr.format(n)}`;
+export type Category = { id: number; name: string };
 
-export const typeLabel = (t: OrderType) => (t === 'dine_in' ? 'Makan di Tempat' : 'Takeaway');
-
-export const STATUS_LABEL: Record<OrderStatus, string> = {
-  pending_payment: 'Menunggu pembayaran',
-  paid: 'Dibayar',
-  cooking: 'Dimasak',
-  done: 'Selesai',
-  picked_up: 'Diambil',
-  expired: 'Kedaluwarsa',
+export type OrderItem = {
+  menu_id: number;
+  name: string;
+  qty: number;
+  unit_price: number;
+  spice_level: number | null;
+  note: string | null;
 };
 
-export const ROLE_LABEL: Record<StaffRole, string> = {
-  kasir: 'Kasir',
-  dapur: 'Dapur',
-  admin: 'Admin',
+export type StaffOrderSummary = {
+  code: string;
+  customer_name: string;
+  order_type: OrderType;
+  status: OrderStatus;
+  scanned_at: string | null;
+  done_at: string | null;
 };
 
-export const ACTION_LABEL: Record<ActivityAction, string> = {
-  login_pin: 'Login PIN',
-  scan: 'Scan pesanan',
-  complete: 'Pesanan selesai',
-  pickup: 'Pesanan diambil',
-  update_stock: 'Ubah stok',
-  update_menu: 'Ubah menu',
-  update_category: 'Ubah kategori',
-  update_dine_in_full: 'Ubah penanda penuh',
+export type StaffOrder = StaffOrderSummary & { total: number; items: OrderItem[] };
+
+export type KitchenCard = {
+  code: string;
+  order_type: OrderType;
+  scanned_at: string;
+  items: OrderItem[];
 };
 
-const tz = 'Asia/Jakarta';
+export type CashierBoard = { cooking: StaffOrderSummary[]; done: StaffOrderSummary[] };
 
-export const dateTime = (iso: string) =>
-  new Date(iso).toLocaleString('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: tz,
-  });
-
-export const timeOnly = (iso: string) =>
-  new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: tz });
-
-/** "5 mnt" / "1 j 5 mnt" sejak waktu iso */
-export const elapsed = (iso: string, now = Date.now()) => {
-  const m = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000));
-  if (m < 1) return 'baru saja';
-  if (m < 60) return `${m} mnt`;
-  return `${Math.floor(m / 60)} j ${m % 60} mnt`;
+export type AdminMenu = {
+  id: number;
+  name: string;
+  price: number;
+  image_url: string;
+  category: Category | null;
+  has_spice_level: boolean;
+  spice_levels: number[];
+  stock_remaining: number;
+  is_available: boolean;
+  is_active: boolean;
+  has_photo: boolean;
 };
 
-export const spiceLabel = (l: number | null) => (l ? `Level ${l}` : null);
+export type StockRow = { menu_id: number; name: string; stock: number; sold: number; remaining: number };
+
+export type RevenuePeriod = 'daily' | 'weekly' | 'monthly';
+export type RevenueReport = {
+  summary: { total_revenue: number; total_orders: number };
+  series: { label: string; revenue: number; orders: number }[];
+};
+
+export type ActivityAction =
+  | 'login_pin'
+  | 'scan'
+  | 'complete'
+  | 'pickup'
+  | 'update_stock'
+  | 'update_menu'
+  | 'update_category'
+  | 'update_dine_in_full';
+
+export type ActivityLog = {
+  id: number;
+  role: StaffRole;
+  action: ActivityAction;
+  target: string | null;
+  detail: Record<string, unknown> | null;
+  created_at: string;
+};
+
+export type PageMeta = { current_page: number; per_page: number; total: number; last_page: number };
