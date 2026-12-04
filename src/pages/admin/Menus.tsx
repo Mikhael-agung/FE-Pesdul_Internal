@@ -15,13 +15,14 @@ const MAX_PHOTO = 2 * 1024 * 1024;
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** Multipart: Laravel butuh POST + _method=PATCH untuk ubah (lihat spec). Boolean dikirim '1'/'0'. */
-function toForm(f: { name: string; price: string; category_id: string; is_active: boolean; has_spice_level: boolean }, photo: File | null, removePhoto: boolean, edit: boolean) {
+function toForm(f: { name: string; price: string; category_id: string; is_active: boolean; has_spice_level: boolean, description?: string }, photo: File | null, removePhoto: boolean, edit: boolean) {
   const fd = new FormData();
   fd.append('name', f.name.trim());
   fd.append('price', f.price);
   fd.append('category_id', f.category_id);
   fd.append('is_active', f.is_active ? '1' : '0');
   fd.append('has_spice_level', f.has_spice_level ? '1' : '0');
+  if (f.description !== undefined) fd.append('description', f.description.trim());
   if (photo) fd.append('photo', photo);
   if (edit) {
     fd.append('_method', 'PATCH');
@@ -38,6 +39,7 @@ function MenuForm({ menu, cats, onClose }: { menu: AdminMenu | null; cats: Categ
     category_id: menu?.category ? String(menu.category.id) : cats[0] ? String(cats[0].id) : '',
     is_active: menu?.is_active ?? true,
     has_spice_level: menu?.has_spice_level ?? false,
+    description: menu?.description ?? '',
   });
   const [photo, setPhoto] = useState<File | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
@@ -105,6 +107,13 @@ function MenuForm({ menu, cats, onClose }: { menu: AdminMenu | null; cats: Categ
             {fe('category_id') && <span className="text-xs font-normal text-error">{fe('category_id')}</span>}
           </label>
         </div>
+
+        <label className={lbl}>
+          Deskripsi
+          <textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} rows={3} maxLength={300} className={inputCls} />
+          <span className="text-xs font-normal text-on-surface-variant">{f.description.length}/300</span>
+          {fe('description') && <span className="text-xs font-normal text-error">{fe('description')}</span>}
+        </label>
 
         <div className="flex items-center gap-3">
           <img src={preview} alt="" className="h-20 w-20 rounded-xl bg-surface-container-low object-cover" />
