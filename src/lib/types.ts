@@ -22,7 +22,14 @@ export type StaffOrderSummary = {
     done_at: string | null;
 };
 
-export type StaffOrder = StaffOrderSummary & { total: number; items: OrderItem[] };
+export type StaffOrder = StaffOrderSummary &
+{
+    total: number;
+    items: OrderItem[]
+    payment_method: 'cash' | 'qris' | 'va';
+    requires_payment?: boolean; 
+    amount_due?: number;
+};
 
 export type KitchenCard = {
     code: string;

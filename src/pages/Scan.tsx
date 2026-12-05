@@ -12,7 +12,7 @@ type Ref = { qr_token: string } | { code: string };
 /** I-03: lookup (pratinjau) -> konfirmasi scan. Lookup tidak mengubah status. */
 export default function Scan() {
     const [params] = useSearchParams();
-    const qc = useQueryClient();
+    const queryClient = useQueryClient();
     const [ref, setRef] = useState<Ref | null>(null);
     const [preview, setPreview] = useState<StaffOrder | null>(null);
     const [err, setErr] = useState('');
@@ -20,18 +20,18 @@ export default function Scan() {
     const [manual, setManual] = useState(params.get('code') ?? '');
     const [accepted, setAccepted] = useState<StaffOrder | null>(null);
     const busyLookup = useRef(false);
-    const lastScan = useRef({ v: '', t: 0 });
+    const lastScan = useRef({ value: '', timestamp: 0 });
 
     const lookup = useMutation({
-        mutationFn: async (r: Ref) => (await api.get('/internal/orders/lookup', { params: r })).data.data as StaffOrder,
-        onSuccess: (o, r) => {
-            setPreview(o);
-            setRef(r);
+        mutationFn: async (orderRef: Ref) => (await api.get('/internal/orders/lookup', { params: orderRef })).data.data as StaffOrder,
+        onSuccess: (foundOrder, orderRef) => {
+            setPreview(foundOrder);
+            setRef(orderRef);
             setErr('');
         },
-        onError: (e) => {
+        onError: (error) => {
             setPreview(null);
-            setErr(friendlyError(e));
+            setErr(friendlyError(error));
         },
         onSettled: () => {
             busyLookup.current = false;
@@ -39,30 +39,29 @@ export default function Scan() {
     });
 
     const confirm = useMutation({
-        mutationFn: async (r: Ref) => (await api.post('/internal/orders/scan', r)).data.data as StaffOrder,
-        onSuccess: (o) => {
-            setAccepted(o);
+        mutationFn: async ({ orderRef, isPaymentReceived }: { orderRef: Ref; isPaymentReceived: boolean }) =>
+            (await api.post('/internal/orders/scan', isPaymentReceived ? { ...orderRef, payment_received: true } : orderRef)).data.data as StaffOrder,
+        onSuccess: (acceptedOrder) => {
+            setAccepted(acceptedOrder);
             setPreview(null);
             setErr('');
-            qc.invalidateQueries({ queryKey: ['cashier-board'] });
+            queryClient.invalidateQueries({ queryKey: ['cashier-board'] });
         },
-        onError: (e) => {
-            setPreview(null);
-            setErr(friendlyError(e));
-        },
+        // Tetap di pratinjau supaya kasir lihat alasan gagal, bukan terlempar ke kamera.
+        onError: (error) => setErr(friendlyError(error)),
     });
 
-    const doLookup = (r: Ref) => {
+    const doLookup = (orderRef: Ref) => {
         if (busyLookup.current) return;
         busyLookup.current = true;
         setAccepted(null);
-        lookup.mutate(r);
+        lookup.mutate(orderRef);
     };
 
     // Kode dari papan kasir (?code=) langsung dicari sekali.
     useEffect(() => {
-        const c = params.get('code');
-        if (c) doLookup({ code: c });
+        const codeFromBoard = params.get('code');
+        if (codeFromBoard) doLookup({ code: codeFromBoard });
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     const reset = () => {
@@ -73,10 +72,10 @@ export default function Scan() {
         setManual('');
     };
 
-    const submitManual = (e: FormEvent) => {
-        e.preventDefault();
-        const c = manual.trim().toUpperCase();
-        if (c) doLookup({ code: c });
+    const submitManual = (submitEvent: FormEvent) => {
+        submitEvent.preventDefault();
+        const manualCode = manual.trim().toUpperCase();
+        if (manualCode) doLookup({ code: manualCode });
     };
 
     const scanning = !preview && !accepted;
@@ -107,17 +106,17 @@ export default function Scan() {
                                     constraints={{ facingMode: 'environment' }}
                                     formats={['qr_code']}
                                     onScan={(codes) => {
-                                        const v = codes[0]?.rawValue;
-                                        if (!v) return;
+                                        const scannedValue = codes[0]?.rawValue;
+                                        if (!scannedValue) return;
                                         // QR yang sama tetap di depan kamera: jangan kirim ulang tiap frame.
                                         const now = Date.now();
-                                        if (v === lastScan.current.v && now - lastScan.current.t < 4000) return;
-                                        lastScan.current = { v, t: now };
-                                        doLookup({ qr_token: v });
+                                        if (scannedValue === lastScan.current.value && now - lastScan.current.timestamp < 4000) return;
+                                        lastScan.current = { value: scannedValue, timestamp: now };
+                                        doLookup({ qr_token: scannedValue });
                                     }}
-                                    onError={(e) => {
+                                    onError={(cameraError) => {
                                         setCamErr(
-                                            e.kind === 'permission-denied'
+                                            cameraError.kind === 'permission-denied'
                                                 ? 'Akses kamera ditolak. Izinkan kamera di browser, atau pakai kode manual di bawah.'
                                                 : 'Kamera tidak bisa dibuka. Pakai kode manual di bawah.',
                                         );
@@ -136,7 +135,7 @@ export default function Scan() {
                             <input
                                 id="manual-code"
                                 value={manual}
-                                onChange={(e) => setManual(e.target.value)}
+                                onChange={(changeEvent) => setManual(changeEvent.target.value)}
                                 placeholder="PSD-251025-0007"
                                 className={inputCls}
                                 autoCapitalize="characters"
@@ -157,25 +156,36 @@ export default function Scan() {
                     </div>
                     <TypeBadge type={preview.order_type} large />
                     <ul className="divide-y divide-surface-container-high rounded-2xl bg-surface-container-low px-4">
-                        {preview.items.map((it, i) => (
-                            <li key={i} className="py-3 text-sm">
+                        {preview.items.map((orderItem, itemIndex) => (
+                            <li key={itemIndex} className="py-3 text-sm">
                                 <p className="font-semibold">
-                                    {it.qty}× {it.name}
-                                    {spiceLabel(it.spice_level) && (
-                                        <span className="ml-2 rounded bg-secondary-fixed px-1.5 py-0.5 text-[11px] font-bold text-primary">{spiceLabel(it.spice_level)}</span>
+                                    {orderItem.qty}× {orderItem.name}
+                                    {spiceLabel(orderItem.spice_level) && (
+                                        <span className="ml-2 rounded bg-secondary-fixed px-1.5 py-0.5 text-[11px] font-bold text-primary">{spiceLabel(orderItem.spice_level)}</span>
                                     )}
                                 </p>
-                                {it.note && <p className="mt-0.5 text-xs italic text-on-surface-variant">“{it.note}”</p>}
+                                {orderItem.note && <p className="mt-0.5 text-xs italic text-on-surface-variant">“{orderItem.note}”</p>}
                             </li>
                         ))}
                     </ul>
-                    <p className="text-right font-headline font-extrabold">{rupiah(preview.total)}</p>
+                    {preview.requires_payment ? (
+                        <div className="rounded-2xl bg-secondary-fixed p-4 text-center" data-testid="scan-amount-due">
+                            <p className="text-xs text-on-surface-variant">Bayar di kasir. Terima pembayaran:</p>
+                            <p className="font-headline text-2xl font-extrabold">{rupiah(preview.amount_due ?? preview.total)}</p>
+                        </div>
+                    ) : (
+                        <p className="text-right font-headline font-extrabold">{rupiah(preview.total)}</p>
+                    )}
                     <div className="grid grid-cols-2 gap-2">
                         <button onClick={reset} className={btnGhost} disabled={confirm.isPending}>
                             Batal
                         </button>
-                        <button onClick={() => confirm.mutate(ref)} className={btnPrimary} disabled={confirm.isPending}>
-                            {confirm.isPending ? 'Memproses...' : 'Konfirmasi, kirim ke dapur'}
+                        <button
+                            onClick={() => confirm.mutate({ orderRef: ref, isPaymentReceived: !!preview.requires_payment })}
+                            className={btnPrimary}
+                            disabled={confirm.isPending}
+                        >
+                            {confirm.isPending ? 'Memproses...' : preview.requires_payment ? 'Uang diterima, kirim ke dapur' : 'Konfirmasi, kirim ke dapur'}
                         </button>
                     </div>
                 </div>
