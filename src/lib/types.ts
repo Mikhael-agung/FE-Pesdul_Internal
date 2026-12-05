@@ -26,7 +26,7 @@ export type StaffOrder = StaffOrderSummary &
 {
     total: number;
     items: OrderItem[]
-    payment_method: 'cash' | 'qris' | 'va';
+    payment_method?: 'cash' | 'qris' | 'va';
     requires_payment?: boolean; 
     amount_due?: number;
 };
