@@ -24,4 +24,5 @@ export const useStaffOrder = (code: string | null) =>
     queryKey: ['staff-order', code],
     enabled: !!code,
     queryFn: async () => (await api.get(`/internal/orders/${code}`)).data.data as StaffOrder,
+    refetchInterval: POLL_MS,
   });

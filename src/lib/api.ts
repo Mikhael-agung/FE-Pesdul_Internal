@@ -7,6 +7,7 @@ export const ROLE_KEY = 'pesduls_staff_role';
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? '/api/v1',
   headers: { Accept: 'application/json' },
+  timeout: 15_000,
 });
 
 export const homeFor = (role: StaffRole | null) =>
@@ -25,9 +26,13 @@ api.interceptors.response.use(
     const status = e.response?.status;
     const code = e.response?.data?.code;
     if (status === 401 && !url.startsWith('/internal/auth/pin')) {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(ROLE_KEY);
-      window.location.href = '/pin';
+      const authorizationHeader = e.config?.headers?.Authorization;
+      const tokenSentByFailedRequest = authorizationHeader ? String(authorizationHeader).replace(/^Bearer\s+/i,'') : null;
+      if (tokenSentByFailedRequest  === localStorage.getItem(TOKEN_KEY)) {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(ROLE_KEY);
+        window.location.href = '/pin';
+      }
     } else if (status === 403 && code === 'ROLE_FORBIDDEN') {
       window.location.href = homeFor(localStorage.getItem(ROLE_KEY) as StaffRole | null);
     }

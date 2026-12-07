@@ -30,14 +30,17 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
     };
 
     const logout = async () => {
+        const tokenAtLogout = localStorage.getItem(TOKEN_KEY);
         try {
             await api.post('/internal/auth/logout');
         } catch {
             /* token mungkin sudah tidak berlaku; tetap keluar */
         } finally {
-            localStorage.removeItem(TOKEN_KEY);
-            localStorage.removeItem(ROLE_KEY);
-            setRole(null);
+            if(localStorage.getItem(TOKEN_KEY) === tokenAtLogout) {
+                localStorage.removeItem(TOKEN_KEY);
+                localStorage.removeItem(ROLE_KEY);
+                setRole(null);
+            }
         }
     };
 
