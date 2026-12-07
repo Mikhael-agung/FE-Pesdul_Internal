@@ -63,13 +63,18 @@ export default function Pin() {
     }, [locked, pin, loginPin, nav]);
 
     useEffect(() => {
-        const k = (e: KeyboardEvent) => {
-            if (/^[0-9]$/.test(e.key)) press(e.key);
-            else if (e.key === 'Backspace') del();
-            else if (e.key === 'Enter') submit();
+        const handleKeyDown = (keyboardEvent: KeyboardEvent) => {
+            if (/^[0-9]$/.test(keyboardEvent.key)) press(keyboardEvent.key);
+            else if (keyboardEvent.key === 'Backspace') del();
+            else if (keyboardEvent.key === 'Enter') {
+                // Enter pada tombol keypad yang sedang fokus tetap menekan tombol itu (perilaku bawaan browser).
+                const focusedElement = document.activeElement;
+                if (focusedElement instanceof HTMLElement && focusedElement.closest('[data-keypad]')) return;
+                submit();
+            }
         };
-        window.addEventListener('keydown', k);
-        return () => window.removeEventListener('keydown', k);
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
     }, [press, del, submit]);
 
     if (role) return <Navigate to={homeFor(role)} replace />;
@@ -106,7 +111,7 @@ export default function Pin() {
                     )}
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div data-keypad className="grid grid-cols-3 gap-3">
                     {keys.map((k) => (
                         <button key={k} onClick={() => press(k)} disabled={locked} className={keyCls}>
                             {k}

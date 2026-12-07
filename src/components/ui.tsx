@@ -1,6 +1,7 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type ReactNode, useRef } from 'react';
 import type { OrderStatus, OrderType } from '../lib/types';
 import { STATUS_LABEL, typeLabel } from '../lib/format';
+import { createPortal } from 'react-dom';
 
 export const btnPrimary =
     'inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-headline text-sm font-bold text-on-primary shadow-sm transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50';
@@ -89,6 +90,11 @@ export function Alert({ children, tone = 'error' }: { children: ReactNode; tone?
     );
 }
 
+const FOCUSABLE_SELECTORS =
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+
+
 export function Modal({
     title,
     onClose,
@@ -100,20 +106,68 @@ export function Modal({
     children: ReactNode;
     wide?: boolean;
 }) {
-    useEffect(() => {
-        const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-        window.addEventListener('keydown', k);
-        return () => window.removeEventListener('keydown', k);
-    }, [onClose]);
 
-    return (
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const onCloseRef = useRef(onClose);
+    useEffect(() => {
+        onCloseRef.current = onClose;
+    });
+
+    // Buka: fokus masuk ke dialog dan konten belakang dibuat inert. Tutup: fokus kembali ke elemen semula.
+    useEffect(() => {
+        const previouslyFocusedElement = document.activeElement as HTMLElement | null;
+        const appRoot = document.getElementById('root');
+        const wasAlreadyInert = appRoot?.hasAttribute('inert') ?? false;
+        appRoot?.setAttribute('inert', '');
+        dialogRef.current?.focus();
+        return () => {
+            if (!wasAlreadyInert) appRoot?.removeAttribute('inert');
+            previouslyFocusedElement?.focus();
+        };
+    }, []);
+
+    // Escape menutup; Tab dan Shift+Tab berputar di dalam dialog.
+    useEffect(() => {
+        const handleKeyDown = (keyboardEvent: KeyboardEvent) => {
+            if (keyboardEvent.key === 'Escape') {
+                onCloseRef.current();
+                return;
+            }
+            if (keyboardEvent.key !== 'Tab') return;
+            const dialog = dialogRef.current;
+            if (!dialog) return;
+            const focusableElements = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTORS));
+            if (focusableElements.length === 0) {
+                keyboardEvent.preventDefault();
+                dialog.focus();
+                return;
+            }
+            const firstElement = focusableElements[0];
+            const lastElement = focusableElements[focusableElements.length - 1];
+            const activeElement = document.activeElement;
+            if (keyboardEvent.shiftKey && (activeElement === firstElement || activeElement === dialog)) {
+                keyboardEvent.preventDefault();
+                lastElement.focus();
+            } else if (!keyboardEvent.shiftKey && activeElement === lastElement) {
+                keyboardEvent.preventDefault();
+                firstElement.focus();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, []);
+
+
+    return createPortal(
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={onClose}>
             <div
+                ref={dialogRef}
                 role="dialog"
+                aria-modal="true"
                 aria-label={title}
-                onClick={(e) => e.stopPropagation()}
-                className={`max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl bg-surface-container-lowest p-5 shadow-xl sm:rounded-3xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'
-                    }`}
+                tabIndex={-1}
+                onClick={(clickEvent) => clickEvent.stopPropagation()}
+                className={`max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl bg-surface-container-lowest p-5 shadow-xl focus:outline-none sm:rounded-3xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}
             >
                 <div className="mb-4 flex items-center justify-between gap-3">
                     <h2 className="font-headline text-lg font-extrabold">{title}</h2>
@@ -123,9 +177,11 @@ export function Modal({
                 </div>
                 {children}
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 }
+
 
 export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
     return (
