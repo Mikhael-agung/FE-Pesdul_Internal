@@ -57,17 +57,21 @@ test('Super Admin: ganti nama, warna, dan logo usaha langsung terpasang', async 
     await page.route(`${API}/internal/company`, (r) => {
         expect(r.request().method()).toBe('POST');
         sent = r.request().postDataBuffer()!.toString('latin1');
-        return r.fulfill(ok({ name: 'Kopi Senja', slug: 'pesdul', logo_url: null, primary_color: '#ffd400' }));
+        return r.fulfill(ok({ name: 'Kopi Senja', tagline: 'Kopi enak, harga pas', slug: 'pesdul', logo_url: null, primary_color: '#ffd400' }));
     });
     await page.goto('/admin/usaha');
     await page.getByLabel('Nama usaha').fill('Kopi Senja');
+    const customer = page.getByRole('region', { name: 'Pratinjau aplikasi pelanggan' });
+    await expect(customer).toContainText('Pesan Dulu Bebas Antre');
+    await page.getByLabel('Slogan (opsional)').fill(' Kopi enak, harga pas ');
+    await expect(customer).toContainText('Kopi enak, harga pas');
     await page.getByLabel('Warna usaha').fill('kuning');
     await expect(page.getByRole('button', { name: 'Simpan' })).toBeDisabled();
     await page.getByLabel('Warna usaha').fill('#FFD400');
     await page.getByLabel('Logo (opsional)').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('png') });
     await page.getByRole('button', { name: 'Simpan' }).click();
     await expect(page.getByText('Tersimpan')).toBeVisible();
-    for (const part of ['name="_method"\r\n\r\nPATCH', 'Kopi Senja', '#ffd400', 'filename="logo.png"']) expect(sent).toContain(part);
+    for (const part of ['name="_method"\r\n\r\nPATCH', 'Kopi Senja', 'name="tagline"\r\n\r\nKopi enak, harga pas\r\n', '#ffd400', 'filename="logo.png"']) expect(sent).toContain(part);
 
     await expect(page.getByRole('complementary')).toContainText('Kopi Senja');
     // Kuning terlalu terang untuk teks putih, jadi teks tombol harus gelap.
@@ -76,4 +80,20 @@ test('Super Admin: ganti nama, warna, dan logo usaha langsung terpasang', async 
     await expect.poll(colors).toEqual(['rgb(255, 212, 0)', 'rgb(26, 33, 38)']);
     await page.reload();
     await expect(page.getByRole('complementary')).toContainText('Kopi Senja');
+});
+
+test('Super Admin: slogan hanya dikirim kalau diubah', async ({ page }) => {
+    await seed(page, 'super_admin');
+    await page.route(`${API}/internal/branches`, (r) => r.fulfill(ok(branches)));
+    let sent = '';
+    await page.route(`${API}/internal/company`, (r) => {
+        sent = r.request().postDataBuffer()!.toString('latin1');
+        return r.fulfill(ok({ name: 'Kopi Senja', tagline: null, slug: 'pesdul', logo_url: null, primary_color: null }));
+    });
+    await page.goto('/admin/usaha');
+    await page.getByLabel('Nama usaha').fill('Kopi Senja');
+    await page.getByRole('button', { name: 'Simpan' }).click();
+    await expect(page.getByText('Tersimpan')).toBeVisible();
+    expect(sent).toContain('Kopi Senja');
+    expect(sent).not.toContain('tagline');
 });

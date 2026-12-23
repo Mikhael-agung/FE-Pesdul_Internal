@@ -2,7 +2,7 @@ export type OrderType = 'dine_in' | 'takeaway';
 export type OrderStatus = 'pending_payment' | 'paid' | 'cooking' | 'done' | 'picked_up' | 'expired';
 export type StaffRole = 'kasir' | 'dapur' | 'admin' | 'super_admin';
 
-export type Company = { name: string; slug: string; logo_url: string | null; primary_color: string | null };
+export type Company = { name: string; tagline?: string | null; slug: string; logo_url: string | null; primary_color: string | null };
 
 export type Employee = {
     id: string;
@@ -10,6 +10,8 @@ export type Employee = {
     role: StaffRole;
     employee_code: string | null;
     must_change_pin: boolean;
+    /** Terisi selama pemilik usaha baru belum memverifikasi emailnya. */
+    email_to_verify?: string | null;
     branch: { id: string; code: string; name: string } | null;
     company: Company;
 };

@@ -1,10 +1,13 @@
-import type { Employee, StaffRole } from './types';
+import type { Company, Employee, StaffRole } from './types';
 
 export const TOKEN_KEY = 'pesduls_staff_token';
 const STAFF_KEY = 'pesduls_staff';
 const COMPANY_KEY = 'pesduls_company';
+const RECENT_KEY = 'pesduls_recent_companies';
+const RECENT_MAX = 5;
 const BRANCH_KEY = 'pesduls_branch';
-const DEFAULT_COMPANY = 'pesdul';
+/** Usaha utama. Perangkat baru membuka halaman login usaha ini. */
+export const DEFAULT_COMPANY = 'pesdul';
 
 const HOME: Record<StaffRole, string> = { kasir: '/kasir', dapur: '/dapur', admin: '/admin', super_admin: '/admin' };
 export const homeFor = (role: StaffRole) => HOME[role];
@@ -33,3 +36,16 @@ export const saveBranch = (code: string | null) =>
 
 export const rememberCompany = (slug: string) => localStorage.setItem(COMPANY_KEY, slug);
 export const loginPath = () => `/${localStorage.getItem(COMPANY_KEY) ?? DEFAULT_COMPANY}/login`;
+
+type RecentCompany = Pick<Company, 'slug' | 'name'>;
+/** Usaha yang pernah login atau halaman loginnya pernah dibuka di perangkat ini, yang terbaru di atas. */
+export function readRecentCompanies(): RecentCompany[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+    return Array.isArray(saved) ? saved.filter((c) => typeof c?.slug === 'string' && typeof c?.name === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+export const addRecentCompany = ({ slug, name }: RecentCompany) =>
+  localStorage.setItem(RECENT_KEY, JSON.stringify([{ slug, name }, ...readRecentCompanies().filter((c) => c.slug !== slug)].slice(0, RECENT_MAX)));

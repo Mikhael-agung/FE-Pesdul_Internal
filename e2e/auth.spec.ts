@@ -35,6 +35,18 @@ test('kode dan PIN salah lalu benar → dashboard sesuai role', async ({ page })
     expect(sent[1]).toEqual({ body: { employee_code: '012602', pin: '482915' }, company: 'pesdul' });
 });
 
+test('pesan PIN salah tidak menggeser keypad', async ({ page }) => {
+    await page.route(`${API}/internal/auth/pin`, (r) => r.fulfill(fail(401, 'PIN_INVALID')));
+    await page.goto('/pesdul/login');
+    const key = page.getByRole('button', { name: '5', exact: true });
+    await key.click();
+    const before = await key.boundingBox();
+    await page.getByRole('button', { name: 'Hapus' }).click();
+    await loginWithPin(page, '012602', '1234');
+    await expect(page.getByText('Kode karyawan atau PIN salah.')).toBeVisible();
+    await expect.poll(async () => (await key.boundingBox())?.y).toBe(before?.y);
+});
+
 test('login lewat keyboard', async ({ page }) => {
     let body: unknown;
     await page.route(`${API}/internal/auth/pin`, (r) => {
@@ -159,4 +171,46 @@ test('role salah → dialihkan ke halamannya', async ({ page }) => {
     await page.route(`${API}/internal/kitchen/queue`, (r) => r.fulfill(ok([])));
     await page.goto('/admin');
     await expect(page).toHaveURL(/\/dapur$/);
+});
+
+test('ganti usaha: dari daftar perangkat atau dengan mengetik alamatnya', async ({ page }) => {
+    const names: Record<string, string> = { pesdul: 'BiCopis', gacoan: 'Gacoan King' };
+    await page.route(`${API}/companies/*`, (r) => {
+        const slug = r.request().url().split('/').pop()!;
+        return r.fulfill(names[slug] ? ok({ name: names[slug], slug, logo_url: null, primary_color: null }) : fail(404, 'COMPANY_NOT_FOUND'));
+    });
+    await page.goto('/gacoan/login');
+    await expect(page.getByText('Gacoan King')).toBeVisible();
+    await page.getByRole('link', { name: 'Ganti usaha' }).click();
+
+    // Usaha utama tampil walaupun belum pernah dibuka di perangkat ini.
+    await expect(page.getByRole('listitem')).toHaveText([/Gacoan King/, /BiCopis/]);
+    const address = page.getByLabel('Usaha lain');
+    await address.fill('tidak-ada');
+    await page.getByRole('button', { name: 'Lanjut' }).click();
+    await expect(page.getByText('Usaha tidak ditemukan. Periksa lagi alamatnya.')).toBeVisible();
+    await address.fill('dua kata');
+    await expect(page.getByRole('button', { name: 'Lanjut' })).toBeDisabled();
+    await address.fill('http://localhost:5174/Pesdul/login');
+    await page.getByRole('button', { name: 'Lanjut' }).click();
+    await expect(page).toHaveURL(/\/pesdul\/login$/);
+    await expect(page.getByText('BiCopis')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Ganti usaha' }).click();
+    await expect(page.getByRole('listitem')).toHaveText([/BiCopis/, /Gacoan King/]);
+    await page.getByRole('link', { name: 'Gacoan King' }).click();
+    await expect(page).toHaveURL(/\/gacoan\/login$/);
+    await expect(page.getByRole('banner')).toContainText('Gacoan King');
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/gacoan\/login$/);
+});
+
+test('usaha yang sedang login masuk daftar Ganti usaha setelah keluar', async ({ page }) => {
+    await seed(page, 'super_admin', { company: { name: 'BiCopis', slug: 'pesdul', logo_url: null, primary_color: null } });
+    await page.goto('/admin/usaha');
+    await expect(page.getByLabel('Nama usaha')).toBeVisible();
+    await page.evaluate(() => ['pesduls_staff', 'pesduls_staff_token'].forEach((key) => localStorage.removeItem(key)));
+
+    await page.goto('/ganti-usaha');
+    await expect(page.getByRole('listitem')).toHaveText([/BiCopis/]);
 });

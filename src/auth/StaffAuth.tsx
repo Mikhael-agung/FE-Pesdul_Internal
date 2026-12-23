@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
-import { clearSession, readBranch, readStaff, rememberCompany, saveBranch, saveStaff, TOKEN_KEY } from '../lib/session';
+import { addRecentCompany, clearSession, readBranch, readStaff, rememberCompany, saveBranch, saveStaff, TOKEN_KEY } from '../lib/session';
 import type { Company, Employee } from '../lib/types';
 
 type Credentials = { employee_code: string; pin: string } | { email: string; password: string };
@@ -18,6 +18,9 @@ type Ctx = {
     /** Daftar usaha baru, lalu langsung masuk sebagai pemiliknya. */
     register: (registration: CompanyRegistration) => Promise<Employee>;
     changePin: (change: PinChange) => Promise<Employee>;
+    verifyEmail: (code: string) => Promise<void>;
+    /** Kirim kode baru. `email` diisi kalau alamat saat mendaftar salah ketik. */
+    sendEmailCode: (email?: string) => Promise<void>;
     updateCompany: (company: Company) => void;
     logout: () => Promise<void>;
 };
@@ -66,6 +69,12 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
         return () => controller.abort();
     }, []);
 
+    // Dicatat dari sesi juga, bukan hanya dari halaman login: usaha yang didaftarkan atau yang sedang login ikut masuk daftar Ganti usaha.
+    const company = staff?.company;
+    useEffect(() => {
+        if (company) addRecentCompany(company);
+    }, [company]);
+
     const startSession = (session: Session) => {
         clearSession();
         localStorage.setItem(TOKEN_KEY, session.token);
@@ -98,6 +107,9 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
         return employee;
     };
 
+    const verifyEmail: Ctx['verifyEmail'] = async (code) => applyStaff((await api.post('/internal/auth/email/verify', { code })).data.data as Employee);
+    const sendEmailCode: Ctx['sendEmailCode'] = async (email) => applyStaff((await api.post('/internal/auth/email/code', { email })).data.data as Employee);
+
     const logout = async () => {
         const tokenAtLogout = localStorage.getItem(TOKEN_KEY);
         try {
@@ -115,6 +127,6 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
     };
 
     return (
-        <StaffAuthContext.Provider value={{ staff, branch, setBranch, login, register, changePin, updateCompany, logout }}>{children}</StaffAuthContext.Provider>
+        <StaffAuthContext.Provider value={{ staff, branch, setBranch, login, register, changePin, verifyEmail, sendEmailCode, updateCompany, logout }}>{children}</StaffAuthContext.Provider>
     );
 }
