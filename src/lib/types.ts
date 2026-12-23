@@ -16,13 +16,31 @@ export type Branch = { id: string; code: string; name: string; address: string |
 
 export type Category = { id: number; name: string };
 
-export type OrderItem = {
+/** is_available null bila Super Admin belum memilih cabang. */
+export type Addon = { id: number; name: string; price: number; is_available: boolean | null };
+export type AddonGroup = { id: number; name: string; min_select: number; max_select: number; addons: Addon[] };
+export type AdminAddonGroup = AddonGroup & { menu_ids: number[] };
+
+export type KitchenItem = {
     menu_id: number;
     name: string;
     qty: number;
-    unit_price: number;
     spice_level: number | null;
     note: string | null;
+    addons: { group_name: string; name: string }[];
+};
+
+/** addon_id bisa menunjuk add-on yang sudah dihapus. */
+export type OrderAddon = { addon_id: number | null; group_name: string; name: string; price: number };
+
+export type OrderItem = Omit<KitchenItem, 'addons'> & {
+    /** Harga menu, belum termasuk add-on. */
+    unit_price: number;
+    addons: OrderAddon[];
+    subtotal: number;
+    /** Dua field ini hanya ada untuk pesanan kasir yang belum dibayar. */
+    stock_remaining?: number;
+    available?: boolean;
 };
 
 export type StaffOrderSummary = {
@@ -47,10 +65,21 @@ export type KitchenCard = {
     code: string;
     order_type: OrderType;
     scanned_at: string;
-    items: OrderItem[];
+    items: KitchenItem[];
 };
 
 export type CashierBoard = { cooking: StaffOrderSummary[]; done: StaffOrderSummary[] };
+
+/** Menu cabang ini, untuk memilih pengganti di kasir. */
+export type CashierMenu = {
+    id: number;
+    name: string;
+    price: number;
+    has_spice_level: boolean;
+    spice_levels: number[];
+    stock_remaining: number;
+    addon_groups: AddonGroup[];
+};
 
 export type AdminMenu = {
     id: number;
@@ -69,7 +98,7 @@ export type AdminMenu = {
     has_photo: boolean;
 };
 
-export type StockRow = { menu_id: number; name: string; stock: number; sold: number; remaining: number };
+export type StockRow = { menu_id: number; name: string; stock: number; sold: number; held: number; remaining: number };
 
 export type RevenuePeriod = 'daily' | 'weekly' | 'monthly';
 export type RevenueReport = {

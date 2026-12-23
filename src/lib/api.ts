@@ -68,8 +68,12 @@ const CODE_MESSAGE: Record<string, string> = {
   NOT_FOUND: 'Pesanan tidak ditemukan.',
   INVALID_STATUS_TRANSITION: 'Status pesanan sudah berubah. Perbarui daftar.',
   CATEGORY_NOT_EMPTY: 'Kategori masih berisi menu, tidak bisa dihapus.',
-  STOCK_BELOW_SOLD: 'Stok tidak boleh kurang dari jumlah yang sudah terjual.',
+  STOCK_BELOW_SOLD: 'Stok tidak boleh kurang dari jumlah terjual dan ditahan.',
+  ORDER_NOT_EDITABLE: 'Isi pesanan ini sudah tidak bisa diganti.',
 };
+
+/** Alasan per isian bila ada, selain itu pesan umumnya. */
+export const detailedError = (e: unknown) => Object.values(parseError(e).errors ?? {}).flat().join(' ') || friendlyError(e);
 
 export const friendlyError = (e: unknown) => {
   const p = parseError(e);

@@ -1,5 +1,5 @@
 import { useStaffOrder } from '../hooks/useStaffOrders';
-import { dateTime, rupiah, spiceLabel } from '../lib/format';
+import { addonText, dateTime, rupiah, spiceLabel } from '../lib/format';
 import { ErrorBox, Loading, Modal, StatusBadge, TypeBadge } from '../components/ui';
 
 /** Detail pesanan (FR-15): nama konsumen, item, tipe, status. */
@@ -31,9 +31,10 @@ export default function OrderDetailModal({ code, onClose }: { code: string; onCl
                                             <span className="ml-2 rounded bg-secondary-fixed px-1.5 py-0.5 text-[11px] font-bold text-primary">{spiceLabel(it.spice_level)}</span>
                                         )}
                                     </p>
+                                    {it.addons.length > 0 && <p className="mt-0.5 text-xs text-on-surface-variant">{addonText(it.addons)}</p>}
                                     {it.note && <p className="mt-0.5 text-xs italic text-on-surface-variant">“{it.note}”</p>}
                                 </div>
-                                <span className="shrink-0 text-on-surface-variant">{rupiah(it.unit_price * it.qty)}</span>
+                                <span className="shrink-0 text-on-surface-variant">{rupiah(it.subtotal)}</span>
                             </li>
                         ))}
                     </ul>

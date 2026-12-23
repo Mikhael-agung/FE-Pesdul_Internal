@@ -12,6 +12,7 @@ import Kitchen from './pages/Kitchen';
 import Revenue from './pages/admin/Revenue';
 import Stock from './pages/admin/Stock';
 import Menus from './pages/admin/Menus';
+import Addons from './pages/admin/Addons';
 import Logs from './pages/admin/Logs';
 import { Loading } from './components/ui';
 
@@ -56,6 +57,7 @@ export default function App() {
           <Route path="/admin" element={<Revenue />} />
           <Route path="/admin/stok" element={<RequireBranch><Stock /></RequireBranch>} />
           <Route path="/admin/menu" element={<Menus />} />
+          <Route path="/admin/addon" element={<Addons />} />
           <Route path="/admin/log" element={<Logs />} />
           <Route path="/admin/kasir" element={<CashierBoard readOnly />} />
         </Route>

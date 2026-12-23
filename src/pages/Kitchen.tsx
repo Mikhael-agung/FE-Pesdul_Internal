@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, friendlyError } from '../lib/api';
 import { useKitchenQueue } from '../hooks/useStaffOrders';
 import { useNow } from '../hooks/useNow';
-import { elapsed, spiceLabel, timeOnly } from '../lib/format';
+import { addonText, elapsed, spiceLabel, timeOnly } from '../lib/format';
 import { Alert, btnPrimary, Empty, ErrorBox, Icon, Loading, TypeBadge } from '../components/ui';
 import type { KitchenCard } from '../lib/types';
 
@@ -32,6 +32,7 @@ function Card({ c, index, onDone, busy }: { c: KitchenCard; index: number; onDon
                                 <span className="ml-2 rounded bg-secondary-fixed px-2 py-0.5 text-xs font-bold text-primary">{spiceLabel(it.spice_level)}</span>
                             )}
                         </p>
+                        {it.addons.length > 0 && <p className="mt-1 text-sm font-semibold">{addonText(it.addons)}</p>}
                         {it.note && (
                             <p className="mt-1 flex items-start gap-1 text-sm font-semibold text-error">
                                 <Icon name="sticky_note_2" size={16} />

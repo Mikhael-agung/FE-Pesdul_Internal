@@ -78,6 +78,12 @@ export const elapsed = (iso: string, now = Date.now()) => {
 
 export const spiceLabel = (l: number | null) => (l ? `Level ${l}` : null);
 
+/** "Ukuran: Large · Topping: Boba, Keju" */
+export const addonText = (addons: { group_name: string; name: string }[]) =>
+  [...new Set(addons.map((a) => a.group_name))]
+    .map((group) => `${group}: ${addons.filter((a) => a.group_name === group).map((a) => a.name).join(', ')}`)
+    .join(' · ');
+
 /** Sisa waktu tunggu, dari detik sampai jam. */
 export const waitLabel = (seconds: number) => {
   if (seconds < 60) return `${seconds} detik`;

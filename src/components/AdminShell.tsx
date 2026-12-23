@@ -11,6 +11,7 @@ const items = [
     { to: '/admin', icon: 'bar_chart', label: 'Laporan', end: true },
     { to: '/admin/stok', icon: 'inventory_2', label: 'Stok', end: false },
     { to: '/admin/menu', icon: 'restaurant_menu', label: 'Menu', end: false },
+    { to: '/admin/addon', icon: 'add_circle', label: 'Add-on', end: false },
     { to: '/admin/log', icon: 'history', label: 'Log Aktivitas', end: false },
     { to: '/admin/kasir', icon: 'point_of_sale', label: 'Papan Kasir', end: false },
 ];

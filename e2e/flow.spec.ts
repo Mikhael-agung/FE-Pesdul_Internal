@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { API, ok, seed } from './helpers';
 
-const item = { menu_id: 1, name: 'Nasi Goreng', qty: 2, unit_price: 25000, spice_level: 2, note: 'tanpa telur' };
+const item = { menu_id: 1, name: 'Nasi Goreng', qty: 2, unit_price: 25000, spice_level: 2, note: 'tanpa telur', addons: [], subtotal: 50000 };
 const staffOrder = (status: string) => ({
     code: 'PSD-261201-0001', customer_name: 'Agung', order_type: 'takeaway', status,
     scanned_at: status === 'paid' ? null : new Date().toISOString(), done_at: null, total: 50000, items: [item],
@@ -70,16 +70,18 @@ test('kasir: Tandai Diambil dari bagian Selesai', async ({ page }) => {
     await expect(page.getByTestId('board-card')).toHaveCount(0);
 });
 
-test('admin: stok tidak boleh kurang dari terjual', async ({ page }) => {
+test('admin: stok minimal terjual + ditahan', async ({ page }) => {
     await seed(page, 'admin');
     await page.route(`${API}/internal/settings/dine-in-full`, (r) => r.fulfill(ok({ enabled: false })));
-    await page.route(`${API}/internal/stocks`, (r) => r.fulfill(ok([{ menu_id: 1, name: 'Nasi Goreng', stock: 20, sold: 8, remaining: 12 }])));
+    await page.route(`${API}/internal/stocks`, (r) => r.fulfill(ok([{ menu_id: 1, name: 'Nasi Goreng', stock: 20, sold: 5, held: 3, remaining: 12 }])));
     await page.goto('/admin/stok');
     const input = page.getByLabel('Stok Nasi Goreng');
-    await input.fill('5');
-    await expect(page.getByText(/kurang dari terjual/)).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: 'Nasi Goreng' }).getByRole('cell')).toHaveText(['Nasi Goreng', '', '5', '3', '12']);
+    await input.fill('7');
+    await expect(page.getByText('Minimal 8 (terjual 5 + ditahan 3).')).toBeVisible();
     await expect(page.getByRole('button', { name: /Simpan/ })).toBeDisabled();
     await input.fill('30');
+    await expect(page.getByRole('row').filter({ hasText: 'Nasi Goreng' }).getByRole('cell').last()).toHaveText('22');
     await expect(page.getByRole('button', { name: /Simpan/ })).toBeEnabled();
 });
 
