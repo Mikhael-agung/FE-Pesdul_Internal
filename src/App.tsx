@@ -7,6 +7,7 @@ import { StaffShell } from './components/StaffShell';
 import { AdminShell, RequireBranch } from './components/AdminShell';
 import Login from './pages/Login';
 import NewPin from './pages/NewPin';
+import VerifyEmail from './pages/VerifyEmail';
 import CashierBoard from './pages/CashierBoard';
 import Kitchen from './pages/Kitchen';
 import Revenue from './pages/admin/Revenue';
@@ -20,6 +21,7 @@ import CompanyProfile from './pages/admin/CompanyProfile';
 import Tables from './pages/admin/Tables';
 import Account from './pages/Account';
 import Register from './pages/Register';
+import SwitchCompany from './pages/SwitchCompany';
 import Waitlist from './pages/Waitlist';
 import { useBrandTheme } from './hooks/useBrandTheme';
 import { Loading } from './components/ui';
@@ -32,6 +34,7 @@ function RequireRole({ roles }: { roles: StaffRole[] }) {
   const { staff } = useStaff();
   if (!staff) return <Navigate to={loginPath()} replace />;
   if (staff.must_change_pin) return <Navigate to="/pin-baru" replace />;
+  if (staff.email_to_verify) return <Navigate to="/verifikasi-email" replace />;
   return roles.includes(staff.role) ? <Outlet /> : <Navigate to={homeFor(staff.role)} replace />;
 }
 
@@ -47,7 +50,9 @@ export default function App() {
     <Routes>
       <Route path="/:slug/login" element={<Login />} />
       <Route path="/daftar" element={<Register />} />
+      <Route path="/ganti-usaha" element={<SwitchCompany />} />
       <Route path="/pin-baru" element={<NewPin />} />
+      <Route path="/verifikasi-email" element={<VerifyEmail />} />
       <Route path="/" element={<Home />} />
 
       <Route element={<RequireRole roles={['kasir']} />}>

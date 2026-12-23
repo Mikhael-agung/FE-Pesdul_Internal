@@ -9,12 +9,29 @@ import { BrandMark } from '../../components/BrandMark';
 import { Field } from '../../components/Field';
 import { Alert, btnGhost, btnPrimary, inputCls } from '../../components/ui';
 
-const FIELDS = ['name', 'primary_color', 'logo'];
+const FIELDS = ['name', 'tagline', 'primary_color', 'logo'];
+/** Sama dengan slogan bawaan di aplikasi pelanggan. */
+const DEFAULT_TAGLINE = 'Pesan Dulu Bebas Antre';
+
+/** Mengikuti aplikasi pelanggan: logo dipotong kotak, kecuali yang memanjang. */
+function CustomerLogo({ company }: { company: Pick<Company, 'name' | 'logo_url'> }) {
+  const [isWide, setIsWide] = useState(false);
+  if (!company.logo_url) return <BrandMark company={company} size={64} />;
+  return (
+    <img
+      src={company.logo_url}
+      alt=""
+      onLoad={(e) => setIsWide(e.currentTarget.naturalWidth > e.currentTarget.naturalHeight * 1.25)}
+      className={isWide ? 'h-14 max-w-48 object-contain' : 'size-16 rounded-2xl object-cover'}
+    />
+  );
+}
 
 export default function CompanyProfile() {
   const { staff, updateCompany } = useStaff();
   const company = staff!.company;
   const [name, setName] = useState(company.name);
+  const [tagline, setTagline] = useState(company.tagline ?? '');
   const [color, setColor] = useState(company.primary_color ?? '');
   const [logo, setLogo] = useState<File | null>(null);
   const [isLogoRemoved, setIsLogoRemoved] = useState(false);
@@ -28,6 +45,7 @@ export default function CompanyProfile() {
       // Laravel hanya membaca file dari POST, jadi PATCH dititipkan di _method.
       form.append('_method', 'PATCH');
       form.append('name', name.trim());
+      if (tagline.trim() !== (company.tagline ?? '')) form.append('tagline', tagline.trim());
       form.append('primary_color', color);
       if (logo) form.append('logo', logo);
       else if (isLogoRemoved) form.append('remove_logo', 'true');
@@ -36,6 +54,7 @@ export default function CompanyProfile() {
     onSuccess: (updated) => {
       updateCompany(updated);
       setName(updated.name);
+      setTagline(updated.tagline ?? '');
       setColor(updated.primary_color ?? '');
       setLogo(null);
       setIsLogoRemoved(false);
@@ -54,12 +73,15 @@ export default function CompanyProfile() {
     <div className="flex flex-col gap-5">
       <div>
         <h1 className="call-name text-4xl">Profil Usaha</h1>
-        <p className="mt-1.5 text-[15px] text-on-surface-variant">Tampil di halaman login dan di semua layar karyawan. Nama dan logo juga masuk ke struk pelanggan.</p>
+        <p className="mt-1.5 text-[15px] text-on-surface-variant">Tampil di aplikasi pelanggan dan di semua layar karyawan. Nama dan logo juga masuk ke struk pelanggan.</p>
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <form onSubmit={submit} className="flex flex-col gap-5 rounded-2xl bg-surface-container-lowest p-5 sm:p-6">
           <Field label="Nama usaha" error={errors.of('name')} hint={`Alamat login tetap /${company.slug}/login.`}>
             {(props) => <input {...props} value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} className={inputCls} />}
+          </Field>
+          <Field label="Slogan (opsional)" error={errors.of('tagline')} hint={`Tampil di bawah nama usaha di aplikasi pelanggan. Kosongkan untuk memakai "${DEFAULT_TAGLINE}".`}>
+            {(props) => <input {...props} value={tagline} onChange={(e) => setTagline(e.target.value)} maxLength={60} placeholder={DEFAULT_TAGLINE} className={inputCls} />}
           </Field>
           <Field label="Warna usaha" error={errors.of('primary_color') ?? (isColorValid ? undefined : 'Tulis seperti #ff8800.')} hint="Warna teks di atasnya menyesuaikan supaya tetap terbaca.">
             {(props) => (
@@ -116,18 +138,29 @@ export default function CompanyProfile() {
           </div>
         </form>
 
-        <section aria-label="Pratinjau" style={brandVars(color || DEFAULT_COLOR) as CSSProperties} className="overflow-hidden rounded-2xl bg-surface-container">
-          <div className="flex h-14 items-center justify-center gap-2.5 bg-inverse-surface px-4 text-white">
-            <BrandMark company={preview} size={28} />
-            <span className="truncate font-extrabold">{preview.name}</span>
-          </div>
-          <div className="ticket mx-6 mb-8 flex flex-col gap-3 p-5" aria-hidden>
-            <p className="call-name text-3xl">Masuk</p>
-            <span className="h-11 rounded-lg border border-outline" />
-            <span className="flex h-11 items-center justify-center rounded-lg bg-primary-container text-[15px] font-bold text-on-primary">Masuk</span>
-            <span className="text-center text-sm font-semibold text-primary">Masuk sebagai pemilik</span>
-          </div>
-        </section>
+        <div className="flex flex-col gap-4" style={brandVars(color || DEFAULT_COLOR) as CSSProperties}>
+          <section aria-label="Pratinjau aplikasi pelanggan" className="flex flex-col items-center rounded-2xl bg-surface-container-lowest p-6 text-center">
+            <h2 className="mb-4 text-sm font-semibold text-on-surface-variant">Di aplikasi pelanggan</h2>
+            <CustomerLogo company={preview} />
+            <p className="mt-3 text-2xl font-extrabold wrap-anywhere">{preview.name}</p>
+            <p className="mt-1 text-sm font-semibold text-primary wrap-anywhere">{tagline.trim() || DEFAULT_TAGLINE}</p>
+          </section>
+          <section aria-label="Pratinjau layar karyawan" className="overflow-hidden rounded-2xl bg-primary-container px-6 pb-6 text-on-primary">
+            <div className="flex min-h-18 items-center gap-3 py-3">
+              <span className="shrink-0 rounded-xl bg-white p-1.5">
+                <BrandMark company={preview} size={36} />
+              </span>
+              <span className="call-name line-clamp-2 min-w-0 text-2xl wrap-anywhere">{preview.name}</span>
+            </div>
+            <div aria-hidden className="relative z-10 -mx-2 h-2.5 rounded-full bg-inverse-surface" />
+            <div className="ticket -mt-1 flex flex-col gap-3 p-5 text-on-surface" aria-hidden>
+              <p className="call-name text-3xl">Masuk</p>
+              <span className="h-11 rounded-lg border border-outline" />
+              <span className="flex h-11 items-center justify-center rounded-lg bg-primary-container text-[15px] font-bold text-on-primary">Masuk</span>
+              <span className="text-center text-sm font-semibold text-primary">Masuk sebagai pemilik</span>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   );

@@ -27,6 +27,7 @@ export const ACTION_LABEL: Record<string, string> = {
   login_password: 'Login email',
   change_pin: 'Ganti PIN',
   change_password: 'Ganti password',
+  verify_email: 'Verifikasi email',
   end_session: 'Akhiri sesi',
   scan: 'Scan pesanan',
   replace_items: 'Ganti isi pesanan',

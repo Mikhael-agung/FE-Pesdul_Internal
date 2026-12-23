@@ -120,3 +120,46 @@ test('daftar usaha baru langsung masuk sebagai pemilik', async ({ page }) => {
     await expect(page.getByRole('complementary')).toContainText("Kopi Senja's");
     expect(await page.evaluate(() => localStorage.getItem('pesduls_company'))).toBe('kopi-rina');
 });
+
+test('pemilik baru: panel terkunci sampai kode dari email benar', async ({ page }) => {
+    await seed(page, 'super_admin', { email_to_verify: 'rina@salah.test' });
+    await page.route(`${API}/internal/branches`, (r) => r.fulfill(ok([])));
+    const resent: unknown[] = [];
+    await page.route(`${API}/internal/auth/email/code`, (r) => {
+        const { email } = r.request().postDataJSON();
+        resent.push(email);
+        if (!email) return r.fulfill({ ...fail(429, 'TOO_MANY_ATTEMPTS'), headers: { 'Retry-After': '45' } });
+        return r.fulfill(ok(employee('super_admin', { email_to_verify: email })));
+    });
+    const codes: string[] = [];
+    await page.route(`${API}/internal/auth/email/verify`, (r) => {
+        const { code } = r.request().postDataJSON();
+        codes.push(code);
+        return r.fulfill(code === '482915' ? ok(employee('super_admin', { email_to_verify: null })) : fail(422, 'CODE_INVALID', { errors: { code: ['Kode salah.'] } }));
+    });
+
+    await page.goto('/admin/usaha');
+    await expect(page).toHaveURL(/\/verifikasi-email$/);
+    await expect(page.getByText('rina@salah.test')).toBeVisible();
+    await page.getByRole('button', { name: 'Kirim ulang kode' }).click();
+    await expect(page.getByText('Coba lagi dalam 45 detik')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Email salah? Ganti' }).click();
+    await page.getByLabel('Email yang benar').fill('rina@kopi.test');
+    await page.getByRole('button', { name: 'Simpan dan kirim kode' }).click();
+    await expect(page.getByText('rina@kopi.test')).toBeVisible();
+    await expect(page.getByText('Kode baru sudah dikirim.')).toBeVisible();
+    expect(resent).toEqual([undefined, 'rina@kopi.test']);
+
+    const code = page.getByLabel('Kode verifikasi');
+    const submit = page.getByRole('button', { name: 'Verifikasi', exact: true });
+    await code.fill('12345');
+    await expect(submit).toBeDisabled();
+    await code.fill('123 456');
+    await submit.click();
+    await expect(code).toHaveAccessibleDescription('Kode salah.');
+    await code.fill('482915');
+    await submit.click();
+    await expect(page).toHaveURL(/\/admin$/);
+    expect(codes).toEqual(['123456', '482915']);
+});

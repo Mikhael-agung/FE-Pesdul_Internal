@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { shortCode } from '../lib/format';
-import { DROP_IN, EASE_OUT } from '../lib/motion';
+import { EASE_OUT } from '../lib/motion';
 import type { Company } from '../lib/types';
 import { BrandMark } from './BrandMark';
 
@@ -34,26 +34,47 @@ export function OrderCode({ code }: { code: string }) {
 
 const PLATFORM = { name: "PESDUL'S", logo_url: null };
 
-/** Halaman masuk: satu tiket tergantung di rel. company null berarti mereknya masih dimuat. */
+/** Huruf nama usaha sebesar mungkin tanpa memotong kata terpanjangnya. */
+const nameSize = (name: string) => {
+    const longestWord = Math.max(...name.split(/\s+/).map((word) => word.length), 1);
+    return `min(${name.length > 24 ? 5.5 : 11}rem, ${Math.round(170 / longestWord)}cqi)`;
+};
+
+/** Halaman masuk: layar berwarna usaha, formulirnya struk yang keluar dari printer. company null berarti mereknya masih dimuat. */
 export function TicketStage({ company = PLATFORM, children }: { company?: Pick<Company, 'name' | 'logo_url'> | null; children: ReactNode }) {
     return (
-        <div className="min-h-dvh overflow-x-clip">
-            <header className="relative z-10 flex h-14 items-center justify-center gap-2.5 border-b-[5px] border-black/30 bg-inverse-surface text-white">
+        <div
+            className={`flex min-h-dvh flex-col items-center overflow-x-clip px-4 text-on-primary transition-colors duration-300 lg:flex-row lg:items-stretch lg:justify-between lg:gap-12 lg:px-[clamp(3.5rem,7vw,9rem)] sm:max-lg:pt-[8dvh] ${company ? 'bg-primary-container' : 'bg-inverse-surface'}`}
+        >
+            <header className="flex min-h-18 w-full max-w-md items-center gap-3 py-3 [--mark:2.25rem] sm:min-h-28 sm:[--mark:3.5rem] lg:sticky lg:top-0 lg:h-dvh lg:min-w-0 lg:max-w-none lg:flex-1 lg:flex-col lg:items-start lg:justify-between lg:py-14 lg:[--mark:6rem] lg:[container-type:inline-size]">
                 {company && (
                     <>
-                        <BrandMark company={company} size={28} />
-                        <span className="max-w-[70%] truncate font-extrabold tracking-tight">{company.name}</span>
+                        <span className="shrink-0 rounded-xl bg-white p-1.5 lg:rounded-2xl lg:p-3">
+                            <BrandMark company={company} size="var(--mark)" className="lg:max-w-64" />
+                        </span>
+                        <span
+                            style={{ '--name': nameSize(company.name) } as CSSProperties}
+                            className="call-name line-clamp-2 min-w-0 text-2xl wrap-anywhere sm:text-4xl lg:line-clamp-4 lg:pb-2 lg:text-(length:--name) lg:leading-[0.95]"
+                        >
+                            {company.name}
+                        </span>
                     </>
                 )}
             </header>
-            <motion.main
-                initial={DROP_IN}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.45, ease: EASE_OUT }}
-                className="ticket mx-auto mb-10 w-[calc(100%-2rem)] max-w-sm px-5 pb-4 pt-6"
-            >
-                {children}
-            </motion.main>
+            <div className="w-full max-w-md shrink-0 pb-8 lg:w-md">
+                <div aria-hidden className="relative z-10 -mx-2 h-3 rounded-full bg-inverse-surface lg:rounded-t-none" />
+                {/* Hanya sisi atas yang dipotong, supaya struk tampak keluar dari celah printer. */}
+                <div className="-mt-1.5 [clip-path:inset(0_-3rem_-4rem)]">
+                    <motion.main
+                        initial={{ y: '-100%' }}
+                        animate={{ y: 0 }}
+                        transition={{ duration: 0.55, ease: EASE_OUT }}
+                        className="ticket px-5 pb-3 pt-6 text-on-surface drop-shadow-[0_10px_24px_rgb(0_0_0/0.22)] sm:px-7"
+                    >
+                        {children}
+                    </motion.main>
+                </div>
+            </div>
         </div>
     );
 }

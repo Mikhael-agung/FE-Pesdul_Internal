@@ -104,6 +104,16 @@ body {
   }
 }
 
+/* Tanda kolom yang sedang diisi keypad, pengganti kursor kolom teks. */
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+.caret {
+  animation: caret 1.1s steps(1) infinite;
+}
+
 .icon {
   font-family: "Material Symbols Outlined";
   font-size: 20px;
@@ -135,7 +145,8 @@ body {
   .pin-dot {
     transition-property: opacity;
   }
-  .shake {
+  .shake,
+  .caret {
     animation: none;
   }
 }
