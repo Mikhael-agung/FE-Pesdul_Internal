@@ -16,6 +16,11 @@ const MAX_PHOTO = 2 * 1024 * 1024;
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** Multipart: Laravel butuh POST + _method=PATCH untuk ubah (lihat spec). Boolean dikirim '1'/'0'. */
+/** Gambar bawaan dari alamat BE bisa ditolak browser (lihat Content-Security-Policy di vite.config.ts). */
+const showDefaultPhoto = ({ currentTarget: image }: { currentTarget: HTMLImageElement }) => {
+  if (!image.src.endsWith('/default-menu.svg') || !image.src.startsWith(window.location.origin)) image.src = '/default-menu.svg';
+};
+
 function toForm(f: { name: string; price: string; category_id: string; is_active: boolean; has_spice_level: boolean, description?: string }, photo: File | null, removePhoto: boolean, edit: boolean) {
   const fd = new FormData();
   fd.append('name', f.name.trim());
@@ -117,7 +122,7 @@ function MenuForm({ menu, cats, onClose }: { menu: AdminMenu | null; cats: Categ
         </label>
 
         <div className="flex items-center gap-3">
-          <img src={preview} alt="" className="h-20 w-20 rounded-md bg-surface-container-low object-cover" />
+          <img src={preview} onError={showDefaultPhoto} alt="" className="h-20 w-20 rounded-md bg-surface-container-low object-cover" />
           <div className="flex flex-col gap-2">
             <label className={`${btnGhost} cursor-pointer`}>
               <Icon name="upload" />

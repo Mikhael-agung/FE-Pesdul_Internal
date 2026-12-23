@@ -3,6 +3,8 @@ import type { Company, Employee, StaffRole } from './types';
 export const TOKEN_KEY = 'pesduls_staff_token';
 const STAFF_KEY = 'pesduls_staff';
 const COMPANY_KEY = 'pesduls_company';
+const LAST_ACTIVE_KEY = 'pesduls_last_active';
+const IDLE_LOGOUT_KEY = 'pesduls_idle_logout';
 const RECENT_KEY = 'pesduls_recent_companies';
 const RECENT_MAX = 5;
 const BRANCH_KEY = 'pesduls_branch';
@@ -26,8 +28,22 @@ export function readStaff(): Employee | null {
 export const saveStaff = (staff: Employee) => localStorage.setItem(STAFF_KEY, JSON.stringify(staff));
 
 export function clearSession() {
-  for (const key of [TOKEN_KEY, STAFF_KEY, BRANCH_KEY]) localStorage.removeItem(key);
+  for (const key of [TOKEN_KEY, STAFF_KEY, BRANCH_KEY, LAST_ACTIVE_KEY]) localStorage.removeItem(key);
 }
+
+export const saveLastActive = () => localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now()));
+/** Sesi yang belum punya catatan dihitung mulai sekarang. */
+export function readLastActive() {
+  const saved = Number(localStorage.getItem(LAST_ACTIVE_KEY));
+  if (saved > 0 && saved <= Date.now()) return saved;
+  saveLastActive();
+  return Date.now();
+}
+
+/** Supaya halaman login bisa menjelaskan kenapa sesinya berakhir. */
+export const markIdleLogout = () => sessionStorage.setItem(IDLE_LOGOUT_KEY, '1');
+export const wasIdleLogout = () => sessionStorage.getItem(IDLE_LOGOUT_KEY) !== null;
+export const clearIdleLogout = () => sessionStorage.removeItem(IDLE_LOGOUT_KEY);
 
 /** Cabang yang sedang dibuka Super Admin. null berarti semua cabang. */
 export const readBranch = () => localStorage.getItem(BRANCH_KEY);
