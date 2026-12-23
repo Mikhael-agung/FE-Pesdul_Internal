@@ -1,0 +1,28 @@
+import type { Page } from '@playwright/test';
+
+export const API = '**/api/v1';
+export const ok = (data: unknown, status = 200) => ({ status, json: { data } });
+export const fail = (status: number, code: string, extra: object = {}) => ({ status, json: { message: 'Pesan server.', code, ...extra } });
+
+type Role = 'kasir' | 'dapur' | 'admin' | 'super_admin';
+
+export const employee = (role: Role, extra: object = {}) => ({
+    id: '01ABC', name: 'Budi', role, employee_code: role === 'super_admin' ? null : '012602', must_change_pin: false,
+    branch: role === 'super_admin' ? null : { id: '01B', code: '01', name: 'Pusat' },
+    company: { name: 'Pesdul', slug: 'pesdul', logo_url: null, primary_color: null },
+    ...extra,
+});
+
+export async function seed(page: Page, role: Role, extra: object = {}) {
+    await page.addInitScript((staff) => {
+        if (sessionStorage.getItem('seeded')) return;
+        sessionStorage.setItem('seeded', '1');
+        localStorage.setItem('pesduls_staff_token', 't');
+        localStorage.setItem('pesduls_staff', JSON.stringify(staff));
+    }, employee(role, extra));
+}
+
+export const branches = [
+    { id: '01B', code: '01', name: 'Pusat', address: null, is_active: true },
+    { id: '02B', code: '02', name: 'Dago', address: null, is_active: true },
+];

@@ -1,6 +1,18 @@
 export type OrderType = 'dine_in' | 'takeaway';
 export type OrderStatus = 'pending_payment' | 'paid' | 'cooking' | 'done' | 'picked_up' | 'expired';
-export type StaffRole = 'kasir' | 'dapur' | 'admin';
+export type StaffRole = 'kasir' | 'dapur' | 'admin' | 'super_admin';
+
+export type Employee = {
+    id: string;
+    name: string;
+    role: StaffRole;
+    employee_code: string | null;
+    must_change_pin: boolean;
+    branch: { id: string; code: string; name: string } | null;
+    company: { name: string; slug: string; logo_url: string | null; primary_color: string | null };
+};
+
+export type Branch = { id: string; code: string; name: string; address: string | null; is_active: boolean };
 
 export type Category = { id: number; name: string };
 
@@ -26,7 +38,7 @@ export type StaffOrder = StaffOrderSummary &
 {
     total: number;
     items: OrderItem[]
-    payment_method?: 'cash' | 'qris' | 'va';
+    payment_method?: 'cashier' | 'qris' | 'va';
     requires_payment?: boolean; 
     amount_due?: number;
 };
@@ -52,6 +64,8 @@ export type AdminMenu = {
     stock_remaining: number;
     is_available: boolean;
     is_active: boolean;
+    /** null bila Super Admin belum memilih cabang. */
+    is_available_in_branch: boolean | null;
     has_photo: boolean;
 };
 
@@ -63,20 +77,11 @@ export type RevenueReport = {
     series: { label: string; revenue: number; orders: number }[];
 };
 
-export type ActivityAction =
-    | 'login_pin'
-    | 'scan'
-    | 'complete'
-    | 'pickup'
-    | 'update_stock'
-    | 'update_menu'
-    | 'update_category'
-    | 'update_dine_in_full';
-
 export type ActivityLog = {
     id: number;
+    employee: { name: string; employee_code: string | null } | null;
     role: StaffRole;
-    action: ActivityAction;
+    action: string;
     target: string | null;
     detail: Record<string, unknown> | null;
     created_at: string;

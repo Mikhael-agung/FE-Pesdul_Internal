@@ -6,7 +6,7 @@ import { Icon } from './ui';
 
 /** Kerangka kasir & dapur: header ringkas + tombol Perbarui global. */
 export function StaffShell() {
-    const { role, logout } = useStaff();
+    const { staff, logout } = useStaff();
     const qc = useQueryClient();
     const fetching = useIsFetching() > 0;
 
@@ -18,7 +18,7 @@ export function StaffShell() {
                         <img src="/logo-icon.svg" alt="" className="h-8 w-8" />
                         <span className="font-headline text-base font-extrabold tracking-tight text-primary">PESDUL'S</span>
                         <span className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-bold text-on-primary">
-                            {role ? ROLE_LABEL[role] : ''}
+                            {staff ? ROLE_LABEL[staff.role] : ''}
                         </span>
                     </Link>
                     <div className="flex items-center gap-1">

@@ -1,11 +1,12 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { useStaff } from './auth/StaffAuth';
-import { homeFor } from './lib/api';
+import { homeFor, loginPath } from './lib/session';
 import type { StaffRole } from './lib/types';
 import { StaffShell } from './components/StaffShell';
-import { AdminShell } from './components/AdminShell';
-import Pin from './pages/Pin';
+import { AdminShell, RequireBranch } from './components/AdminShell';
+import Login from './pages/Login';
+import NewPin from './pages/NewPin';
 import CashierBoard from './pages/CashierBoard';
 import Kitchen from './pages/Kitchen';
 import Revenue from './pages/admin/Revenue';
@@ -19,20 +20,22 @@ const Scan = lazy(() => import('./pages/Scan'));
 
 /** Guard per role. Backend tetap penentu akhir (403 ROLE_FORBIDDEN). */
 function RequireRole({ roles }: { roles: StaffRole[] }) {
-  const { role } = useStaff();
-  if (!role) return <Navigate to="/pin" replace />;
-  return roles.includes(role) ? <Outlet /> : <Navigate to={homeFor(role)} replace />;
+  const { staff } = useStaff();
+  if (!staff) return <Navigate to={loginPath()} replace />;
+  if (staff.must_change_pin) return <Navigate to="/pin-baru" replace />;
+  return roles.includes(staff.role) ? <Outlet /> : <Navigate to={homeFor(staff.role)} replace />;
 }
 
 function Home() {
-  const { role } = useStaff();
-  return <Navigate to={homeFor(role)} replace />;
+  const { staff } = useStaff();
+  return <Navigate to={staff ? homeFor(staff.role) : loginPath()} replace />;
 }
 
 export default function App() {
   return (
     <Routes>
-      <Route path="/pin" element={<Pin />} />
+      <Route path="/:slug/login" element={<Login />} />
+      <Route path="/pin-baru" element={<NewPin />} />
       <Route path="/" element={<Home />} />
 
       <Route element={<RequireRole roles={['kasir']} />}>
@@ -48,10 +51,10 @@ export default function App() {
         </Route>
       </Route>
 
-      <Route element={<RequireRole roles={['admin']} />}>
+      <Route element={<RequireRole roles={['admin', 'super_admin']} />}>
         <Route element={<AdminShell />}>
           <Route path="/admin" element={<Revenue />} />
-          <Route path="/admin/stok" element={<Stock />} />
+          <Route path="/admin/stok" element={<RequireBranch><Stock /></RequireBranch>} />
           <Route path="/admin/menu" element={<Menus />} />
           <Route path="/admin/log" element={<Logs />} />
           <Route path="/admin/kasir" element={<CashierBoard readOnly />} />

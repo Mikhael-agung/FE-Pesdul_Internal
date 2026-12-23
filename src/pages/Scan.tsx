@@ -23,7 +23,7 @@ export default function Scan() {
     const lastScan = useRef({ value: '', timestamp: 0 });
 
     const lookup = useMutation({
-        mutationFn: async (orderRef: Ref) => (await api.get('/internal/orders/lookup', { params: orderRef })).data.data as StaffOrder,
+        mutationFn: async (orderRef: Ref) => (await api.post('/internal/orders/lookup', orderRef)).data.data as StaffOrder,
         onSuccess: (foundOrder, orderRef) => {
             setPreview(foundOrder);
             setRef(orderRef);
