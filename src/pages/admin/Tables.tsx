@@ -1,0 +1,189 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useStaff } from '../../auth/StaffAuth';
+import { api, friendlyError } from '../../lib/api';
+import { formErrors } from '../../lib/formErrors';
+import type { DiningTable, OrderType } from '../../lib/types';
+import { Field, FormFooter } from '../../components/Field';
+import { canPrintQr, tableLabel } from '../../lib/tableQr';
+import { QrSheet, TableQr } from '../../components/QrSheet';
+import { Alert, btnGhost, btnPrimary, Empty, ErrorBox, Icon, inputCls, Loading, Modal, Toggle } from '../../components/ui';
+
+const FIELDS = ['number', 'order_type', 'is_active'];
+const ERRORS = { NOT_FOUND: 'Meja tidak ditemukan. Muat ulang halaman ini.' };
+const TYPES: { id: OrderType; label: string }[] = [
+  { id: 'dine_in', label: 'Meja makan' },
+  { id: 'takeaway', label: 'Titik takeaway' },
+];
+
+function TableForm({ table, onClose }: { table: DiningTable | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [number, setNumber] = useState(table?.number ?? '');
+  const [type, setType] = useState<OrderType>('dine_in');
+  const [isActive, setIsActive] = useState(table?.is_active ?? true);
+
+  const save = useMutation({
+    mutationFn: async () =>
+      table ? api.patch(`/internal/tables/${table.id}`, { number: number.trim(), is_active: isActive }) : api.post('/internal/tables', { number: number.trim(), order_type: type }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['tables'] });
+      onClose();
+    },
+  });
+  const errors = formErrors(save.error, FIELDS, ERRORS);
+
+  return (
+    <Modal title={table ? `Ubah ${tableLabel(table)}` : 'Tambah Meja'} onClose={onClose}>
+      <form
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+        className="flex flex-col gap-4"
+      >
+        {!table && (
+          <Field label="Tipe" error={errors.of('order_type')} hint="Tidak bisa diganti setelah dibuat, karena QR-nya dicetak sesuai tipe.">
+            {(props) => (
+              <select {...props} value={type} onChange={(e) => setType(e.target.value as OrderType)} className={inputCls}>
+                {TYPES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
+        <Field label="Nomor" error={errors.of('number')} hint="Huruf, angka, atau tanda hubung. Paling panjang 10.">
+          {(props) => <input {...props} value={number} onChange={(e) => setNumber(e.target.value.toUpperCase())} required maxLength={10} placeholder="mis. A1" autoComplete="off" className={inputCls} />}
+        </Field>
+        {table && (
+          <div className="flex items-center justify-between gap-4 rounded-lg bg-surface-container-low p-3">
+            <div>
+              <p className="text-sm font-semibold">Aktif</p>
+              <p className="text-sm text-on-surface-variant">QR meja nonaktif tidak bisa dipakai memesan.</p>
+              {errors.of('is_active') && <p className="text-sm font-semibold text-error">{errors.of('is_active')}</p>}
+            </div>
+            <Toggle label="Aktif" checked={isActive} onChange={setIsActive} />
+          </div>
+        )}
+        <FormFooter error={errors.general} isBusy={save.isPending} onCancel={onClose} />
+      </form>
+    </Modal>
+  );
+}
+
+function QrDialog({ table, onClose, onPrint }: { table: DiningTable; onClose: () => void; onPrint: () => void }) {
+  const company = useStaff().staff!.company;
+  const qc = useQueryClient();
+  const reset = useMutation({
+    mutationFn: async () => {
+      const updated = (await api.post(`/internal/tables/${table.id}/reset-qr`)).data.data as DiningTable;
+      qc.setQueryData<DiningTable[]>(['tables'], (old) => old?.map((t) => (t.id === updated.id ? updated : t)));
+    },
+  });
+
+  return (
+    <Modal title={tableLabel(table)} onClose={onClose}>
+      <div className="flex flex-col gap-4">
+        {canPrintQr && (
+          <div className="flex justify-center rounded-lg bg-surface-container-low p-5">
+            <TableQr company={company} table={table} size={220} />
+          </div>
+        )}
+        {reset.isSuccess && <Alert tone="info">QR baru sudah dibuat. Cetak dan ganti QR yang tertempel, karena yang lama sudah tidak berlaku.</Alert>}
+        {reset.isError && <Alert>{friendlyError(reset.error, ERRORS)}</Alert>}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => confirm(`Ganti QR ${tableLabel(table)}? QR yang sudah tertempel langsung tidak berlaku.`) && reset.mutate()}
+            disabled={reset.isPending}
+            className={btnGhost}
+          >
+            Ganti QR
+          </button>
+          <button onClick={onPrint} disabled={!canPrintQr} className={btnPrimary}>
+            <Icon name="print" />
+            Cetak
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export default function Tables() {
+  const company = useStaff().staff!.company;
+  const [form, setForm] = useState<DiningTable | 'new' | null>(null);
+  const [qrId, setQrId] = useState<string | null>(null);
+  const [printing, setPrinting] = useState<DiningTable[] | null>(null);
+
+  const q = useQuery({
+    queryKey: ['tables'],
+    queryFn: async () => (await api.get('/internal/tables')).data.data as DiningTable[],
+  });
+  const list = q.data ?? [];
+  const active = list.filter((t) => t.is_active);
+  const qrTable = list.find((t) => t.id === qrId);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="call-name text-4xl">Meja & QR</h1>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setPrinting(active)} disabled={!canPrintQr || active.length === 0} className={btnGhost}>
+            <Icon name="print" />
+            Cetak semua QR
+          </button>
+          <button onClick={() => setForm('new')} className={btnPrimary}>
+            <Icon name="add" />
+            Tambah Meja
+          </button>
+        </div>
+      </div>
+
+      {!canPrintQr && (
+        <div className="rounded-lg bg-late p-4 text-[15px] text-on-late">
+          <p className="font-bold">QR belum bisa dicetak</p>
+          <p className="mt-0.5">Alamat aplikasi pelanggan belum diatur di server ini. Meja tetap bisa disiapkan dari sekarang.</p>
+        </div>
+      )}
+      {q.isLoading && <Loading />}
+      {q.isError && <ErrorBox onRetry={() => q.refetch()} />}
+      {q.isSuccess && list.length === 0 && <Empty icon="table_restaurant" text="Belum ada meja di cabang ini. Tambahkan untuk membuat QR-nya." />}
+
+      {TYPES.map(({ id, label }) => {
+        const tables = list.filter((t) => t.order_type === id);
+        if (tables.length === 0) return null;
+        return (
+          <section key={id} aria-label={label}>
+            <h2 className="mb-3 text-lg font-bold">
+              {label} <span className="digits font-semibold text-on-surface-variant">{tables.length}</span>
+            </h2>
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+              {tables.map((t) => (
+                <li key={t.id} data-testid="table-card" className={`flex flex-col gap-3 rounded-2xl p-4 ${t.is_active ? 'bg-surface-container-lowest' : 'bg-surface-container'}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className={`call-name digits min-h-12 min-w-0 text-5xl wrap-anywhere ${t.is_active ? '' : 'text-on-surface-variant'}`}>{t.number}</p>
+                    {!t.is_active && <p className="text-sm font-semibold text-on-surface-variant">Nonaktif</p>}
+                  </div>
+                  <div className="mt-auto flex gap-2">
+                    <button onClick={() => setQrId(t.id)} aria-label={`QR ${tableLabel(t)}`} className="press flex h-11 flex-1 items-center justify-center rounded-lg bg-surface-container-high hover:bg-outline-variant">
+                      <Icon name="qr_code_2" size={24} />
+                    </button>
+                    <button onClick={() => setForm(t)} aria-label={`Ubah ${tableLabel(t)}`} className="press flex h-11 flex-1 items-center justify-center rounded-lg bg-surface-container-high hover:bg-outline-variant">
+                      <Icon name="edit" />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+
+      {form && <TableForm table={form === 'new' ? null : form} onClose={() => setForm(null)} />}
+      {qrTable && <QrDialog key={qrTable.id} table={qrTable} onClose={() => setQrId(null)} onPrint={() => setPrinting([qrTable])} />}
+      {printing && <QrSheet company={company} tables={printing} onDone={() => setPrinting(null)} />}
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { waitLabel } from './format';
 import { clearSession, homeFor, loginPath, readBranch, readStaff, saveStaff, TOKEN_KEY } from './session';
 
 export const api = axios.create({
@@ -75,7 +76,9 @@ const CODE_MESSAGE: Record<string, string> = {
 /** Alasan per isian bila ada, selain itu pesan umumnya. */
 export const detailedError = (e: unknown) => Object.values(parseError(e).errors ?? {}).flat().join(' ') || friendlyError(e);
 
-export const friendlyError = (e: unknown) => {
+/** `messages` menimpa pesan bawaan, misalnya NOT_FOUND di halaman yang bukan tentang pesanan. */
+export const friendlyError = (e: unknown, messages: Record<string, string> = {}) => {
   const p = parseError(e);
-  return (p.code && CODE_MESSAGE[p.code]) || p.message;
+  if (p.code === 'TOO_MANY_ATTEMPTS') return `Terlalu banyak percobaan. Coba lagi dalam ${waitLabel(p.retryAfter ?? 60)}.`;
+  return (p.code && (messages[p.code] ?? CODE_MESSAGE[p.code])) || p.message;
 };

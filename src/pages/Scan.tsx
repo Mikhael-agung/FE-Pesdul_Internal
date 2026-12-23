@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { motion } from 'motion/react';
 import { Scanner } from '@yudiel/react-qr-scanner';
 import { api, friendlyError, parseError } from '../lib/api';
 import type { OrderItem, StaffOrder } from '../lib/types';
 import { addonText, rupiah, spiceLabel } from '../lib/format';
-import { Alert, btnGhost, btnPrimary, Icon, inputCls, TypeBadge } from '../components/ui';
+import { Alert, btnGhost, btnPrimary, Icon, inputCls, TableBadge, TypeBadge } from '../components/ui';
+import { OrderCode } from '../components/Rail';
+import { EASE_OUT } from '../lib/motion';
 import ReplaceItems from './ReplaceItems';
 
 type Ref = { qr_token: string } | { code: string };
@@ -114,18 +117,19 @@ export default function Scan() {
 
             {scanning && (
                 <>
-                    <div className="overflow-hidden rounded-3xl bg-inverse-surface">
+                    <div className="overflow-hidden rounded-lg bg-inverse-surface">
                         {camErr ? (
                             <div className="flex aspect-square flex-col items-center justify-center gap-2 p-6 text-center text-sm text-white">
                                 <Icon name="no_photography" size={40} />
                                 {camErr}
                             </div>
                         ) : (
-                            <div className="aspect-square">
+                            <div className="relative aspect-square">
                                 <Scanner
                                     paused={lookup.isPending}
                                     constraints={{ facingMode: 'environment' }}
                                     formats={['qr_code']}
+                                    components={{ finder: false }}
                                     onScan={(codes) => {
                                         const scannedValue = codes[0]?.rawValue;
                                         if (!scannedValue) return;
@@ -143,12 +147,15 @@ export default function Scan() {
                                         );
                                     }}
                                 />
+                                <svg viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 text-white" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" aria-hidden>
+                                    <path d="M18 30V18h12M70 18h12v12M82 70v12H70M30 82H18V70" />
+                                </svg>
                             </div>
                         )}
                     </div>
                     {lookup.isPending && <p className="text-center text-sm text-on-surface-variant">Memeriksa pesanan...</p>}
 
-                    <form onSubmit={submitManual} className="flex flex-col gap-2 rounded-2xl bg-surface-container-lowest p-3 shadow-sm">
+                    <form onSubmit={submitManual} className="flex flex-col gap-2 rounded-lg bg-surface-container-lowest p-3">
                         <label htmlFor="manual-code" className="text-sm font-semibold">
                             Kode manual (cadangan)
                         </label>
@@ -170,13 +177,16 @@ export default function Scan() {
             )}
 
             {preview && ref && (
-                <div className="flex flex-col gap-4 rounded-3xl bg-surface-container-lowest p-5 shadow-sm" data-testid="scan-preview">
+                <div className="ticket flex flex-col gap-4 p-5" data-testid="scan-preview">
                     <div>
-                        <p className="text-xs text-on-surface-variant">{preview.code}</p>
-                        <p className="font-headline text-2xl font-extrabold">{preview.customer_name}</p>
+                        <OrderCode code={preview.code} />
+                        <p className="call-name mt-1.5 text-4xl wrap-anywhere">{preview.customer_name}</p>
                     </div>
-                    <TypeBadge type={preview.order_type} large />
-                    <ul className="divide-y divide-surface-container-high rounded-2xl bg-surface-container-low px-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <TableBadge number={preview.table_number} type={preview.order_type} large />
+                        <TypeBadge type={preview.order_type} large />
+                    </div>
+                    <ul className="divide-y divide-surface-container-high rounded-lg bg-surface-container-low px-4">
                         {preview.items.map((orderItem, itemIndex) => (
                             <li key={itemIndex} className="py-3 text-sm">
                                 <p className="font-semibold">
@@ -188,7 +198,7 @@ export default function Scan() {
                                 {orderItem.addons.length > 0 && <p className="mt-0.5 text-xs text-on-surface-variant">{addonText(orderItem.addons)}</p>}
                                 {orderItem.note && <p className="mt-0.5 text-xs italic text-on-surface-variant">“{orderItem.note}”</p>}
                                 {orderItem.available !== undefined && (
-                                    <p className={`mt-1 text-xs font-bold ${orderItem.available ? 'text-green-700' : 'text-error'}`}>{stockLabel(orderItem, preview.items)}</p>
+                                    <p className={`mt-1 text-xs font-bold ${orderItem.available ? 'text-ready' : 'text-error'}`}>{stockLabel(orderItem, preview.items)}</p>
                                 )}
                             </li>
                         ))}
@@ -216,7 +226,7 @@ export default function Scan() {
                         </div>
                     )}
                     {preview.requires_payment ? (
-                        <div className="rounded-2xl bg-secondary-fixed p-4 text-center" data-testid="scan-amount-due">
+                        <div className="rounded-lg bg-secondary-fixed p-4 text-center" data-testid="scan-amount-due">
                             <p className="text-xs text-on-surface-variant">Bayar di kasir. Terima pembayaran:</p>
                             <p className="font-headline text-2xl font-extrabold">{rupiah(preview.amount_due ?? preview.total)}</p>
                         </div>
@@ -251,13 +261,30 @@ export default function Scan() {
             )}
 
             {accepted && (
-                <div className="flex flex-col items-center gap-3 rounded-3xl bg-green-50 p-6 text-center" data-testid="scan-success">
-                    <span className="icon text-green-700" style={{ fontSize: 48 }}>
-                        check_circle
-                    </span>
-                    <p className="font-headline text-lg font-extrabold">Pesanan masuk dapur</p>
+                <motion.div
+                    initial={{ y: 24, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    transition={{ duration: 0.28, ease: EASE_OUT }}
+                    className="ticket flex flex-col items-center gap-3 p-6 text-center"
+                    data-testid="scan-success"
+                >
+                    <svg viewBox="0 0 48 48" width={56} height={56} className="text-ready" aria-hidden>
+                        <circle cx="24" cy="24" r="22" fill="currentColor" />
+                        <motion.path
+                            d="M14 25l7 7 13-15"
+                            fill="none"
+                            stroke="#fff"
+                            strokeWidth="4.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            initial={{ pathLength: 0 }}
+                            animate={{ pathLength: 1 }}
+                            transition={{ duration: 0.3, delay: 0.12, ease: EASE_OUT }}
+                        />
+                    </svg>
+                    <p className="text-2xl font-extrabold">Pesanan masuk dapur</p>
                     <p className="text-sm text-on-surface-variant">
-                        {accepted.customer_name} · {accepted.code}
+                        {accepted.customer_name}, {accepted.code}
                     </p>
                     <div className="mt-2 grid w-full grid-cols-2 gap-2">
                         <Link to="/kasir" className={btnGhost}>
@@ -267,7 +294,7 @@ export default function Scan() {
                             Scan lagi
                         </button>
                     </div>
-                </div>
+                </motion.div>
             )}
 
             {err && !scanning && (

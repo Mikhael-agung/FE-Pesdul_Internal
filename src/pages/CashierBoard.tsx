@@ -1,30 +1,98 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'motion/react';
 import { api, friendlyError } from '../lib/api';
 import { useStaff } from '../auth/StaffAuth';
 import { useCashierBoard } from '../hooks/useStaffOrders';
 import { useNow } from '../hooks/useNow';
-import { elapsed, timeOnly } from '../lib/format';
-import type { StaffOrderSummary } from '../lib/types';
-import { Alert, btnGhost, btnPrimary, Empty, ErrorBox, Icon, inputCls, Loading, TypeBadge } from '../components/ui';
+import { elapsed, timeOnly, waitTone, type WaitTone } from '../lib/format';
+import { DROP_IN, TEAR_OFF, TICKET_MOVE } from '../lib/motion';
+import type { CashierBoard as Board, StaffOrderSummary } from '../lib/types';
+import { Alert, btnGhost, btnPrimary, Empty, ErrorBox, Icon, inputCls, Loading, TableBadge, TypeBadge } from '../components/ui';
+import { OrderCode, Rail } from '../components/Rail';
 import OrderDetailModal from './OrderDetailModal';
 
-function Card({ o, onOpen, action, big }: { o: StaffOrderSummary; onOpen: () => void; action?: React.ReactNode; big?: boolean }) {
+const WAIT_CLS: Record<WaitTone, string> = {
+    fresh: 'bg-surface-container-low text-on-surface',
+    slow: 'bg-late text-on-late',
+    late: 'bg-error text-white',
+};
+
+function CookingTicket({ o, isNew, onOpen }: { o: StaffOrderSummary; isNew: boolean; onOpen: () => void }) {
     const now = useNow();
-    const since = o.status === 'done' ? o.done_at : o.scanned_at;
     return (
-        <li className="flex items-center gap-3 rounded-2xl bg-surface-container-lowest p-3 shadow-sm" data-testid="board-card">
-            <button onClick={onOpen} className="flex min-w-0 flex-1 flex-col items-start gap-1 text-left">
-                <span className={`max-w-full truncate font-headline font-extrabold ${big ? 'text-xl' : 'text-base'}`}>{o.customer_name}</span>
-                <span className="text-xs text-on-surface-variant">
-                    {o.code}
-                    {since && ` · ${timeOnly(since)} (${elapsed(since, now)})`}
+        <motion.li
+            layout="position"
+            layoutId={o.code}
+            initial={isNew ? DROP_IN : false}
+            animate={{ y: 0, opacity: 1 }}
+            transition={TICKET_MOVE}
+            className="ticket"
+            data-testid="board-card"
+        >
+            <button onClick={onOpen} className="press flex w-full items-start justify-between gap-3 p-4 text-left">
+                <span className="flex min-w-0 flex-col items-start gap-2">
+                    <span className="call-name line-clamp-2 pb-0.5 text-2xl wrap-anywhere">{o.customer_name}</span>
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                        <OrderCode code={o.code} />
+                        <TableBadge number={o.table_number} type={o.order_type} />
+                        <TypeBadge type={o.order_type} />
+                    </span>
                 </span>
-                <TypeBadge type={o.order_type} />
+                {o.scanned_at && (
+                    <span className="flex shrink-0 flex-col items-end gap-1.5">
+                        <span className={`digits rounded px-2 py-1 text-base font-bold transition-colors ${WAIT_CLS[waitTone(o.scanned_at, now)]}`}>{elapsed(o.scanned_at, now)}</span>
+                        <span className="digits text-xs text-on-surface-variant">Masuk {timeOnly(o.scanned_at)}</span>
+                    </span>
+                )}
+            </button>
+        </motion.li>
+    );
+}
+
+function CookingList({ orders, onOpen }: { orders: StaffOrderSummary[]; onOpen: (code: string) => void }) {
+    // Tiket yang sudah ada saat papan dibuka langsung terpasang; hanya yang datang belakangan yang turun dari rel.
+    const [initialCodes] = useState(() => new Set(orders.map((o) => o.code)));
+    if (orders.length === 0) return <Empty icon="skillet" text="Dapur kosong. Scan QR untuk mengirim pesanan." />;
+    return (
+        <ul className="flex flex-col gap-3">
+            {orders.map((o) => (
+                <CookingTicket key={o.code} o={o} isNew={!initialCodes.has(o.code)} onOpen={() => onOpen(o.code)} />
+            ))}
+        </ul>
+    );
+}
+
+function ReadyTicket({ o, onOpen, action, ref }: { o: StaffOrderSummary; onOpen: () => void; action?: ReactNode; ref?: Ref<HTMLLIElement> }) {
+    const now = useNow();
+    return (
+        <motion.li
+            ref={ref}
+            layout="position"
+            layoutId={o.code}
+            initial={false}
+            animate={{ y: 0, opacity: 1 }}
+            exit={TEAR_OFF}
+            transition={TICKET_MOVE}
+            className="ticket flex flex-col gap-4 p-4 sm:p-5 xl:flex-row xl:items-end"
+            data-testid="board-card"
+        >
+            <button onClick={onOpen} className="press flex min-w-0 flex-1 flex-col items-start gap-3 text-left">
+                <span className="call-name line-clamp-2 pb-1 text-[clamp(2.5rem,5vw,3.75rem)] wrap-anywhere">{o.customer_name}</span>
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <OrderCode code={o.code} />
+                    <TableBadge number={o.table_number} type={o.order_type} />
+                    <TypeBadge type={o.order_type} />
+                    {o.done_at && (
+                        <span className="digits text-sm text-on-surface-variant">
+                            Siap {timeOnly(o.done_at)}, {elapsed(o.done_at, now)}
+                        </span>
+                    )}
+                </span>
             </button>
             {action}
-        </li>
+        </motion.li>
     );
 }
 
@@ -40,8 +108,10 @@ export default function CashierBoard({ readOnly = false }: { readOnly?: boolean 
 
     const pickup = useMutation({
         mutationFn: async (code: string) => (await api.post(`/internal/orders/${code}/pickup`)).data.data,
-        onSuccess: () => {
+        onSuccess: (_d, code) => {
             setErr('');
+            // tiket langsung lepas tanpa menunggu polling berikutnya
+            qc.setQueryData<Board>(['cashier-board'], (old) => old && { ...old, done: old.done.filter((o) => o.code !== code) });
             qc.invalidateQueries({ queryKey: ['cashier-board'] });
         },
         onError: (e) => {
@@ -62,8 +132,8 @@ export default function CashierBoard({ readOnly = false }: { readOnly?: boolean 
     return (
         <div className="flex flex-col gap-4">
             {canAct && (
-                <div className="flex flex-col gap-3 rounded-2xl bg-surface-container-lowest p-3 shadow-sm sm:flex-row sm:items-center">
-                    <Link to="/kasir/scan" className={`${btnPrimary} sm:w-48`}>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <Link to="/kasir/scan" className={`${btnPrimary} sm:w-56`}>
                         <Icon name="qr_code_scanner" />
                         Scan QR
                     </Link>
@@ -88,39 +158,21 @@ export default function CashierBoard({ readOnly = false }: { readOnly?: boolean 
             {q.isError && <ErrorBox onRetry={() => q.refetch()} />}
 
             {q.isSuccess && (
-                <div className="grid gap-4 lg:grid-cols-2">
-                    <section aria-label="Sedang dimasak">
-                        <h2 className="mb-2 flex items-center gap-2 font-headline text-lg font-extrabold">
-                            <Icon name="skillet" />
-                            Sedang dimasak
-                            <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-800">{cooking.length}</span>
-                        </h2>
-                        {cooking.length === 0 ? (
-                            <Empty icon="skillet" text="Belum ada pesanan." />
-                        ) : (
-                            <ul className="flex flex-col gap-2">
-                                {cooking.map((o) => (
-                                    <Card key={o.code} o={o} onOpen={() => setOpen(o.code)} />
-                                ))}
-                            </ul>
-                        )}
+                <div className="grid items-start gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+                    {/* Di ponsel, pesanan siap didahulukan karena itu yang harus segera dipanggil. */}
+                    <section aria-label="Sedang dimasak" className="max-md:order-last">
+                        <Rail title="Sedang dimasak" count={cooking.length} hasHeader={!readOnly} />
+                        <CookingList orders={cooking} onOpen={setOpen} />
                     </section>
 
                     <section aria-label="Selesai">
-                        <h2 className="mb-2 flex items-center gap-2 font-headline text-lg font-extrabold">
-                            <Icon name="notifications_active" />
-                            Selesai, siap dipanggil
-                            <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">{done.length}</span>
-                        </h2>
-                        {done.length === 0 ? (
-                            <Empty icon="notifications" text="Belum ada pesanan." />
-                        ) : (
-                            <ul className="flex flex-col gap-2">
+                        <Rail title="Siap dipanggil" count={done.length} tone="ready" hasHeader={!readOnly} />
+                        <ul className="relative flex flex-col gap-3">
+                            <AnimatePresence mode="popLayout">
                                 {done.map((o) => (
-                                    <Card
+                                    <ReadyTicket
                                         key={o.code}
                                         o={o}
-                                        big
                                         onOpen={() => setOpen(o.code)}
                                         action={
                                             canAct && (
@@ -135,13 +187,14 @@ export default function CashierBoard({ readOnly = false }: { readOnly?: boolean 
                                         }
                                     />
                                 ))}
-                            </ul>
-                        )}
+                            </AnimatePresence>
+                        </ul>
+                        {done.length === 0 && <Empty icon="notifications" text="Belum ada yang siap. Tiket pindah ke sini setelah dapur selesai." />}
                     </section>
                 </div>
             )}
 
-            {open && <OrderDetailModal code={open} onClose={() => setOpen(null)} />}
+            <AnimatePresence>{open && <OrderDetailModal key={open} code={open} onClose={() => setOpen(null)} />}</AnimatePresence>
         </div>
     );
 }

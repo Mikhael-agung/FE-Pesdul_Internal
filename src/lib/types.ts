@@ -2,6 +2,8 @@ export type OrderType = 'dine_in' | 'takeaway';
 export type OrderStatus = 'pending_payment' | 'paid' | 'cooking' | 'done' | 'picked_up' | 'expired';
 export type StaffRole = 'kasir' | 'dapur' | 'admin' | 'super_admin';
 
+export type Company = { name: string; slug: string; logo_url: string | null; primary_color: string | null };
+
 export type Employee = {
     id: string;
     name: string;
@@ -9,8 +11,12 @@ export type Employee = {
     employee_code: string | null;
     must_change_pin: boolean;
     branch: { id: string; code: string; name: string } | null;
-    company: { name: string; slug: string; logo_url: string | null; primary_color: string | null };
+    company: Company;
 };
+
+/** Karyawan di panel admin. */
+export type ManagedEmployee = Employee & { joined_year: number; is_active: boolean };
+export type EmployeeWithPin = { employee: ManagedEmployee; initial_pin: string };
 
 export type Branch = { id: string; code: string; name: string; address: string | null; is_active: boolean };
 
@@ -47,6 +53,7 @@ export type StaffOrderSummary = {
     code: string;
     customer_name: string;
     order_type: OrderType;
+    table_number: string | null;
     status: OrderStatus;
     scanned_at: string | null;
     done_at: string | null;
@@ -64,6 +71,7 @@ export type StaffOrder = StaffOrderSummary &
 export type KitchenCard = {
     code: string;
     order_type: OrderType;
+    table_number: string | null;
     scanned_at: string;
     items: KitchenItem[];
 };
@@ -117,3 +125,19 @@ export type ActivityLog = {
 };
 
 export type PageMeta = { current_page: number; per_page: number; total: number; last_page: number };
+
+/** Meja, atau titik QR takeaway. */
+export type DiningTable = { id: string; number: string; order_type: OrderType; is_active: boolean; qr_token: string };
+
+export type WaitlistEntry = {
+    id: string;
+    number: number;
+    party_size: number;
+    status: 'waiting' | 'called';
+    table_number: string | null;
+    call_expires_at: string | null;
+    customer_name: string;
+    created_at: string;
+};
+
+export type DeviceSession = { id: number; device: string; is_current: boolean; logged_in_at: string; last_used_at: string | null };

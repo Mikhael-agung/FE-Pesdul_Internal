@@ -1,0 +1,79 @@
+import { expect, test } from '@playwright/test';
+import { API, branches, fail, ok, seed } from './helpers';
+
+test('Super Admin: tambah cabang, lalu nonaktifkan setelah konfirmasi', async ({ page }) => {
+    await seed(page, 'super_admin');
+    const list = structuredClone(branches) as { id: string; code: string; name: string; address: string | null; is_active: boolean }[];
+    await page.route(`${API}/internal/branches`, (r) => {
+        if (r.request().method() === 'GET') return r.fulfill(ok(list));
+        const body = r.request().postDataJSON();
+        if (body.name === 'X') return r.fulfill(fail(422, 'VALIDATION_ERROR', { errors: { name: ['Nama cabang tidak valid.'] } }));
+        expect(body).toEqual({ name: 'Buah Batu', address: null });
+        list.push({ id: '03B', code: '03', name: 'Buah Batu', address: null, is_active: true });
+        return r.fulfill(ok(list[2], 201));
+    });
+    let hasOrders = true;
+    await page.route(`${API}/internal/branches/02B`, (r) => {
+        expect(r.request().postDataJSON()).toEqual({ name: 'Dago', address: null, is_active: false });
+        if (hasOrders) return r.fulfill(fail(409, 'BRANCH_HAS_ACTIVE_ORDERS'));
+        list[1].is_active = false;
+        return r.fulfill(ok(list[1]));
+    });
+
+    await page.goto('/admin/cabang');
+    const dialog = page.getByRole('dialog');
+    await page.getByRole('button', { name: 'Tambah Cabang' }).click();
+    await dialog.getByLabel('Nama cabang').fill('X');
+    await dialog.getByRole('button', { name: 'Simpan' }).click();
+    await expect(dialog.getByLabel('Nama cabang')).toHaveAccessibleDescription('Nama cabang tidak valid.');
+    await dialog.getByLabel('Nama cabang').fill('Buah Batu');
+    await dialog.getByRole('button', { name: 'Simpan' }).click();
+    await expect(page.getByTestId('branch-card').filter({ hasText: 'Buah Batu' })).toContainText('03');
+    await expect(page.getByLabel('Cabang').getByRole('option', { name: 'Buah Batu' })).toHaveCount(1);
+
+    page.on('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Ubah Dago' }).click();
+    await dialog.getByRole('switch', { name: 'Aktif' }).click();
+    await dialog.getByRole('button', { name: 'Simpan' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Masih ada pesanan hari ini');
+    hasOrders = false;
+    await dialog.getByRole('button', { name: 'Simpan' }).click();
+    await expect(page.getByTestId('branch-card').filter({ hasText: 'Dago' })).toContainText('Nonaktif');
+});
+
+test('Admin: tidak bisa membuka cabang dan profil usaha', async ({ page }) => {
+    await seed(page, 'admin');
+    for (const path of ['/admin/cabang', '/admin/usaha']) {
+        await page.goto(path);
+        await expect(page).toHaveURL(/\/admin$/);
+    }
+    for (const name of ['Cabang', 'Profil Usaha']) await expect(page.getByRole('link', { name })).toHaveCount(0);
+});
+
+test('Super Admin: ganti nama, warna, dan logo usaha langsung terpasang', async ({ page }) => {
+    await seed(page, 'super_admin');
+    await page.route(`${API}/internal/branches`, (r) => r.fulfill(ok(branches)));
+    let sent = '';
+    await page.route(`${API}/internal/company`, (r) => {
+        expect(r.request().method()).toBe('POST');
+        sent = r.request().postDataBuffer()!.toString('latin1');
+        return r.fulfill(ok({ name: 'Kopi Senja', slug: 'pesdul', logo_url: null, primary_color: '#ffd400' }));
+    });
+    await page.goto('/admin/usaha');
+    await page.getByLabel('Nama usaha').fill('Kopi Senja');
+    await page.getByLabel('Warna usaha').fill('kuning');
+    await expect(page.getByRole('button', { name: 'Simpan' })).toBeDisabled();
+    await page.getByLabel('Warna usaha').fill('#FFD400');
+    await page.getByLabel('Logo (opsional)').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('png') });
+    await page.getByRole('button', { name: 'Simpan' }).click();
+    await expect(page.getByText('Tersimpan')).toBeVisible();
+    for (const part of ['name="_method"\r\n\r\nPATCH', 'Kopi Senja', '#ffd400', 'filename="logo.png"']) expect(sent).toContain(part);
+
+    await expect(page.getByRole('complementary')).toContainText('Kopi Senja');
+    // Kuning terlalu terang untuk teks putih, jadi teks tombol harus gelap.
+    const colors = () => page.getByRole('button', { name: 'Simpan' }).evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
+    await page.mouse.move(0, 0);
+    await expect.poll(colors).toEqual(['rgb(255, 212, 0)', 'rgb(26, 33, 38)']);
+    await page.reload();
+    await expect(page.getByRole('complementary')).toContainText('Kopi Senja');
+});

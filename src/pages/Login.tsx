@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useStaff } from '../auth/StaffAuth';
 import { Alert, btnPrimary, Icon, inputCls } from '../components/ui';
-import { parseError } from '../lib/api';
+import { TicketStage } from '../components/Rail';
+import { useBrandTheme } from '../hooks/useBrandTheme';
+import { api, parseError } from '../lib/api';
+import type { Company } from '../lib/types';
 import { waitLabel } from '../lib/format';
 import { homeFor, rememberCompany } from '../lib/session';
 
@@ -66,16 +70,16 @@ function EmployeeForm({ locked, onSubmit, onEdit }: FormProps) {
     }, [press, del, next]);
 
     const keyCls =
-        'flex h-16 items-center justify-center rounded-2xl bg-surface-container-lowest font-headline text-2xl font-extrabold shadow-sm transition-all active:scale-95 active:bg-secondary-fixed disabled:opacity-40 sm:h-20';
+        'flex h-16 items-center justify-center press digits rounded-md bg-surface-container-low text-3xl font-bold hover:bg-surface-container-high active:bg-surface-container-high disabled:opacity-40';
     const fieldCls = (on: boolean) =>
-        `flex h-14 w-full items-center justify-between gap-3 rounded-2xl bg-surface-container-lowest px-4 shadow-sm ${on ? 'ring-2 ring-primary' : ''}`;
+        `flex h-14 w-full items-center justify-between gap-3 rounded-md border bg-surface-container-lowest px-4 transition-[border-color,box-shadow] ${on ? 'border-primary ring-1 ring-primary' : 'border-outline'}`;
 
     return (
         <>
             <div className="mb-4 flex flex-col gap-2">
                 <button type="button" onClick={() => setActive('code')} aria-pressed={isCode} className={fieldCls(isCode)}>
                     <span className="text-sm text-on-surface-variant">Kode karyawan</span>
-                    <span data-testid="employee-code" className="truncate font-headline text-lg font-extrabold tracking-wider">{code}</span>
+                    <span data-testid="employee-code" className="truncate digits text-xl font-bold">{code}</span>
                 </button>
                 <button
                     type="button"
@@ -88,7 +92,7 @@ function EmployeeForm({ locked, onSubmit, onEdit }: FormProps) {
                     <span className="text-sm text-on-surface-variant">PIN</span>
                     <span data-testid="pin-dots" className="flex items-center gap-2">
                         {Array.from({ length: pin.length }, (_, i) => (
-                            <span key={i} className="h-3 w-3 rounded-full bg-primary" />
+                            <span key={i} className="pin-dot h-3.5 w-3.5 rounded-full bg-on-surface" />
                         ))}
                     </span>
                 </button>
@@ -110,7 +114,7 @@ function EmployeeForm({ locked, onSubmit, onEdit }: FormProps) {
                     onClick={next}
                     disabled={!canContinue}
                     aria-label={isCode ? 'Lanjut' : 'Masuk'}
-                    className="flex h-16 items-center justify-center rounded-2xl bg-primary text-on-primary shadow-sm transition-all active:scale-95 disabled:opacity-40 sm:h-20"
+                    className="flex h-16 items-center justify-center press rounded-md bg-primary-container text-on-primary hover:bg-primary-hover disabled:opacity-40"
                 >
                     <Icon name={isCode ? 'arrow_forward' : 'login'} size={26} />
                 </button>
@@ -128,7 +132,7 @@ function OwnerForm({ locked, onSubmit, onEdit }: FormProps) {
     };
     const lbl = 'flex flex-col gap-1.5 text-sm font-semibold';
     return (
-        <form onSubmit={submit} onChange={onEdit} className="flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-4 shadow-sm">
+        <form onSubmit={submit} onChange={onEdit} className="flex flex-col gap-4">
             <label className={lbl}>
                 Email
                 <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
@@ -153,8 +157,18 @@ export default function Login() {
     const [err, setErr] = useState('');
     const [busy, setBusy] = useState(false);
     const [wait, setWait] = useState(0);
+    const [isShaking, setIsShaking] = useState(false);
 
     useEffect(() => rememberCompany(slug), [slug]);
+
+    // Gagal dimuat tidak menghalangi login: tampilannya kembali ke bawaan.
+    const brand = useQuery({
+        queryKey: ['company', slug],
+        retry: false,
+        staleTime: Infinity,
+        queryFn: async () => (await api.get(`/companies/${encodeURIComponent(slug)}`)).data.data as Company,
+    });
+    useBrandTheme(staff ? null : brand.data?.primary_color);
 
     const isWaiting = wait > 0;
     useEffect(() => {
@@ -175,6 +189,7 @@ export default function Login() {
         } catch (x) {
             const p = parseError(x);
             if (p.code === 'TOO_MANY_ATTEMPTS') setWait(p.retryAfter ?? 60);
+            setIsShaking(true);
             setErr(LOGIN_ERROR[p.code ?? ''] ?? p.message);
             return false;
         } finally {
@@ -187,36 +202,38 @@ export default function Login() {
     const Form = isOwner ? OwnerForm : EmployeeForm;
 
     return (
-        <div className="flex min-h-dvh items-center justify-center p-4">
-            <main className="w-full max-w-xs">
-                <div className="mb-5 flex flex-col items-center text-center">
-                    <img src="/logo-icon.svg" alt="" className="mb-3 h-16 w-16 drop-shadow-lg" />
-                    <h1 className="font-headline text-2xl font-extrabold tracking-tight">PESDUL'S Internal</h1>
-                    <p className="mt-1 text-sm font-semibold text-primary">{isOwner ? 'Masuk sebagai pemilik usaha' : 'Masukkan kode karyawan dan PIN'}</p>
+        <TicketStage company={brand.isLoading ? null : brand.data}>
+            <h1 className="call-name text-4xl">{isOwner ? 'Masuk sebagai pemilik' : 'Masuk'}</h1>
+            <p className="mb-5 mt-1.5 text-[15px] text-on-surface-variant">{isOwner ? 'Pakai email dan password usaha.' : 'Masukkan kode karyawan dan PIN.'}</p>
+
+            {err && (
+                <div className="mb-3">
+                    <Alert>
+                        {err}
+                        {isWaiting && ` Coba lagi dalam ${waitLabel(wait)}.`}
+                    </Alert>
                 </div>
+            )}
 
-                {err && (
-                    <div className="mb-3">
-                        <Alert>
-                            {err}
-                            {isWaiting && ` Coba lagi dalam ${waitLabel(wait)}.`}
-                        </Alert>
-                    </div>
-                )}
-
+            <div className={isShaking ? 'shake' : undefined} onAnimationEnd={() => setIsShaking(false)}>
                 <Form locked={busy || isWaiting} onSubmit={submit} onEdit={clearError} />
+            </div>
 
-                <button
-                    type="button"
-                    onClick={() => {
-                        setIsOwner(!isOwner);
-                        if (!isWaiting) setErr('');
-                    }}
-                    className="mt-4 h-11 w-full text-sm font-semibold text-primary"
-                >
-                    {isOwner ? 'Masuk sebagai karyawan' : 'Masuk sebagai pemilik'}
-                </button>
-            </main>
-        </div>
+            <button
+                type="button"
+                onClick={() => {
+                    setIsOwner(!isOwner);
+                    if (!isWaiting) setErr('');
+                }}
+                className="mt-3 h-11 w-full text-[15px] font-semibold text-primary"
+            >
+                {isOwner ? 'Masuk sebagai karyawan' : 'Masuk sebagai pemilik'}
+            </button>
+            {isOwner && (
+                <Link to="/daftar" className="flex h-11 items-center justify-center text-[15px] font-semibold text-primary">
+                    Daftarkan usaha baru
+                </Link>
+            )}
+        </TicketStage>
     );
 }

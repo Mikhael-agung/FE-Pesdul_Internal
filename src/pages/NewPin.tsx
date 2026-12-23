@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useStaff } from '../auth/StaffAuth';
 import { Alert, btnGhost, btnPrimary, inputCls } from '../components/ui';
+import { TicketStage } from '../components/Rail';
 import { parseError } from '../lib/api';
 import { homeFor, loginPath } from '../lib/session';
 
@@ -36,37 +37,35 @@ export default function NewPin() {
     };
 
     return (
-        <div className="flex min-h-dvh items-center justify-center p-4">
-            <main className="w-full max-w-xs">
-                <h1 className="font-headline text-2xl font-extrabold tracking-tight">Buat PIN baru</h1>
-                <p className="mb-5 mt-1 text-sm text-on-surface-variant">
-                    Halo {staff.name}. Ganti PIN awal dari admin dengan 6 angka yang hanya kamu tahu.
-                </p>
-                <form onSubmit={submit} className="flex flex-col gap-4">
-                    {FIELDS.map((f) => (
-                        <label key={f.key} className="flex flex-col gap-1.5 text-sm font-semibold">
-                            {f.label}
-                            <input
-                                type="password"
-                                inputMode="numeric"
-                                required
-                                maxLength={f.maxLength}
-                                autoComplete={f.autoComplete}
-                                value={form[f.key]}
-                                onChange={(e) => setForm({ ...form, [f.key]: e.target.value.replace(/\D/g, '') })}
-                                className={inputCls}
-                            />
-                        </label>
-                    ))}
-                    {err && <Alert>{err}</Alert>}
-                    <button type="submit" disabled={busy} className={btnPrimary}>
-                        {busy ? 'Menyimpan...' : 'Simpan PIN'}
-                    </button>
-                    <button type="button" onClick={logout} className={btnGhost}>
-                        Keluar
-                    </button>
-                </form>
-            </main>
-        </div>
+        <TicketStage company={staff.company}>
+            <h1 className="call-name text-4xl">Buat PIN baru</h1>
+            <p className="mb-5 mt-1 text-sm text-on-surface-variant">
+                Halo {staff.name}. Ganti PIN awal dari admin dengan 6 angka yang hanya kamu tahu.
+            </p>
+            <form onSubmit={submit} className="flex flex-col gap-4">
+                {FIELDS.map((f) => (
+                    <label key={f.key} className="flex flex-col gap-1.5 text-sm font-semibold">
+                        {f.label}
+                        <input
+                            type="password"
+                            inputMode="numeric"
+                            required
+                            maxLength={f.maxLength}
+                            autoComplete={f.autoComplete}
+                            value={form[f.key]}
+                            onChange={(e) => setForm({ ...form, [f.key]: e.target.value.replace(/\D/g, '') })}
+                            className={inputCls}
+                        />
+                    </label>
+                ))}
+                {err && <Alert>{err}</Alert>}
+                <button type="submit" disabled={busy} className={btnPrimary}>
+                    {busy ? 'Menyimpan...' : 'Simpan PIN'}
+                </button>
+                <button type="button" onClick={logout} className={btnGhost}>
+                    Keluar
+                </button>
+            </form>
+        </TicketStage>
     );
 }

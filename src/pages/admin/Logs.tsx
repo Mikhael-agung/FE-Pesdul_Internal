@@ -52,7 +52,7 @@ export default function Logs() {
     return (
         <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="font-headline text-xl font-extrabold">Log Aktivitas</h1>
+                <h1 className="call-name text-4xl">Log Aktivitas</h1>
                 <button onClick={() => q.refetch()} className={btnGhost}>
                     <Icon name="refresh" />
                     Perbarui
@@ -60,7 +60,7 @@ export default function Logs() {
             </div>
 
             <div className="flex flex-wrap items-end gap-3">
-                <label className="flex flex-col gap-1 text-xs font-semibold">
+                <label className="flex flex-col gap-1.5 text-sm font-semibold">
                     Dari
                     <input
                         type="date"
@@ -70,7 +70,7 @@ export default function Logs() {
                         className={`${inputCls} w-40`}
                     />
                 </label>
-                <label className="flex flex-col gap-1 text-xs font-semibold">
+                <label className="flex flex-col gap-1.5 text-sm font-semibold">
                     Sampai
                     <input
                         type="date"
@@ -80,7 +80,7 @@ export default function Logs() {
                         className={`${inputCls} w-40`}
                     />
                 </label>
-                <label className="flex flex-col gap-1 text-xs font-semibold">
+                <label className="flex flex-col gap-1.5 text-sm font-semibold">
                     Role
                     <select
                         value={role}
@@ -104,9 +104,9 @@ export default function Logs() {
             )}
 
             {rows.length > 0 && (
-                <div className="overflow-x-auto rounded-2xl bg-surface-container-lowest shadow-sm">
+                <div className="overflow-x-auto rounded-2xl bg-surface-container-lowest">
                     <table className="w-full text-left text-sm">
-                        <thead className="text-xs text-on-surface-variant">
+                        <thead className="text-sm text-on-surface-variant">
                             <tr>
                                 <th className="px-4 py-3">Waktu</th>
                                 <th className="px-4 py-3">Karyawan</th>
