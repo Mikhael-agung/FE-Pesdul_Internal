@@ -70,6 +70,21 @@ test('kasir: Tandai Diambil dari bagian Selesai', async ({ page }) => {
     await expect(page.getByTestId('board-card')).toHaveCount(0);
 });
 
+test('kasir: pesanan selesai dimasak pindah ke bagian siap', async ({ page }) => {
+    await seed(page, 'kasir');
+    let done = false;
+    const order = staffOrder('cooking');
+    await page.route(`${API}/internal/cashier/board`, (r) =>
+        r.fulfill(ok(done ? { cooking: [], done: [{ ...order, status: 'done', done_at: new Date().toISOString() }] } : { cooking: [order], done: [] })),
+    );
+    await page.goto('/kasir');
+    await expect(page.getByRole('region', { name: 'Sedang dimasak' }).getByTestId('board-card')).toContainText('Agung');
+    done = true;
+    await page.getByRole('button', { name: 'Perbarui' }).click();
+    await expect(page.getByRole('region', { name: 'Selesai' }).getByTestId('board-card')).toContainText('Agung');
+    await expect(page.getByTestId('board-card')).toHaveCount(1);
+});
+
 test('admin: stok minimal terjual + ditahan', async ({ page }) => {
     await seed(page, 'admin');
     await page.route(`${API}/internal/settings/dine-in-full`, (r) => r.fulfill(ok({ enabled: false })));
@@ -90,4 +105,26 @@ test('admin: laporan kosong menampilkan pesan', async ({ page }) => {
     await page.route(`${API}/internal/reports/revenue**`, (r) => r.fulfill(ok({ summary: { total_revenue: 0, total_orders: 0 }, series: [] })));
     await page.goto('/admin');
     await expect(page.getByText('Belum ada data pada periode ini.')).toBeVisible();
+});
+
+test('admin: laporan mengisi hari kosong dan membandingkan periode sebelumnya', async ({ page }) => {
+    await seed(page, 'admin');
+    const requested: string[] = [];
+    await page.route(`${API}/internal/reports/revenue**`, (r) => {
+        const { from, to, period } = Object.fromEntries(new URL(r.request().url()).searchParams);
+        expect(period).toBe('daily');
+        requested.push(`${from}..${to}`);
+        const isCurrent = to === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+        const revenue = isCurrent ? 150_000 : 100_000;
+        // BE hanya mengirim hari yang ada penjualannya.
+        return r.fulfill(ok({ summary: { total_revenue: revenue, total_orders: 2 }, series: [{ label: to, revenue, orders: 2 }] }));
+    });
+    await page.goto('/admin');
+    await page.getByRole('button', { name: '7 hari' }).click();
+    await expect(page.getByTestId('total-revenue')).toHaveText(/^Rp\s150\.000$/);
+    await expect(page.getByTestId('revenue-row')).toHaveCount(7);
+    await expect(page.getByTestId('revenue-row').first()).toContainText('150.000');
+    await expect(page.getByTestId('revenue-row').nth(1)).toContainText(/Rp\s0/);
+    await expect(page.getByRole('region', { name: 'Pendapatan' })).toContainText('Naik 50%');
+    expect(new Set(requested).size).toBe(4);
 });

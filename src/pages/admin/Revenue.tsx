@@ -1,162 +1,273 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { api, friendlyError } from '../../lib/api';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { motion } from 'motion/react';
+import { api, detailedError } from '../../lib/api';
 import { rupiah } from '../../lib/format';
+import { EASE_OUT, TICKET_MOVE } from '../../lib/motion';
+import { daysIn, lastDays, lastMonths, lastWeeks, MAX_DAYS, previousRange, rangeLabel, toBuckets, today, weekdayAverages, type Bucket, type DateRange } from '../../lib/report';
 import type { RevenuePeriod, RevenueReport } from '../../lib/types';
-import { Alert, btnGhost, Empty, Icon, inputCls, Loading } from '../../components/ui';
+import { CountUp } from '../../components/CountUp';
+import { RevenueChart } from '../../components/RevenueChart';
+import { Alert, btnGhost, Icon, inputCls, Loading } from '../../components/ui';
 
-const PERIODS: { id: RevenuePeriod; label: string }[] = [
-  { id: 'daily', label: 'Harian' },
-  { id: 'weekly', label: 'Mingguan' },
-  { id: 'monthly', label: 'Bulanan' },
+type PresetId = '7d' | '30d' | '12w' | '12m';
+const PRESETS: { id: PresetId; label: string; period: RevenuePeriod; range: () => DateRange }[] = [
+  { id: '7d', label: '7 hari', period: 'daily', range: () => lastDays(7) },
+  { id: '30d', label: '30 hari', period: 'daily', range: () => lastDays(30) },
+  { id: '12w', label: '12 minggu', period: 'weekly', range: () => lastWeeks(12) },
+  { id: '12m', label: '12 bulan', period: 'monthly', range: () => lastMonths(12) },
 ];
+const PERIOD_LABEL: Record<RevenuePeriod, string> = { daily: 'Harian', weekly: 'Mingguan', monthly: 'Bulanan' };
+const ROWS_SHOWN = 10;
+const count = (n: number) => n.toLocaleString('id-ID');
 
-function Chart({ series }: { series: RevenueReport['series'] }) {
-  const W = 720;
-  const H = 240;
-  const pad = { l: 8, r: 8, t: 12, b: 28 };
-  const max = Math.max(1, ...series.map((s) => s.revenue));
-  const bw = (W - pad.l - pad.r) / series.length;
-  const every = Math.ceil(series.length / 8);
-  const compact = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)} jt` : n >= 1000 ? `${Math.round(n / 1000)} rb` : String(n));
+/** Selalu diminta per hari; minggu dan bulan dijumlahkan di sini dari data yang sama. */
+const useReport = (range: DateRange, enabled: boolean) =>
+  useQuery({
+    queryKey: ['revenue', range.from, range.to],
+    enabled,
+    placeholderData: keepPreviousData,
+    // Rentang ikut disimpan, supaya data lama tidak digambar di atas tanggal yang baru dipilih.
+    queryFn: async () => ({
+      range,
+      report: (await api.get('/internal/reports/revenue', { params: { period: 'daily', from: range.from, to: range.to } })).data.data as RevenueReport,
+    }),
+  });
 
+function Delta({ now, before }: { now: number; before: number | undefined }) {
+  if (!before) return null;
+  const percent = Math.round(((now - before) / before) * 100);
+  const tone = percent > 0 ? 'bg-[#1f7a4d] text-white' : percent < 0 ? 'bg-error text-white' : 'bg-white/15 text-white';
   return (
-    <div className="overflow-x-auto">
-      <svg viewBox={`0 0 ${W} ${H}`} className="min-w-[480px] w-full" role="img" aria-label="Grafik pendapatan">
-        {[0.25, 0.5, 0.75, 1].map((f) => {
-          const y = pad.t + (H - pad.t - pad.b) * (1 - f);
-          return (
-            <g key={f}>
-              <line x1={pad.l} x2={W - pad.r} y1={y} y2={y} stroke="var(--color-surface-container-high)" />
-              <text x={W - pad.r} y={y - 3} textAnchor="end" fontSize="10" fill="var(--color-outline)">
-                {compact(max * f)}
-              </text>
-            </g>
-          );
-        })}
-        {series.map((s, i) => {
-          const h = ((H - pad.t - pad.b) * s.revenue) / max;
-          const x = pad.l + i * bw;
-          return (
-            <g key={s.label}>
-              <rect x={x + bw * 0.15} y={H - pad.b - h} width={bw * 0.7} height={h} rx={3} fill="var(--color-primary-container)">
-                <title>{`${s.label}: ${rupiah(s.revenue)} (${s.orders} pesanan)`}</title>
-              </rect>
-              {i % every === 0 && (
-                <text x={x + bw / 2} y={H - 10} textAnchor="middle" fontSize="10" fill="var(--color-on-surface-variant)">
-                  {s.label.length > 10 ? s.label.slice(5) : s.label}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
-    </div>
+    <span className={`digits inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-sm font-bold ${tone}`}>
+      {percent !== 0 && <Icon name={percent > 0 ? 'arrow_upward' : 'arrow_downward'} size={15} />}
+      <span className="sr-only">{percent > 0 ? 'Naik' : percent < 0 ? 'Turun' : 'Tetap'} </span>
+      {count(Math.abs(percent))}%
+    </span>
+  );
+}
+
+function BusiestDays({ days }: { days: { name: string; average: number }[] }) {
+  const max = Math.max(...days.map((d) => d.average));
+  const best = days.find((d) => d.average === max);
+  return (
+    <section className="flex flex-col rounded-2xl bg-surface-container-lowest p-5 sm:p-6">
+      <h2 className="text-base font-bold">Hari paling ramai</h2>
+      <p className="call-name mt-2 text-4xl">{best?.name}</p>
+      <p className="mt-1.5 text-sm text-on-surface-variant">Rata-rata {rupiah(max)} per hari</p>
+      <ul className="mt-5 flex flex-1 flex-col justify-between gap-2.5">
+        {days.map((d, i) => (
+          <li key={d.name} className="grid grid-cols-[3.75rem_minmax(0,1fr)_6rem] items-center gap-3 text-sm">
+            <span className={d === best ? 'font-bold' : ''}>{d.name}</span>
+            <span className="h-3 overflow-hidden rounded-full bg-surface-container">
+              <motion.span
+                className={`block h-full rounded-full ${d === best ? 'bg-primary-container' : 'bg-outline-variant'}`}
+                style={{ width: `${max ? (d.average / max) * 100 : 0}%`, originX: 0 }}
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{ duration: 0.5, delay: i * 0.04, ease: EASE_OUT }}
+              />
+            </span>
+            <span className="digits whitespace-nowrap text-right font-semibold">{rupiah(d.average)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Breakdown({ buckets, period }: { buckets: Bucket[]; period: RevenuePeriod }) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const newestFirst = [...buckets].reverse();
+  const rows = isExpanded ? newestFirst : newestFirst.slice(0, ROWS_SHOWN);
+  const max = Math.max(...buckets.map((b) => b.revenue));
+  return (
+    <section className="rounded-2xl bg-surface-container-lowest p-5 sm:p-6">
+      <h2 className="text-base font-bold">Rincian {PERIOD_LABEL[period].toLowerCase()}</h2>
+      <table className="digits mt-3 w-full text-left text-[15px]">
+        <thead className="text-sm text-on-surface-variant">
+          <tr>
+            <th className="py-2 pr-3 font-semibold">Periode</th>
+            <th className="hidden w-2/5 py-2 font-semibold lg:table-cell">
+              <span className="sr-only">Perbandingan</span>
+            </th>
+            <th className="px-3 py-2 text-right font-semibold">Pesanan</th>
+            <th className="py-2 pl-3 text-right font-semibold">Pendapatan</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((b) => (
+            <tr key={b.key} data-testid="revenue-row" className={`border-t border-surface-container-high ${b.orders ? '' : 'text-on-surface-variant'}`}>
+              <td className="py-3 pr-3 font-semibold">{b.title}</td>
+              <td className="hidden py-3 lg:table-cell" aria-hidden>
+                <span className="block h-2 rounded-full bg-primary-container" style={{ width: `${max ? (b.revenue / max) * 100 : 0}%` }} />
+              </td>
+              <td className="px-3 py-3 text-right">{count(b.orders)}</td>
+              <td className="whitespace-nowrap py-3 pl-3 text-right font-bold">{rupiah(b.revenue)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {buckets.length > ROWS_SHOWN && (
+        <button onClick={() => setIsExpanded(!isExpanded)} className={`${btnGhost} mt-3 w-full`}>
+          {isExpanded ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${buckets.length})`}
+        </button>
+      )}
+    </section>
   );
 }
 
 export default function Revenue() {
-  const [period, setPeriod] = useState<RevenuePeriod>('daily');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [preset, setPreset] = useState<PresetId | 'custom'>('30d');
+  const [custom, setCustom] = useState<DateRange>(() => lastDays(30));
+  const [customPeriod, setCustomPeriod] = useState<RevenuePeriod>('daily');
 
-  const q = useQuery({
-    queryKey: ['revenue', period, from, to],
-    queryFn: async () =>
-      (await api.get('/internal/reports/revenue', { params: { period, from: from || undefined, to: to || undefined } })).data.data as RevenueReport,
-  });
+  const chosen = PRESETS.find((p) => p.id === preset);
+  const range = chosen ? chosen.range() : custom;
+  const period = chosen?.period ?? customPeriod;
+  const isComplete = !!range.from && !!range.to && range.from <= range.to;
+  const isTooLong = isComplete && daysIn(range) > MAX_DAYS;
+  const canLoad = isComplete && !isTooLong;
 
-  const d = q.data;
+  const current = useReport(range, canLoad);
+  const previous = useReport(canLoad ? previousRange(range) : range, canLoad);
+
+  const d = current.data;
+  // Pembanding hanya dipakai bila memang untuk rentang yang sedang tampil.
+  const p = d && previous.data && !previous.isPlaceholderData && previous.data.range.to === previousRange(d.range).to ? previous.data : undefined;
+  const now = d?.report.summary;
+  const before = p?.report.summary;
+  const average = (s: RevenueReport['summary'] | undefined) => (s?.total_orders ? Math.round(s.total_revenue / s.total_orders) : 0);
+  const buckets = d ? toBuckets(d.range, period, d.report.series) : [];
+  const hasSales = !!now && now.total_orders > 0;
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-headline text-xl font-extrabold">Laporan Pendapatan</h1>
-        <button onClick={() => q.refetch()} className={btnGhost}>
-          <Icon name="refresh" />
-          Perbarui
-        </button>
-      </div>
-
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex rounded-xl bg-surface-container-high p-1" role="tablist">
-          {PERIODS.map((p) => (
-            <button
-              key={p.id}
-              role="tab"
-              aria-selected={period === p.id}
-              onClick={() => setPeriod(p.id)}
-              className={`rounded-lg px-4 py-2 text-sm ${period === p.id ? 'bg-surface-container-lowest font-bold text-primary shadow-sm' : 'font-semibold text-on-surface-variant'}`}
-            >
-              {p.label}
-            </button>
-          ))}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div>
+          <h1 className="call-name text-4xl">Laporan</h1>
+          {canLoad && <p className="mt-1.5 text-[15px] text-on-surface-variant">{rangeLabel(range)}</p>}
         </div>
-        <label className="flex flex-col gap-1 text-xs font-semibold">
-          Dari
-          <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} w-40`} />
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-semibold">
-          Sampai
-          <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={`${inputCls} w-40`} />
-        </label>
-        {(from || to) && (
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div role="group" aria-label="Rentang laporan" className="flex flex-1 rounded-xl bg-surface-container p-1">
+            {[...PRESETS, { id: 'custom' as const, label: 'Pilih' }].map((option) => (
+              <button
+                key={option.id}
+                aria-pressed={preset === option.id}
+                aria-label={option.id === 'custom' ? 'Pilih tanggal' : undefined}
+                onClick={() => {
+                  if (option.id === 'custom' && chosen) setCustom(chosen.range());
+                  setPreset(option.id);
+                }}
+                className="relative h-10 flex-1 whitespace-nowrap rounded-lg px-1.5 text-sm font-semibold sm:px-4"
+              >
+                {preset === option.id && <motion.span layoutId="report-range" transition={TICKET_MOVE} className="absolute inset-0 rounded-lg bg-surface-container-lowest" />}
+                <span className="relative">{option.label}</span>
+              </button>
+            ))}
+          </div>
           <button
             onClick={() => {
-              setFrom('');
-              setTo('');
+              current.refetch();
+              previous.refetch();
             }}
-            className={btnGhost}
+            disabled={!canLoad}
+            aria-label="Perbarui laporan"
+            className="press flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-container hover:bg-surface-container-high disabled:opacity-50"
           >
-            Reset
+            <Icon name="refresh" />
           </button>
-        )}
+        </div>
       </div>
 
-      {q.isLoading && <Loading />}
-      {q.isError && <Alert>{friendlyError(q.error)}</Alert>}
+      {preset === 'custom' && (
+        <div className="flex flex-wrap items-end gap-3 rounded-2xl bg-surface-container-lowest p-4">
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Dari
+            <input type="date" value={custom.from} max={custom.to || today()} onChange={(e) => setCustom({ ...custom, from: e.target.value })} className={`${inputCls} w-40`} />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Sampai
+            <input type="date" value={custom.to} min={custom.from || undefined} max={today()} onChange={(e) => setCustom({ ...custom, to: e.target.value })} className={`${inputCls} w-40`} />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Kelompokkan
+            <select value={customPeriod} onChange={(e) => setCustomPeriod(e.target.value as RevenuePeriod)} className={`${inputCls} w-40`}>
+              {(Object.keys(PERIOD_LABEL) as RevenuePeriod[]).map((id) => (
+                <option key={id} value={id}>
+                  {PERIOD_LABEL[id]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
 
-      {d && (
+      {!isComplete && <Alert>Isi tanggal awal dan akhir. Tanggal awal tidak boleh melewati tanggal akhir.</Alert>}
+      {isTooLong && <Alert>Rentang paling panjang {MAX_DAYS} hari.</Alert>}
+      {canLoad && current.isLoading && <Loading text="Menghitung pendapatan..." />}
+      {canLoad && current.isError && <Alert>{detailedError(current.error)}</Alert>}
+
+      {canLoad && !current.isError && d && now && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl bg-surface-container-lowest p-4 shadow-sm">
-              <p className="text-xs font-semibold text-on-surface-variant">Total pendapatan</p>
-              <p data-testid="total-revenue" className="font-headline text-2xl font-extrabold text-primary">
-                {rupiah(d.summary.total_revenue)}
-              </p>
-            </div>
-            <div className="rounded-2xl bg-surface-container-lowest p-4 shadow-sm">
-              <p className="text-xs font-semibold text-on-surface-variant">Jumlah pesanan</p>
-              <p className="font-headline text-2xl font-extrabold">{d.summary.total_orders}</p>
-            </div>
+          <div className={`grid gap-4 ${hasSales ? 'xl:grid-cols-[minmax(0,1fr)_22rem]' : ''}`}>
+            <section aria-label="Pendapatan" className={`min-w-0 overflow-hidden rounded-2xl bg-night text-white transition-opacity ${current.isPlaceholderData ? 'opacity-70' : ''}`}>
+              <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-5 p-5 sm:p-7">
+                <div>
+                  <h2 className="text-[15px] font-semibold text-white/75">Pendapatan</h2>
+                  <p data-testid="total-revenue" className="call-name digits mt-2 text-[clamp(2.75rem,6vw,4.5rem)]">
+                    <CountUp value={now.total_revenue} format={rupiah} />
+                  </p>
+                  <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-white/75">
+                    <Delta now={now.total_revenue} before={before?.total_revenue} />
+                    {before && (before.total_revenue > 0 ? `dibanding ${daysIn(d.range)} hari sebelumnya (${rupiah(before.total_revenue)})` : `Tidak ada penjualan di ${daysIn(d.range)} hari sebelumnya.`)}
+                  </p>
+                </div>
+                <dl className="flex gap-8">
+                  <div>
+                    <dt className="text-[15px] font-semibold text-white/75">Pesanan</dt>
+                    <dd className="mt-2 flex flex-col items-start gap-2">
+                      <span className="call-name digits text-3xl">
+                        <CountUp value={now.total_orders} format={count} />
+                      </span>
+                      <Delta now={now.total_orders} before={before?.total_orders} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[15px] font-semibold text-white/75">Rata-rata per pesanan</dt>
+                    <dd className="mt-2 flex flex-col items-start gap-2">
+                      <span className="call-name digits text-3xl">
+                        <CountUp value={average(now)} format={rupiah} />
+                      </span>
+                      <Delta now={average(now)} before={average(before)} />
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+              {hasSales ? (
+                <div className="pb-4 sm:px-3">
+                  <RevenueChart data={buckets} previous={period === 'daily' && p ? toBuckets(p.range, 'daily', p.report.series) : undefined} />
+                  {period === 'daily' && p && (
+                    <p className="flex gap-5 px-5 pt-2 text-sm text-white/75">
+                      <span className="flex items-center gap-2">
+                        <span className="h-[3px] w-5 rounded-full bg-ember" /> Periode ini
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <span className="w-5 border-t-2 border-dashed border-white/50" /> Sebelumnya
+                      </span>
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="px-5 pb-12 pt-6 text-center sm:px-7">
+                  <p className="text-lg font-bold">Belum ada data pada periode ini.</p>
+                  <p className="mt-1 text-white/75">Coba rentang yang lebih panjang. Pesanan yang sudah dibayar akan muncul di sini.</p>
+                </div>
+              )}
+            </section>
+            {hasSales && <BusiestDays days={weekdayAverages(d.range, d.report.series)} />}
           </div>
-
-          <div className="rounded-2xl bg-surface-container-lowest p-4 shadow-sm">
-            {d.series.length === 0 ? <Empty icon="bar_chart" text="Belum ada data pada periode ini." /> : <Chart series={d.series} />}
-          </div>
-
-          {d.series.length > 0 && (
-            <div className="overflow-x-auto rounded-2xl bg-surface-container-lowest shadow-sm">
-              <table className="w-full text-left text-sm">
-                <thead className="text-xs text-on-surface-variant">
-                  <tr>
-                    <th className="px-4 py-3">Periode</th>
-                    <th className="px-4 py-3 text-right">Pesanan</th>
-                    <th className="px-4 py-3 text-right">Pendapatan</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...d.series].reverse().map((s) => (
-                    <tr key={s.label} className="border-t border-surface-container-high">
-                      <td className="px-4 py-2.5 font-semibold">{s.label}</td>
-                      <td className="px-4 py-2.5 text-right">{s.orders}</td>
-                      <td className="px-4 py-2.5 text-right">{rupiah(s.revenue)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          {hasSales && <Breakdown buckets={buckets} period={period} />}
         </>
       )}
     </div>

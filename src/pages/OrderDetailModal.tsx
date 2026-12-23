@@ -1,6 +1,6 @@
 import { useStaffOrder } from '../hooks/useStaffOrders';
 import { addonText, dateTime, rupiah, spiceLabel } from '../lib/format';
-import { ErrorBox, Loading, Modal, StatusBadge, TypeBadge } from '../components/ui';
+import { ErrorBox, Loading, Modal, StatusBadge, TableBadge, TypeBadge } from '../components/ui';
 
 /** Detail pesanan (FR-15): nama konsumen, item, tipe, status. */
 export default function OrderDetailModal({ code, onClose }: { code: string; onClose: () => void }) {
@@ -15,13 +15,14 @@ export default function OrderDetailModal({ code, onClose }: { code: string; onCl
                 <div className="flex flex-col gap-4">
                     <div>
                         <p className="text-xs text-on-surface-variant">Konsumen</p>
-                        <p className="font-headline text-xl font-extrabold">{o.customer_name}</p>
+                        <p className="call-name mt-1 text-4xl wrap-anywhere">{o.customer_name}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                        <TableBadge number={o.table_number} type={o.order_type} large />
                         <TypeBadge type={o.order_type} large />
                         <StatusBadge status={o.status} />
                     </div>
-                    <ul className="divide-y divide-surface-container-high rounded-2xl bg-surface-container-low px-4">
+                    <ul className="divide-y divide-surface-container-high rounded-lg bg-surface-container-low px-4">
                         {o.items.map((it, i) => (
                             <li key={i} className="flex items-start justify-between gap-3 py-3 text-sm">
                                 <div className="min-w-0">

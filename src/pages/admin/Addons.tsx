@@ -158,7 +158,7 @@ export default function Addons() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-headline text-xl font-extrabold">Add-on</h1>
+        <h1 className="call-name text-4xl">Add-on</h1>
         {canManage && (
           <button onClick={() => setForm('new')} className={btnPrimary}>
             <Icon name="add" />
@@ -175,7 +175,7 @@ export default function Addons() {
 
       <ul className="grid items-start gap-3 lg:grid-cols-2">
         {list.map((g) => (
-          <li key={g.id} className="flex flex-col gap-1 rounded-2xl bg-surface-container-lowest p-4 shadow-sm">
+          <li key={g.id} className="flex flex-col gap-1 rounded-2xl bg-surface-container-lowest p-4">
             <div className="flex items-center gap-1">
               <div className="min-w-0 flex-1">
                 <h2 className="font-headline font-bold">{g.name}</h2>

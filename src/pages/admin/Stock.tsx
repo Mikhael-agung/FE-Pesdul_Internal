@@ -16,7 +16,7 @@ function DineInFull() {
   });
   const on = q.data?.enabled ?? false;
   return (
-    <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface-container-lowest p-4 shadow-sm">
+    <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface-container-lowest p-4">
       <div>
         <p className="font-headline font-bold">Makan di tempat penuh</p>
         <p className="text-xs text-on-surface-variant">
@@ -88,7 +88,7 @@ export default function Stock() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-headline text-xl font-extrabold">Stok Hari Ini</h1>
+        <h1 className="call-name text-4xl">Stok Hari Ini</h1>
         <button onClick={() => q.refetch()} className={btnGhost}>
           <Icon name="refresh" />
           Perbarui
@@ -104,9 +104,9 @@ export default function Stock() {
       {q.isSuccess && (
         <>
           <p className="text-xs text-on-surface-variant">Ditahan = pesanan QRIS yang belum dibayar. Dilepas lagi kalau tidak jadi dibayar.</p>
-          <div className="overflow-x-auto rounded-2xl bg-surface-container-lowest shadow-sm">
+          <div className="overflow-x-auto rounded-2xl bg-surface-container-lowest">
             <table className="w-full text-left text-sm">
-              <thead className="text-xs text-on-surface-variant">
+              <thead className="text-sm text-on-surface-variant">
                 <tr>
                   <th className="px-4 py-3">Menu</th>
                   <th className="px-4 py-3">Stok</th>
@@ -129,14 +129,14 @@ export default function Stock() {
                           aria-label={`Stok ${r.name}`}
                           value={val(r)}
                           onChange={(ev) => setDraft((d) => ({ ...d, [r.menu_id]: ev.target.value.trim() }))}
-                          className={`${inputCls} w-28 ${e ? 'ring-2 ring-error' : ''}`}
+                          className={`${inputCls} max-w-28 ${e ? 'ring-2 ring-error' : ''}`}
                         />
                         {e && <p className="mt-1 max-w-48 text-xs text-error">{e}</p>}
                       </td>
                       <td className="px-4 py-3 text-right">{r.sold}</td>
                       <td className="px-4 py-3 text-right">{r.held}</td>
                       <td className="px-4 py-3 text-right">
-                        {remaining === 0 ? <span className="rounded-full bg-error-container px-2 py-0.5 text-xs font-bold text-on-error-container">Habis</span> : remaining}
+                        {remaining === 0 ? <span className="rounded bg-error-container px-2 py-1 text-xs font-bold text-on-error-container">Habis</span> : remaining}
                       </td>
                     </tr>
                   );
@@ -145,7 +145,7 @@ export default function Stock() {
             </table>
           </div>
           <div className="flex items-center justify-end gap-3">
-            {saved && <span className="text-sm font-semibold text-green-700">Tersimpan</span>}
+            {saved && <span className="text-sm font-semibold text-ready">Tersimpan</span>}
             <button onClick={() => save.mutate()} disabled={changed.length === 0 || hasInvalid || save.isPending} className={btnPrimary}>
               {save.isPending ? 'Menyimpan...' : `Simpan${changed.length ? ` (${changed.length})` : ''}`}
             </button>

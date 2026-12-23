@@ -3,6 +3,9 @@ import { API, employee, fail, ok, seed } from './helpers';
 
 const emptyBoard = (page: Page) => page.route(`${API}/internal/cashier/board`, (r) => r.fulfill(ok({ cooking: [], done: [] })));
 
+// Login lewat formulir tidak memakai seed(), jadi panggilan yang tidak ditiru diblokir di sini.
+test.beforeEach(({ page }) => page.route(`${API}/**`, (r) => r.abort()));
+
 async function typeDigits(page: Page, digits: string) {
     for (const d of digits) await page.getByRole('button', { name: d, exact: true }).click();
 }

@@ -8,7 +8,7 @@ import type { CashierMenu, StaffOrder } from '../lib/types';
 import { AddonPicker } from '../components/AddonPicker';
 import { Alert, btnGhost, btnPrimary, Empty, ErrorBox, Icon, inputCls, Loading, Modal } from '../components/ui';
 
-const iconBtn = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-container-lowest disabled:opacity-40';
+const iconBtn = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-surface-container-lowest disabled:opacity-40';
 
 function MenuList({ menus, lines, replacing, onPick, onBack }: { menus: CashierMenu[]; lines: Line[]; replacing: Line | null; onPick: (menu: CashierMenu) => void; onBack: () => void }) {
     const [search, setSearch] = useState('');
@@ -26,7 +26,7 @@ function MenuList({ menus, lines, replacing, onPick, onBack }: { menus: CashierM
                             <button
                                 onClick={() => onPick(menu)}
                                 disabled={left <= 0}
-                                className="flex min-h-12 w-full items-center gap-3 rounded-xl bg-surface-container-low px-4 py-2 text-left text-sm disabled:opacity-50"
+                                className="flex min-h-12 w-full items-center gap-3 rounded-md bg-surface-container-low px-4 py-2 text-left text-sm disabled:opacity-50"
                             >
                                 <span className="min-w-0 flex-1 font-semibold">{menu.name}</span>
                                 <span className="shrink-0 text-xs text-on-surface-variant">{left > 0 ? `Sisa ${left}` : 'Habis'}</span>
@@ -61,7 +61,7 @@ function Options({ menu, line, onUse, onBack }: { menu: CashierMenu; line: Line;
                                 key={level}
                                 aria-pressed={spice === level}
                                 onClick={() => setSpice(level)}
-                                className={`h-11 rounded-xl px-4 text-sm font-bold ${spice === level ? 'bg-primary text-on-primary' : 'bg-surface-container-low'}`}
+                                className={`h-11 rounded-md px-4 text-sm font-bold ${spice === level ? 'bg-primary text-on-primary' : 'bg-surface-container-low'}`}
                             >
                                 Level {level}
                             </button>
@@ -154,7 +154,7 @@ export default function ReplaceItems({ order, onClose, onSaved }: { order: Staff
                             const problem = problems.get(line.key);
                             const options = [spiceLabel(line.spice), ...line.addons.map((addon) => addon.name)].filter(Boolean).join(', ');
                             return (
-                                <li key={line.key} data-testid="edit-line" className="flex flex-col gap-2 rounded-2xl bg-surface-container-low p-3">
+                                <li key={line.key} data-testid="edit-line" className="flex flex-col gap-2 rounded-lg bg-surface-container-low p-3">
                                     <div className="flex items-center gap-2">
                                         <div className="min-w-0 flex-1">
                                             <p className="text-sm font-semibold">{line.name}</p>
@@ -176,18 +176,18 @@ export default function ReplaceItems({ order, onClose, onSaved }: { order: Staff
                                     </div>
                                     {problem && <p className="text-xs font-bold text-error">{problem}</p>}
                                     <div className="flex gap-2 text-xs font-semibold">
-                                        <button onClick={() => setView({ name: 'menus', replacing: line })} aria-label={`Ganti ${line.name}`} className="h-11 flex-1 rounded-xl bg-surface-container-lowest">
+                                        <button onClick={() => setView({ name: 'menus', replacing: line })} aria-label={`Ganti ${line.name}`} className="h-11 flex-1 rounded-md bg-surface-container-lowest">
                                             Ganti
                                         </button>
                                         <button
                                             onClick={() => menu && setView({ name: 'options', menu, line })}
                                             disabled={!menu}
                                             aria-label={`Ubah ${line.name}`}
-                                            className="h-11 flex-1 rounded-xl bg-surface-container-lowest disabled:opacity-40"
+                                            className="h-11 flex-1 rounded-md bg-surface-container-lowest disabled:opacity-40"
                                         >
                                             Ubah
                                         </button>
-                                        <button onClick={() => remove(line.key)} aria-label={`Hapus ${line.name}`} className="h-11 flex-1 rounded-xl bg-surface-container-lowest text-error">
+                                        <button onClick={() => remove(line.key)} aria-label={`Hapus ${line.name}`} className="h-11 flex-1 rounded-md bg-surface-container-lowest text-error">
                                             Hapus
                                         </button>
                                     </div>

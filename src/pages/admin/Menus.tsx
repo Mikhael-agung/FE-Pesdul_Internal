@@ -117,7 +117,7 @@ function MenuForm({ menu, cats, onClose }: { menu: AdminMenu | null; cats: Categ
         </label>
 
         <div className="flex items-center gap-3">
-          <img src={preview} alt="" className="h-20 w-20 rounded-xl bg-surface-container-low object-cover" />
+          <img src={preview} alt="" className="h-20 w-20 rounded-md bg-surface-container-low object-cover" />
           <div className="flex flex-col gap-2">
             <label className={`${btnGhost} cursor-pointer`}>
               <Icon name="upload" />
@@ -205,7 +205,7 @@ function Categories({ cats }: { cats: Category[] }) {
   });
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-surface-container-lowest p-4 shadow-sm">
+    <div className="flex flex-col gap-3 rounded-2xl bg-surface-container-lowest p-4">
       <h2 className="font-headline font-bold">Kategori</h2>
       {err && <Alert>{err}</Alert>}
       <ul className="flex flex-col gap-2">
@@ -304,7 +304,7 @@ export default function Menus() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-headline text-xl font-extrabold">Kelola Menu</h1>
+        <h1 className="call-name text-4xl">Kelola Menu</h1>
         {canManage && (
           <button onClick={() => setForm('new')} disabled={!cats.data?.length} className={btnPrimary}>
             <Icon name="add" />
@@ -313,10 +313,10 @@ export default function Menus() {
         )}
       </div>
 
-      <div className={canManage ? 'grid gap-4 xl:grid-cols-[1fr_20rem]' : ''}>
+      <div className={canManage ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]' : ''}>
         <section className="flex min-w-0 flex-col gap-3">
-          <div className="flex flex-wrap gap-2">
-            <select aria-label="Filter kategori" value={cat} onChange={(e) => setCat(e.target.value)} className={`${inputCls} w-48`}>
+          <div className="grid grid-cols-2 gap-2 sm:max-w-sm">
+            <select aria-label="Filter kategori" value={cat} onChange={(e) => setCat(e.target.value)} className={inputCls}>
               <option value="">Semua kategori</option>
               {cats.data?.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -324,7 +324,7 @@ export default function Menus() {
                 </option>
               ))}
             </select>
-            <select aria-label="Filter status" value={active} onChange={(e) => setActive(e.target.value)} className={`${inputCls} w-40`}>
+            <select aria-label="Filter status" value={active} onChange={(e) => setActive(e.target.value)} className={inputCls}>
               <option value="">Semua status</option>
               <option value="1">Aktif</option>
               <option value="0">Nonaktif</option>
@@ -336,33 +336,51 @@ export default function Menus() {
           {q.isError && <ErrorBox onRetry={() => q.refetch()} />}
           {q.isSuccess && list.length === 0 && <Empty icon="restaurant_menu" text="Belum ada menu." />}
 
-          <ul className="flex flex-col gap-2">
+          <ul className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             {list.map((m) => (
-              <li key={m.id} className={`flex items-center gap-3 rounded-2xl bg-surface-container-lowest p-3 shadow-sm ${m.is_active ? '' : 'opacity-60'}`}>
-                <img src={m.image_url || '/default-menu.svg'} alt="" className="h-14 w-14 shrink-0 rounded-xl bg-surface-container-low object-cover" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{m.name}</p>
-                  <p className="text-xs text-on-surface-variant">
-                    {rupiah(m.price)} · {m.category?.name ?? 'Tanpa kategori'}
-                    {m.has_spice_level && ' · Level pedas'}
-                  </p>
-                </div>
-                {m.is_available_in_branch !== null && (
-                  <span className="flex shrink-0 flex-col items-center gap-1 text-[11px] font-semibold text-on-surface-variant">
-                    <Toggle label={`Dijual ${m.name}`} checked={m.is_available_in_branch} disabled={setSold.isPending} onChange={() => setSold.mutate(m)} />
-                    Dijual
-                  </span>
-                )}
-                {canManage && (
-                  <>
-                    <span className="flex shrink-0 flex-col items-center gap-1 text-[11px] font-semibold text-on-surface-variant">
-                      <Toggle label={`Aktif ${m.name}`} checked={m.is_active} disabled={toggle.isPending} onChange={() => toggle.mutate(m)} />
-                      Aktif
-                    </span>
-                    <button onClick={() => setForm(m)} aria-label={`Ubah ${m.name}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-surface-container-high">
+              <li key={m.id} className="flex flex-col overflow-hidden rounded-2xl bg-surface-container-lowest">
+                <div className="relative">
+                  {m.has_photo ? (
+                    <img src={m.image_url} alt="" loading="lazy" className={`aspect-[16/9] w-full bg-surface-container object-cover ${m.is_active ? '' : 'opacity-50 grayscale'}`} />
+                  ) : (
+                    <div className="flex aspect-[16/9] w-full flex-col items-center justify-center gap-1.5 bg-surface-container text-sm text-on-surface-variant">
+                      <Icon name="restaurant" size={36} />
+                      Belum ada foto
+                    </div>
+                  )}
+                  {canManage && (
+                    <button
+                      onClick={() => setForm(m)}
+                      aria-label={`Ubah ${m.name}`}
+                      className="press absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-xl bg-white text-on-surface hover:bg-surface-container-high"
+                    >
                       <Icon name="edit" />
                     </button>
-                  </>
+                  )}
+                </div>
+                <div className="flex flex-1 flex-col gap-1 p-4">
+                  <p className="text-lg font-bold leading-snug wrap-anywhere">{m.name}</p>
+                  <p className="text-sm text-on-surface-variant">
+                    {m.category?.name ?? 'Tanpa kategori'}
+                    {m.has_spice_level && ', ada level pedas'}
+                  </p>
+                  <p className="call-name digits mt-2 text-2xl">{rupiah(m.price)}</p>
+                </div>
+                {(m.is_available_in_branch !== null || canManage) && (
+                  <div className="flex gap-6 border-t border-surface-container-high px-4 py-3 text-sm font-semibold">
+                    {m.is_available_in_branch !== null && (
+                      <span className="flex items-center gap-2.5">
+                        <Toggle label={`Dijual ${m.name}`} checked={m.is_available_in_branch} disabled={setSold.isPending} onChange={() => setSold.mutate(m)} />
+                        Dijual
+                      </span>
+                    )}
+                    {canManage && (
+                      <span className="flex items-center gap-2.5">
+                        <Toggle label={`Aktif ${m.name}`} checked={m.is_active} disabled={toggle.isPending} onChange={() => toggle.mutate(m)} />
+                        Aktif
+                      </span>
+                    )}
+                  </div>
                 )}
               </li>
             ))}

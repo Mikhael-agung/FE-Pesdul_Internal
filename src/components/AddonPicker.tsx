@@ -28,7 +28,7 @@ export function AddonPicker({ groups, selected, onChange }: { groups: AddonGroup
                                 aria-checked={isChecked}
                                 disabled={soldOut || (!isSingle && !isChecked && isFull)}
                                 onClick={() => onChange(toggleAddon(group, selected, addon.id))}
-                                className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-left text-sm disabled:opacity-50 ${isChecked ? 'bg-secondary-fixed ring-2 ring-primary' : 'bg-surface-container-low'}`}
+                                className={`flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-left text-sm disabled:opacity-50 ${isChecked ? 'bg-secondary-fixed ring-2 ring-primary' : 'bg-surface-container-low'}`}
                             >
                                 <Icon name={isChecked ? checkedIcon : emptyIcon} />
                                 <span className="min-w-0 flex-1 font-semibold">{addon.name}</span>

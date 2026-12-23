@@ -1,11 +1,13 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
-import { clearSession, readBranch, readStaff, saveBranch, saveStaff, TOKEN_KEY } from '../lib/session';
-import type { Employee } from '../lib/types';
+import { clearSession, readBranch, readStaff, rememberCompany, saveBranch, saveStaff, TOKEN_KEY } from '../lib/session';
+import type { Company, Employee } from '../lib/types';
 
 type Credentials = { employee_code: string; pin: string } | { email: string; password: string };
 type PinChange = { current_pin: string; pin: string; pin_confirmation: string };
+export type CompanyRegistration = { company_name: string; slug: string; owner_name: string; email: string; password: string; password_confirmation: string };
+type Session = { token: string; employee: Employee };
 
 type Ctx = {
     staff: Employee | null;
@@ -13,7 +15,10 @@ type Ctx = {
     branch: string | null;
     setBranch: (code: string | null) => void;
     login: (company: string, credentials: Credentials) => Promise<Employee>;
+    /** Daftar usaha baru, lalu langsung masuk sebagai pemiliknya. */
+    register: (registration: CompanyRegistration) => Promise<Employee>;
     changePin: (change: PinChange) => Promise<Employee>;
+    updateCompany: (company: Company) => void;
     logout: () => Promise<void>;
 };
 
@@ -34,23 +39,62 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
         [qc],
     );
 
+    const refresh = useRef<AbortController>(null);
+
+    /** Pembaruan dari perangkat ini lebih baru daripada /me yang masih berjalan, jadi balasan /me dibuang. */
+    const applyStaff = (employee: Employee) => {
+        refresh.current?.abort();
+        saveStaff(employee);
+        setStaff(employee);
+    };
+
+    // Nama, logo, atau warna usaha bisa diubah pemilik saat perangkat ini masih login.
+    useEffect(() => {
+        const token = localStorage.getItem(TOKEN_KEY);
+        if (!token) return;
+        const controller = new AbortController();
+        refresh.current = controller;
+        api.get('/internal/auth/me', { signal: controller.signal })
+            .then((r) => {
+                if (controller.signal.aborted || localStorage.getItem(TOKEN_KEY) !== token) return;
+                saveStaff(r.data.data as Employee);
+                setStaff(r.data.data as Employee);
+            })
+            .catch(() => {
+                /* data tersimpan tetap dipakai; 401 sudah ditangani interceptor */
+            });
+        return () => controller.abort();
+    }, []);
+
+    const startSession = (session: Session) => {
+        clearSession();
+        localStorage.setItem(TOKEN_KEY, session.token);
+        qc.clear();
+        setBranchState(null);
+        applyStaff(session.employee);
+        return session.employee;
+    };
+
     const login: Ctx['login'] = async (company, credentials) => {
         const url = 'pin' in credentials ? '/internal/auth/pin' : '/internal/auth/login';
         const r = await api.post(url, credentials, { headers: { 'X-Company': company } });
-        const session = r.data.data as { token: string; employee: Employee };
-        clearSession();
-        localStorage.setItem(TOKEN_KEY, session.token);
-        saveStaff(session.employee);
-        qc.clear();
-        setBranchState(null);
-        setStaff(session.employee);
-        return session.employee;
+        return startSession(r.data.data as Session);
+    };
+
+    const register: Ctx['register'] = async (registration) => {
+        const session = (await api.post('/companies', registration)).data.data as Session;
+        rememberCompany(session.employee.company.slug);
+        return startSession(session);
+    };
+
+    const updateCompany: Ctx['updateCompany'] = (company) => {
+        if (!staff) return;
+        applyStaff({ ...staff, company });
     };
 
     const changePin: Ctx['changePin'] = async (change) => {
         const employee = (await api.put('/internal/auth/pin', change)).data.data as Employee;
-        saveStaff(employee);
-        setStaff(employee);
+        applyStaff(employee);
         return employee;
     };
 
@@ -71,6 +115,6 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
     };
 
     return (
-        <StaffAuthContext.Provider value={{ staff, branch, setBranch, login, changePin, logout }}>{children}</StaffAuthContext.Provider>
+        <StaffAuthContext.Provider value={{ staff, branch, setBranch, login, register, changePin, updateCompany, logout }}>{children}</StaffAuthContext.Provider>
     );
 }

@@ -1,33 +1,107 @@
 @import "tailwindcss";
 
 @theme {
-  --font-headline: "Plus Jakarta Sans Variable", sans-serif;
-  --font-body: "Inter Variable", sans-serif;
+  --font-headline: "Archivo Variable", sans-serif;
+  --font-body: "Archivo Variable", sans-serif;
   --color-primary: #a23a00;
-  --color-primary-container: #cb4a00;
+  --color-primary-container: #c64600;
+  --color-primary-hover: #a23a00;
   --color-on-primary: #ffffff;
-  --color-surface: #f8f9ff;
+  /* Abu baja meja dapur; tiket putih harus menonjol di atasnya. */
+  --color-surface: #dfe4e6;
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #eff4ff;
-  --color-surface-container: #e6eeff;
-  --color-surface-container-high: #dee9fc;
-  --color-on-surface: #121c2a;
-  --color-on-surface-variant: #5a4138;
-  --color-outline: #8e7166;
-  --color-outline-variant: #e2bfb2;
-  --color-secondary-fixed: #ffdbd0;
+  --color-surface-container-low: #f0f3f4;
+  --color-surface-container: #e6eaec;
+  --color-surface-container-high: #d3dadd;
+  --color-on-surface: #1a2126;
+  --color-on-surface-variant: #48535a;
+  --color-outline: #5f6b73;
+  --color-outline-variant: #aab4ba;
+  --color-secondary-fixed: #ffe0d2;
   --color-error: #ba1a1a;
   --color-error-container: #ffdad6;
   --color-on-error-container: #93000a;
   --color-primary-fixed: #ffdbce;
-  --color-inverse-surface: #27313f;
+  --color-inverse-surface: #283137;
+  /* Panel gelap laporan dan garis grafiknya. */
+  --color-night: #1c2429;
+  --color-ember: #ff8a4c;
+  --color-canvas: #f3f5f6;
+  --color-ready: #17663f;
+  --color-ready-container: #d3eddd;
+  --color-late: #ffc94d;
+  --color-on-late: #3d2a00;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 body {
+  word-spacing: 0.06em;
   font-family: var(--font-body);
   background: var(--color-surface);
   color: var(--color-on-surface);
   overscroll-behavior-y: none;
+}
+
+@layer base {
+  a:focus-visible,
+  button:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* Archivo punya sumbu lebar: nama panjang tetap muat walau hurufnya besar. */
+.call-name {
+  font-family: var(--font-headline);
+  font-stretch: 75%;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  word-spacing: 0.08em;
+  line-height: 1;
+}
+
+.digits {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tiket: sisi atas lurus karena dijepit rel, sisi bawah bergerigi bekas sobekan. */
+.ticket {
+  position: relative;
+  margin-bottom: 7px;
+  background: #ffffff;
+}
+.ticket::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% - 0.5px);
+  height: 7px;
+  background: conic-gradient(from -45deg at bottom, #ffffff 90deg, transparent 0) 0 0 / 14px 7px repeat-x;
+  pointer-events: none;
+}
+
+.press {
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 140ms ease;
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Titik PIN muncul saat diketik. Transisi, bukan keyframes, supaya aman untuk ketikan cepat. */
+.pin-dot {
+  transition:
+    transform 140ms var(--ease-out),
+    opacity 140ms var(--ease-out);
+}
+@starting-style {
+  .pin-dot {
+    transform: scale(0.5);
+    opacity: 0;
+  }
 }
 
 .icon {
@@ -44,12 +118,59 @@ body {
     transform: translateX(0);
   }
   25% {
-    transform: translateX(-8px);
+    transform: translateX(-6px);
   }
   75% {
-    transform: translateX(8px);
+    transform: translateX(6px);
   }
 }
 .shake {
-  animation: shake 0.3s;
+  animation: shake 0.3s var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press:active:not(:disabled) {
+    transform: none;
+  }
+  .pin-dot {
+    transition-property: opacity;
+  }
+  .shake {
+    animation: none;
+  }
+}
+
+/* Lembar QR meja: tersembunyi di layar, satu-satunya yang tampil di kertas. */
+@media screen {
+  .print-sheet {
+    display: none;
+  }
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  body {
+    background: #ffffff;
+  }
+  body > :not(.print-sheet) {
+    display: none !important;
+  }
+  .print-sheet {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6mm;
+  }
+  .print-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2mm;
+    height: 86mm;
+    border: 0.3mm dashed #8a959b;
+    text-align: center;
+    break-inside: avoid;
+  }
 }

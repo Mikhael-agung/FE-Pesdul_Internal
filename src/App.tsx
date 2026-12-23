@@ -13,7 +13,15 @@ import Revenue from './pages/admin/Revenue';
 import Stock from './pages/admin/Stock';
 import Menus from './pages/admin/Menus';
 import Addons from './pages/admin/Addons';
+import Employees from './pages/admin/Employees';
 import Logs from './pages/admin/Logs';
+import Branches from './pages/admin/Branches';
+import CompanyProfile from './pages/admin/CompanyProfile';
+import Tables from './pages/admin/Tables';
+import Account from './pages/Account';
+import Register from './pages/Register';
+import Waitlist from './pages/Waitlist';
+import { useBrandTheme } from './hooks/useBrandTheme';
 import { Loading } from './components/ui';
 
 // Pemindai kamera cukup berat; dimuat hanya saat halaman scan dibuka.
@@ -33,9 +41,12 @@ function Home() {
 }
 
 export default function App() {
+  const { staff } = useStaff();
+  useBrandTheme(staff?.company?.primary_color);
   return (
     <Routes>
       <Route path="/:slug/login" element={<Login />} />
+      <Route path="/daftar" element={<Register />} />
       <Route path="/pin-baru" element={<NewPin />} />
       <Route path="/" element={<Home />} />
 
@@ -43,6 +54,7 @@ export default function App() {
         <Route element={<StaffShell />}>
           <Route path="/kasir" element={<CashierBoard />} />
           <Route path="/kasir/scan" element={<Suspense fallback={<Loading />}><Scan /></Suspense>} />
+          <Route path="/antrean" element={<Waitlist />} />
         </Route>
       </Route>
 
@@ -52,14 +64,28 @@ export default function App() {
         </Route>
       </Route>
 
+      <Route element={<RequireRole roles={['kasir', 'dapur']} />}>
+        <Route element={<StaffShell />}>
+          <Route path="/akun" element={<Account />} />
+        </Route>
+      </Route>
+
       <Route element={<RequireRole roles={['admin', 'super_admin']} />}>
         <Route element={<AdminShell />}>
           <Route path="/admin" element={<Revenue />} />
           <Route path="/admin/stok" element={<RequireBranch><Stock /></RequireBranch>} />
           <Route path="/admin/menu" element={<Menus />} />
           <Route path="/admin/addon" element={<Addons />} />
+          <Route path="/admin/karyawan" element={<Employees />} />
           <Route path="/admin/log" element={<Logs />} />
           <Route path="/admin/kasir" element={<CashierBoard readOnly />} />
+          <Route path="/admin/antrean" element={<RequireBranch><Waitlist /></RequireBranch>} />
+          <Route path="/admin/meja" element={<RequireBranch><Tables /></RequireBranch>} />
+          <Route path="/admin/akun" element={<Account />} />
+          <Route element={<RequireRole roles={['super_admin']} />}>
+            <Route path="/admin/cabang" element={<Branches />} />
+            <Route path="/admin/usaha" element={<CompanyProfile />} />
+          </Route>
         </Route>
       </Route>
 

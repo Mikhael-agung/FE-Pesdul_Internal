@@ -76,6 +76,19 @@ export const elapsed = (iso: string, now = Date.now()) => {
   return `${Math.floor(m / 60)} j ${m % 60} mnt`;
 };
 
+/** Batas lama tunggu di dapur, dalam menit. */
+const WAIT_MINUTES = { slow: 10, late: 20 };
+export type WaitTone = 'fresh' | 'slow' | 'late';
+
+export const waitTone = (iso: string, now = Date.now()): WaitTone => {
+  const m = (now - new Date(iso).getTime()) / 60_000;
+  if (m >= WAIT_MINUTES.late) return 'late';
+  return m >= WAIT_MINUTES.slow ? 'slow' : 'fresh';
+};
+
+/** "PSD-251025-0007" menjadi "0007". */
+export const shortCode = (code: string) => code.split('-').pop() || code;
+
 export const spiceLabel = (l: number | null) => (l ? `Level ${l}` : null);
 
 /** "Ukuran: Large · Topping: Boba, Keju" */
