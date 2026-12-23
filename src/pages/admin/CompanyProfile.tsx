@@ -54,7 +54,7 @@ export default function CompanyProfile() {
     <div className="flex flex-col gap-5">
       <div>
         <h1 className="call-name text-4xl">Profil Usaha</h1>
-        <p className="mt-1.5 text-[15px] text-on-surface-variant">Tampil di halaman login dan di semua layar karyawan.</p>
+        <p className="mt-1.5 text-[15px] text-on-surface-variant">Tampil di halaman login dan di semua layar karyawan. Nama dan logo juga masuk ke struk pelanggan.</p>
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <form onSubmit={submit} className="flex flex-col gap-5 rounded-2xl bg-surface-container-lowest p-5 sm:p-6">
