@@ -40,7 +40,8 @@ export function StaffShell() {
                 <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4">
                     <div className="flex min-w-0 items-center gap-2 md:gap-5">
                         <div className="flex min-w-0 items-center gap-2">
-                            {staff && <BrandMark company={staff.company} />}
+                            {/* Di HP, logo lebar akan menutupi navigasi. */}
+                            {staff && <BrandMark company={staff.company} className="max-md:max-w-8" />}
                             <span className="hidden max-w-60 truncate font-extrabold tracking-tight md:block">{staff?.company.name}</span>
                             <span className="sr-only">{staff && ROLE_LABEL[staff.role]}</span>
                         </div>
