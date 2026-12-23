@@ -1,16 +1,46 @@
 export type OrderType = 'dine_in' | 'takeaway';
 export type OrderStatus = 'pending_payment' | 'paid' | 'cooking' | 'done' | 'picked_up' | 'expired';
-export type StaffRole = 'kasir' | 'dapur' | 'admin';
+export type StaffRole = 'kasir' | 'dapur' | 'admin' | 'super_admin';
+
+export type Employee = {
+    id: string;
+    name: string;
+    role: StaffRole;
+    employee_code: string | null;
+    must_change_pin: boolean;
+    branch: { id: string; code: string; name: string } | null;
+    company: { name: string; slug: string; logo_url: string | null; primary_color: string | null };
+};
+
+export type Branch = { id: string; code: string; name: string; address: string | null; is_active: boolean };
 
 export type Category = { id: number; name: string };
 
-export type OrderItem = {
+/** is_available null bila Super Admin belum memilih cabang. */
+export type Addon = { id: number; name: string; price: number; is_available: boolean | null };
+export type AddonGroup = { id: number; name: string; min_select: number; max_select: number; addons: Addon[] };
+export type AdminAddonGroup = AddonGroup & { menu_ids: number[] };
+
+export type KitchenItem = {
     menu_id: number;
     name: string;
     qty: number;
-    unit_price: number;
     spice_level: number | null;
     note: string | null;
+    addons: { group_name: string; name: string }[];
+};
+
+/** addon_id bisa menunjuk add-on yang sudah dihapus. */
+export type OrderAddon = { addon_id: number | null; group_name: string; name: string; price: number };
+
+export type OrderItem = Omit<KitchenItem, 'addons'> & {
+    /** Harga menu, belum termasuk add-on. */
+    unit_price: number;
+    addons: OrderAddon[];
+    subtotal: number;
+    /** Dua field ini hanya ada untuk pesanan kasir yang belum dibayar. */
+    stock_remaining?: number;
+    available?: boolean;
 };
 
 export type StaffOrderSummary = {
@@ -26,7 +56,7 @@ export type StaffOrder = StaffOrderSummary &
 {
     total: number;
     items: OrderItem[]
-    payment_method?: 'cash' | 'qris' | 'va';
+    payment_method?: 'cashier' | 'qris' | 'va';
     requires_payment?: boolean; 
     amount_due?: number;
 };
@@ -35,10 +65,21 @@ export type KitchenCard = {
     code: string;
     order_type: OrderType;
     scanned_at: string;
-    items: OrderItem[];
+    items: KitchenItem[];
 };
 
 export type CashierBoard = { cooking: StaffOrderSummary[]; done: StaffOrderSummary[] };
+
+/** Menu cabang ini, untuk memilih pengganti di kasir. */
+export type CashierMenu = {
+    id: number;
+    name: string;
+    price: number;
+    has_spice_level: boolean;
+    spice_levels: number[];
+    stock_remaining: number;
+    addon_groups: AddonGroup[];
+};
 
 export type AdminMenu = {
     id: number;
@@ -52,10 +93,12 @@ export type AdminMenu = {
     stock_remaining: number;
     is_available: boolean;
     is_active: boolean;
+    /** null bila Super Admin belum memilih cabang. */
+    is_available_in_branch: boolean | null;
     has_photo: boolean;
 };
 
-export type StockRow = { menu_id: number; name: string; stock: number; sold: number; remaining: number };
+export type StockRow = { menu_id: number; name: string; stock: number; sold: number; held: number; remaining: number };
 
 export type RevenuePeriod = 'daily' | 'weekly' | 'monthly';
 export type RevenueReport = {
@@ -63,20 +106,11 @@ export type RevenueReport = {
     series: { label: string; revenue: number; orders: number }[];
 };
 
-export type ActivityAction =
-    | 'login_pin'
-    | 'scan'
-    | 'complete'
-    | 'pickup'
-    | 'update_stock'
-    | 'update_menu'
-    | 'update_category'
-    | 'update_dine_in_full';
-
 export type ActivityLog = {
     id: number;
+    employee: { name: string; employee_code: string | null } | null;
     role: StaffRole;
-    action: ActivityAction;
+    action: string;
     target: string | null;
     detail: Record<string, unknown> | null;
     created_at: string;

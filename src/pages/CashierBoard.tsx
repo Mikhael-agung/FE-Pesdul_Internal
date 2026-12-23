@@ -29,8 +29,8 @@ function Card({ o, onOpen, action, big }: { o: StaffOrderSummary; onOpen: () => 
 }
 
 export default function CashierBoard({ readOnly = false }: { readOnly?: boolean }) {
-    const { role } = useStaff();
-    const canAct = role === 'kasir' && !readOnly;
+    const { staff } = useStaff();
+    const canAct = staff?.role === 'kasir' && !readOnly;
     const nav = useNavigate();
     const qc = useQueryClient();
     const q = useCashierBoard();

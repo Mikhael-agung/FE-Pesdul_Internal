@@ -1,32 +1,57 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
-import { api, ROLE_KEY, TOKEN_KEY } from '../lib/api';
-import type { StaffRole } from '../lib/types';
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { api } from '../lib/api';
+import { clearSession, readBranch, readStaff, saveBranch, saveStaff, TOKEN_KEY } from '../lib/session';
+import type { Employee } from '../lib/types';
+
+type Credentials = { employee_code: string; pin: string } | { email: string; password: string };
+type PinChange = { current_pin: string; pin: string; pin_confirmation: string };
 
 type Ctx = {
-    role: StaffRole | null;
-    loginPin: (pin: string) => Promise<StaffRole>;
+    staff: Employee | null;
+    /** Kode cabang yang dibuka Super Admin. null berarti semua cabang. */
+    branch: string | null;
+    setBranch: (code: string | null) => void;
+    login: (company: string, credentials: Credentials) => Promise<Employee>;
+    changePin: (change: PinChange) => Promise<Employee>;
     logout: () => Promise<void>;
 };
 
 const StaffAuthContext = createContext<Ctx>(null!);
 export const useStaff = () => useContext(StaffAuthContext);
 
-const readRole = (): StaffRole | null => {
-    if (!localStorage.getItem(TOKEN_KEY)) return null;
-    const r = localStorage.getItem(ROLE_KEY);
-    return r === 'kasir' || r === 'dapur' || r === 'admin' ? r : null;
-};
-
 export function StaffAuthProvider({ children }: { children: ReactNode }) {
-    const [role, setRole] = useState<StaffRole | null>(readRole);
+    const qc = useQueryClient();
+    const [staff, setStaff] = useState<Employee | null>(readStaff);
+    const [branch, setBranchState] = useState<string | null>(readBranch);
 
-    const loginPin: Ctx['loginPin'] = async (pin) => {
-        const r = await api.post('/internal/auth/pin', { pin });
-        const d = r.data.data as { role: StaffRole; token: string };
-        localStorage.setItem(TOKEN_KEY, d.token);
-        localStorage.setItem(ROLE_KEY, d.role);
-        setRole(d.role);
-        return d.role;
+    const setBranch = useCallback(
+        (code: string | null) => {
+            saveBranch(code);
+            qc.removeQueries({ predicate: (query) => query.queryKey[0] !== 'branches' });
+            setBranchState(code);
+        },
+        [qc],
+    );
+
+    const login: Ctx['login'] = async (company, credentials) => {
+        const url = 'pin' in credentials ? '/internal/auth/pin' : '/internal/auth/login';
+        const r = await api.post(url, credentials, { headers: { 'X-Company': company } });
+        const session = r.data.data as { token: string; employee: Employee };
+        clearSession();
+        localStorage.setItem(TOKEN_KEY, session.token);
+        saveStaff(session.employee);
+        qc.clear();
+        setBranchState(null);
+        setStaff(session.employee);
+        return session.employee;
+    };
+
+    const changePin: Ctx['changePin'] = async (change) => {
+        const employee = (await api.put('/internal/auth/pin', change)).data.data as Employee;
+        saveStaff(employee);
+        setStaff(employee);
+        return employee;
     };
 
     const logout = async () => {
@@ -36,13 +61,16 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
         } catch {
             /* token mungkin sudah tidak berlaku; tetap keluar */
         } finally {
-            if(localStorage.getItem(TOKEN_KEY) === tokenAtLogout) {
-                localStorage.removeItem(TOKEN_KEY);
-                localStorage.removeItem(ROLE_KEY);
-                setRole(null);
+            if (localStorage.getItem(TOKEN_KEY) === tokenAtLogout) {
+                clearSession();
+                qc.clear();
+                setBranchState(null);
+                setStaff(null);
             }
         }
     };
 
-    return <StaffAuthContext.Provider value={{ role, loginPin, logout }}>{children}</StaffAuthContext.Provider>;
+    return (
+        <StaffAuthContext.Provider value={{ staff, branch, setBranch, login, changePin, logout }}>{children}</StaffAuthContext.Provider>
+    );
 }

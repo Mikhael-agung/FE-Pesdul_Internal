@@ -1,65 +1,21 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { API, ok, seed } from './helpers';
 
-const API = '**/api/v1';
-const ok = (data: unknown, status = 200) => ({ status, json: { data } });
-
-const item = { menu_id: 1, name: 'Nasi Goreng', qty: 2, unit_price: 25000, spice_level: 2, note: 'tanpa telur' };
+const item = { menu_id: 1, name: 'Nasi Goreng', qty: 2, unit_price: 25000, spice_level: 2, note: 'tanpa telur', addons: [], subtotal: 50000 };
 const staffOrder = (status: string) => ({
     code: 'PSD-261201-0001', customer_name: 'Agung', order_type: 'takeaway', status,
     scanned_at: status === 'paid' ? null : new Date().toISOString(), done_at: null, total: 50000, items: [item],
 });
 
-async function seed(page: Page, role: 'kasir' | 'dapur' | 'admin') {
-    await page.addInitScript((r) => {
-        localStorage.setItem('pesduls_staff_token', 't');
-        localStorage.setItem('pesduls_staff_role', r);
-    }, role);
-}
-
-test('PIN salah lalu benar → dashboard sesuai role', async ({ page }) => {
-    let n = 0;
-    await page.route(`${API}/internal/auth/pin`, (r) => {
-        n++;
-        return n === 1
-            ? r.fulfill({ status: 401, json: { message: 'PIN salah', code: 'PIN_INVALID' } })
-            : r.fulfill(ok({ role: 'kasir', token: 't' }));
-    });
-    await page.route(`${API}/internal/cashier/board`, (r) => r.fulfill(ok({ cooking: [], done: [] })));
-    await page.goto('/pin');
-    for (const d of '1234') await page.getByRole('button', { name: d, exact: true }).click();
-    await page.getByRole('button', { name: 'Masuk' }).click();
-    await expect(page.getByText('PIN salah.')).toBeVisible();
-    for (const d of '123456') await page.getByRole('button', { name: d, exact: true }).click();
-    await page.getByRole('button', { name: 'Masuk' }).click();
-    await expect(page).toHaveURL(/\/kasir$/);
-    await expect(page.getByText('Sedang dimasak')).toBeVisible();
-});
-
-test('rate limit PIN → keypad terkunci', async ({ page }) => {
-    await page.route(`${API}/internal/auth/pin`, (r) =>
-        r.fulfill({ status: 429, headers: { 'Retry-After': '30' }, json: { message: 'x', code: 'TOO_MANY_ATTEMPTS' } }),
-    );
-    await page.goto('/pin');
-    for (const d of '1234') await page.getByRole('button', { name: d, exact: true }).click();
-    await page.getByRole('button', { name: 'Masuk' }).click();
-    await expect(page.getByText(/Coba lagi dalam \d+ detik/)).toBeVisible();
-    await expect(page.getByRole('button', { name: '1', exact: true })).toBeDisabled();
-});
-
-test('belum login → /pin; role salah → dialihkan', async ({ page }) => {
-    await page.goto('/admin');
-    await expect(page).toHaveURL(/\/pin$/);
-    await seed(page, 'dapur');
-    await page.route(`${API}/internal/kitchen/queue`, (r) => r.fulfill(ok([])));
-    await page.goto('/admin');
-    await expect(page).toHaveURL(/\/dapur$/);
-    await expect(page.getByText('Tidak ada pesanan.')).toBeVisible();
-});
-
 test('kasir: kode manual → pratinjau → konfirmasi masuk dapur', async ({ page }) => {
     await seed(page, 'kasir');
     await page.route(`${API}/internal/cashier/board`, (r) => r.fulfill(ok({ cooking: [], done: [] })));
-    await page.route(`${API}/internal/orders/lookup**`, (r) => r.fulfill(ok(staffOrder('paid'))));
+    await page.route(`${API}/internal/orders/lookup`, (r) => {
+        // Token QR tidak boleh masuk URL.
+        expect(r.request().method()).toBe('POST');
+        expect(r.request().postDataJSON()).toEqual({ code: 'PSD-261201-0001' });
+        return r.fulfill(ok(staffOrder('paid')));
+    });
     await page.route(`${API}/internal/orders/scan`, (r) => {
         expect(r.request().postDataJSON()).toEqual({ code: 'PSD-261201-0001' });
         return r.fulfill(ok(staffOrder('cooking')));
@@ -75,7 +31,7 @@ test('kasir: kode manual → pratinjau → konfirmasi masuk dapur', async ({ pag
 
 test('kasir: QR sudah discan → pesan jelas', async ({ page }) => {
     await seed(page, 'kasir');
-    await page.route(`${API}/internal/orders/lookup**`, (r) =>
+    await page.route(`${API}/internal/orders/lookup`, (r) =>
         r.fulfill({ status: 409, json: { message: 'x', code: 'QR_ALREADY_SCANNED' } }),
     );
     await page.goto('/kasir/scan?code=PSD-1');
@@ -114,16 +70,18 @@ test('kasir: Tandai Diambil dari bagian Selesai', async ({ page }) => {
     await expect(page.getByTestId('board-card')).toHaveCount(0);
 });
 
-test('admin: stok tidak boleh kurang dari terjual', async ({ page }) => {
+test('admin: stok minimal terjual + ditahan', async ({ page }) => {
     await seed(page, 'admin');
     await page.route(`${API}/internal/settings/dine-in-full`, (r) => r.fulfill(ok({ enabled: false })));
-    await page.route(`${API}/internal/stocks`, (r) => r.fulfill(ok([{ menu_id: 1, name: 'Nasi Goreng', stock: 20, sold: 8, remaining: 12 }])));
+    await page.route(`${API}/internal/stocks`, (r) => r.fulfill(ok([{ menu_id: 1, name: 'Nasi Goreng', stock: 20, sold: 5, held: 3, remaining: 12 }])));
     await page.goto('/admin/stok');
     const input = page.getByLabel('Stok Nasi Goreng');
-    await input.fill('5');
-    await expect(page.getByText(/kurang dari terjual/)).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: 'Nasi Goreng' }).getByRole('cell')).toHaveText(['Nasi Goreng', '', '5', '3', '12']);
+    await input.fill('7');
+    await expect(page.getByText('Minimal 8 (terjual 5 + ditahan 3).')).toBeVisible();
     await expect(page.getByRole('button', { name: /Simpan/ })).toBeDisabled();
     await input.fill('30');
+    await expect(page.getByRole('row').filter({ hasText: 'Nasi Goreng' }).getByRole('cell').last()).toHaveText('22');
     await expect(page.getByRole('button', { name: /Simpan/ })).toBeEnabled();
 });
 

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useStaff } from '../../auth/StaffAuth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, friendlyError, parseError } from '../../lib/api';
 import { rupiah } from '../../lib/format';
@@ -255,6 +256,8 @@ function Categories({ cats }: { cats: Category[] }) {
 }
 
 export default function Menus() {
+  // Katalog dipakai semua cabang, jadi hanya Super Admin yang mengubahnya. Admin mengatur yang dijual di cabangnya.
+  const canManage = useStaff().staff?.role === 'super_admin';
   const qc = useQueryClient();
   const cats = useCategories();
   const [cat, setCat] = useState('');
@@ -287,19 +290,30 @@ export default function Menus() {
     onError: (e) => setErr(friendlyError(e)),
   });
 
+  const setSold = useMutation({
+    mutationFn: async (m: AdminMenu) => api.put(`/internal/menus/${m.id}/availability`, { is_available: !m.is_available_in_branch }),
+    onSuccess: () => {
+      setErr('');
+      qc.invalidateQueries({ queryKey: ['admin-menus'] });
+    },
+    onError: (e) => setErr(friendlyError(e)),
+  });
+
   const list = q.data ?? [];
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-headline text-xl font-extrabold">Kelola Menu</h1>
-        <button onClick={() => setForm('new')} disabled={!cats.data?.length} className={btnPrimary}>
-          <Icon name="add" />
-          Tambah Menu
-        </button>
+        {canManage && (
+          <button onClick={() => setForm('new')} disabled={!cats.data?.length} className={btnPrimary}>
+            <Icon name="add" />
+            Tambah Menu
+          </button>
+        )}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_20rem]">
+      <div className={canManage ? 'grid gap-4 xl:grid-cols-[1fr_20rem]' : ''}>
         <section className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap gap-2">
             <select aria-label="Filter kategori" value={cat} onChange={(e) => setCat(e.target.value)} className={`${inputCls} w-48`}>
@@ -333,16 +347,29 @@ export default function Menus() {
                     {m.has_spice_level && ' · Level pedas'}
                   </p>
                 </div>
-                <Toggle label={`Aktif ${m.name}`} checked={m.is_active} disabled={toggle.isPending} onChange={() => toggle.mutate(m)} />
-                <button onClick={() => setForm(m)} aria-label={`Ubah ${m.name}`} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-surface-container-high">
-                  <Icon name="edit" />
-                </button>
+                {m.is_available_in_branch !== null && (
+                  <span className="flex shrink-0 flex-col items-center gap-1 text-[11px] font-semibold text-on-surface-variant">
+                    <Toggle label={`Dijual ${m.name}`} checked={m.is_available_in_branch} disabled={setSold.isPending} onChange={() => setSold.mutate(m)} />
+                    Dijual
+                  </span>
+                )}
+                {canManage && (
+                  <>
+                    <span className="flex shrink-0 flex-col items-center gap-1 text-[11px] font-semibold text-on-surface-variant">
+                      <Toggle label={`Aktif ${m.name}`} checked={m.is_active} disabled={toggle.isPending} onChange={() => toggle.mutate(m)} />
+                      Aktif
+                    </span>
+                    <button onClick={() => setForm(m)} aria-label={`Ubah ${m.name}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-surface-container-high">
+                      <Icon name="edit" />
+                    </button>
+                  </>
+                )}
               </li>
             ))}
           </ul>
         </section>
 
-        {cats.isSuccess && <Categories cats={cats.data} />}
+        {canManage && cats.isSuccess && <Categories cats={cats.data} />}
       </div>
 
       {form && cats.data && <MenuForm menu={form === 'new' ? null : form} cats={cats.data} onClose={() => setForm(null)} />}

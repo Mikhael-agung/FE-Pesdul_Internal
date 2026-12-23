@@ -1,4 +1,4 @@
-import type { ActivityAction, OrderStatus, OrderType, StaffRole } from './types';
+import type { OrderStatus, OrderType, StaffRole } from './types';
 
 const idr = new Intl.NumberFormat('id-ID');
 export const rupiah = (n: number) => `Rp ${idr.format(n)}`;
@@ -18,17 +18,40 @@ export const ROLE_LABEL: Record<StaffRole, string> = {
   kasir: 'Kasir',
   dapur: 'Dapur',
   admin: 'Admin',
+  super_admin: 'Super Admin',
 };
 
-export const ACTION_LABEL: Record<ActivityAction, string> = {
+/** Aktivitas yang tidak ada di sini ditampilkan apa adanya. */
+export const ACTION_LABEL: Record<string, string> = {
   login_pin: 'Login PIN',
+  login_password: 'Login email',
+  change_pin: 'Ganti PIN',
+  change_password: 'Ganti password',
+  end_session: 'Akhiri sesi',
   scan: 'Scan pesanan',
+  replace_items: 'Ganti isi pesanan',
   complete: 'Pesanan selesai',
   pickup: 'Pesanan diambil',
   update_stock: 'Ubah stok',
   update_menu: 'Ubah menu',
+  update_menu_availability: 'Ubah menu dijual',
+  update_addon_group: 'Ubah grup add-on',
+  update_addon_availability: 'Ubah add-on dijual',
   update_category: 'Ubah kategori',
   update_dine_in_full: 'Ubah penanda penuh',
+  create_table: 'Tambah meja',
+  update_table: 'Ubah meja',
+  reset_table_qr: 'Ganti QR meja',
+  call_waitlist: 'Panggil antrean',
+  confirm_waitlist: 'Konfirmasi antrean',
+  skip_waitlist: 'Lewati antrean',
+  register_company: 'Daftar usaha',
+  update_company: 'Ubah usaha',
+  create_branch: 'Tambah cabang',
+  update_branch: 'Ubah cabang',
+  create_employee: 'Tambah karyawan',
+  update_employee: 'Ubah karyawan',
+  reset_pin: 'Reset PIN',
 };
 
 const tz = 'Asia/Jakarta';
@@ -54,3 +77,16 @@ export const elapsed = (iso: string, now = Date.now()) => {
 };
 
 export const spiceLabel = (l: number | null) => (l ? `Level ${l}` : null);
+
+/** "Ukuran: Large · Topping: Boba, Keju" */
+export const addonText = (addons: { group_name: string; name: string }[]) =>
+  [...new Set(addons.map((a) => a.group_name))]
+    .map((group) => `${group}: ${addons.filter((a) => a.group_name === group).map((a) => a.name).join(', ')}`)
+    .join(' · ');
+
+/** Sisa waktu tunggu, dari detik sampai jam. */
+export const waitLabel = (seconds: number) => {
+  if (seconds < 60) return `${seconds} detik`;
+  if (seconds < 3600) return `${Math.ceil(seconds / 60)} menit`;
+  return `${Math.ceil(seconds / 3600)} jam`;
+};

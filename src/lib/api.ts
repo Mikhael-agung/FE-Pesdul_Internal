@@ -1,8 +1,5 @@
 import axios from 'axios';
-import type { StaffRole } from './types';
-
-export const TOKEN_KEY = 'pesduls_staff_token';
-export const ROLE_KEY = 'pesduls_staff_role';
+import { clearSession, homeFor, loginPath, readBranch, readStaff, saveStaff, TOKEN_KEY } from './session';
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? '/api/v1',
@@ -10,31 +7,37 @@ export const api = axios.create({
   timeout: 15_000,
 });
 
-export const homeFor = (role: StaffRole | null) =>
-  role === 'kasir' ? '/kasir' : role === 'dapur' ? '/dapur' : role === 'admin' ? '/admin' : '/pin';
-
 api.interceptors.request.use((c) => {
   const t = localStorage.getItem(TOKEN_KEY);
   if (t) c.headers.Authorization = `Bearer ${t}`;
+  const branch = readBranch();
+  if (branch) c.headers['X-Branch'] = branch;
   return c;
 });
+
+const LOGIN_URLS = ['/internal/auth/pin', '/internal/auth/login'];
 
 api.interceptors.response.use(
   (r) => r,
   (e) => {
-    const url = String(e.config?.url ?? '');
     const status = e.response?.status;
     const code = e.response?.data?.code;
-    if (status === 401 && !url.startsWith('/internal/auth/pin')) {
+    const isLogin = e.config?.method === 'post' && LOGIN_URLS.includes(e.config?.url);
+    if (status === 401 && !isLogin) {
       const authorizationHeader = e.config?.headers?.Authorization;
-      const tokenSentByFailedRequest = authorizationHeader ? String(authorizationHeader).replace(/^Bearer\s+/i,'') : null;
-      if (tokenSentByFailedRequest  === localStorage.getItem(TOKEN_KEY)) {
-        localStorage.removeItem(TOKEN_KEY);
-        localStorage.removeItem(ROLE_KEY);
-        window.location.href = '/pin';
+      const tokenSentByFailedRequest = authorizationHeader ? String(authorizationHeader).replace(/^Bearer\s+/i, '') : null;
+      if (tokenSentByFailedRequest === localStorage.getItem(TOKEN_KEY)) {
+        clearSession();
+        window.location.href = loginPath();
       }
-    } else if (status === 403 && code === 'ROLE_FORBIDDEN') {
-      window.location.href = homeFor(localStorage.getItem(ROLE_KEY) as StaffRole | null);
+    } else if (status === 403) {
+      const staff = readStaff();
+      if (code === 'PIN_CHANGE_REQUIRED' && staff) {
+        saveStaff({ ...staff, must_change_pin: true });
+        window.location.href = '/pin-baru';
+      } else if (code === 'ROLE_FORBIDDEN') {
+        window.location.href = staff ? homeFor(staff.role) : loginPath();
+      }
     }
     return Promise.reject(e);
   },
@@ -65,8 +68,12 @@ const CODE_MESSAGE: Record<string, string> = {
   NOT_FOUND: 'Pesanan tidak ditemukan.',
   INVALID_STATUS_TRANSITION: 'Status pesanan sudah berubah. Perbarui daftar.',
   CATEGORY_NOT_EMPTY: 'Kategori masih berisi menu, tidak bisa dihapus.',
-  STOCK_BELOW_SOLD: 'Stok tidak boleh kurang dari jumlah yang sudah terjual.',
+  STOCK_BELOW_SOLD: 'Stok tidak boleh kurang dari jumlah terjual dan ditahan.',
+  ORDER_NOT_EDITABLE: 'Isi pesanan ini sudah tidak bisa diganti.',
 };
+
+/** Alasan per isian bila ada, selain itu pesan umumnya. */
+export const detailedError = (e: unknown) => Object.values(parseError(e).errors ?? {}).flat().join(' ') || friendlyError(e);
 
 export const friendlyError = (e: unknown) => {
   const p = parseError(e);

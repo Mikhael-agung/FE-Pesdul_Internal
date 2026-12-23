@@ -47,7 +47,7 @@ export default function Stock() {
   const invalid = (r: StockRow) => {
     const v = val(r);
     if (!/^\d+$/.test(v)) return 'Isi angka bulat, tidak negatif.';
-    if (Number(v) < r.sold) return `Tidak boleh kurang dari terjual (${r.sold}).`;
+    if (Number(v) < r.sold + r.held) return `Minimal ${r.sold + r.held} (terjual ${r.sold} + ditahan ${r.held}).`;
     return '';
   };
 
@@ -72,10 +72,9 @@ export default function Stock() {
       const per: Record<number, string> = {};
       const rest: string[] = [];
       Object.entries(p.errors ?? {}).forEach(([k, v]) => {
-        // kunci bisa "items.N.stock" (indeks) atau menu_id; backend belum menetapkan formatnya
-        const m = k.match(/items\.(\d+)/);
-        const idx = m ? Number(m[1]) : NaN;
-        const id = !isNaN(idx) ? changed[idx]?.menu_id : Number(k);
+        // "items.N.stock" dari validasi (urutan kiriman), "menu_ID" dari STOCK_BELOW_SOLD
+        const index = k.match(/^items\.(\d+)/)?.[1];
+        const id = index !== undefined ? changed[Number(index)]?.menu_id : Number(k.replace('menu_', ''));
         if (id && rows.some((r) => r.menu_id === id)) per[id] = v[0];
         else rest.push(v[0]);
       });
@@ -104,6 +103,7 @@ export default function Stock() {
 
       {q.isSuccess && (
         <>
+          <p className="text-xs text-on-surface-variant">Ditahan = pesanan QRIS yang belum dibayar. Dilepas lagi kalau tidak jadi dibayar.</p>
           <div className="overflow-x-auto rounded-2xl bg-surface-container-lowest shadow-sm">
             <table className="w-full text-left text-sm">
               <thead className="text-xs text-on-surface-variant">
@@ -111,6 +111,7 @@ export default function Stock() {
                   <th className="px-4 py-3">Menu</th>
                   <th className="px-4 py-3">Stok</th>
                   <th className="px-4 py-3 text-right">Terjual</th>
+                  <th className="px-4 py-3 text-right">Ditahan</th>
                   <th className="px-4 py-3 text-right">Sisa</th>
                 </tr>
               </thead>
@@ -118,7 +119,7 @@ export default function Stock() {
                 {rows.map((r) => {
                   const e = rowErr[r.menu_id] || (draft[r.menu_id] !== undefined ? invalid(r) : '');
                   const newStock = /^\d+$/.test(val(r)) ? Number(val(r)) : r.stock;
-                  const remaining = Math.max(0, newStock - r.sold);
+                  const remaining = Math.max(0, newStock - r.sold - r.held);
                   return (
                     <tr key={r.menu_id} className="border-t border-surface-container-high align-top">
                       <td className="px-4 py-3 font-semibold">{r.name}</td>
@@ -133,6 +134,7 @@ export default function Stock() {
                         {e && <p className="mt-1 max-w-48 text-xs text-error">{e}</p>}
                       </td>
                       <td className="px-4 py-3 text-right">{r.sold}</td>
+                      <td className="px-4 py-3 text-right">{r.held}</td>
                       <td className="px-4 py-3 text-right">
                         {remaining === 0 ? <span className="rounded-full bg-error-container px-2 py-0.5 text-xs font-bold text-on-error-container">Habis</span> : remaining}
                       </td>

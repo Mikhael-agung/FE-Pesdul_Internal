@@ -109,7 +109,7 @@ export default function Logs() {
                         <thead className="text-xs text-on-surface-variant">
                             <tr>
                                 <th className="px-4 py-3">Waktu</th>
-                                <th className="px-4 py-3">Role</th>
+                                <th className="px-4 py-3">Karyawan</th>
                                 <th className="px-4 py-3">Aksi</th>
                                 <th className="px-4 py-3">Target</th>
                                 <th className="px-4 py-3">Detail</th>
@@ -124,7 +124,10 @@ export default function Logs() {
                                     <td className="whitespace-nowrap px-4 py-2.5">
                                         {dateTime(l.created_at)}
                                     </td>
-                                    <td className="px-4 py-2.5">{ROLE_LABEL[l.role]}</td>
+                                    <td className="px-4 py-2.5">
+                                        {l.employee && <p className="font-semibold">{l.employee.name}</p>}
+                                        <p className={l.employee ? "text-xs text-on-surface-variant" : ""}>{ROLE_LABEL[l.role]}</p>
+                                    </td>
                                     <td className="px-4 py-2.5 font-semibold">
                                         {ACTION_LABEL[l.action] ?? l.action}
                                     </td>
