@@ -6,6 +6,7 @@ import { Scanner } from '@yudiel/react-qr-scanner';
 import { api, friendlyError, parseError } from '../lib/api';
 import type { OrderItem, StaffOrder } from '../lib/types';
 import { addonText, rupiah, spiceLabel } from '../lib/format';
+import '../lib/scanner';
 import { Alert, buttonGhost, buttonPrimary, Icon, inputClass, TableBadge, TypeBadge } from '../components/ui';
 import { OrderTable } from '../components/OrderTable';
 import { OrderCode } from '../components/Rail';

@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useStaff } from '../auth/StaffAuth';
 import { useBranches } from '../hooks/useBranches';
+import { useIdleLogout } from '../hooks/useIdleLogout';
 import { ROLE_LABEL } from '../lib/format';
 import { TICKET_MOVE } from '../lib/motion';
 import { BrandMark } from './BrandMark';
@@ -84,6 +85,7 @@ export function RequireBranch({ children }: { children: ReactNode }) {
 
 export function AdminShell() {
     const { staff, branch, logout } = useStaff();
+    const isEnding = useIdleLogout(logout);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const menuButton = useRef<HTMLButtonElement>(null);
     const navRef = useRef<HTMLElement>(null);
@@ -187,6 +189,12 @@ export function AdminShell() {
                     <Outlet key={branch ?? 'semua'} />
                 </div>
             </main>
+            {/* z di atas dialog: isian yang belum disimpan ikut hilang saat keluar. */}
+            {isEnding && (
+                <p role="alert" className="fixed inset-x-4 bottom-4 z-[100] mx-auto max-w-md rounded-xl bg-night p-4 text-center text-[15px] font-semibold text-white shadow-lg">
+                    Sebentar lagi keluar otomatis. Sentuh layar atau gerakkan mouse untuk tetap masuk.
+                </p>
+            )}
         </div>
     );
 }

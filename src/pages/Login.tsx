@@ -8,7 +8,7 @@ import { useBrandTheme } from '../hooks/useBrandTheme';
 import { api, parseError } from '../lib/api';
 import type { Company } from '../lib/types';
 import { waitLabel } from '../lib/format';
-import { addRecentCompany, homeFor, rememberCompany } from '../lib/session';
+import { addRecentCompany, clearIdleLogout, homeFor, rememberCompany, wasIdleLogout } from '../lib/session';
 
 const CODE = { min: 6, max: 20 };
 const PIN = { min: 4, max: 8 };
@@ -162,11 +162,13 @@ export default function Login() {
     const navigate = useNavigate();
     const [isOwner, setIsOwner] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
+    const [isIdleLogout] = useState(wasIdleLogout);
     const [busy, setBusy] = useState(false);
     const [wait, setWait] = useState(0);
     const [isShaking, setIsShaking] = useState(false);
 
     useEffect(() => rememberCompany(slug), [slug]);
+    useEffect(clearIdleLogout, []);
 
     // Gagal dimuat tidak menghalangi login: tampilannya kembali ke bawaan.
     const brand = useQuery({
@@ -215,7 +217,8 @@ export default function Login() {
         <TicketStage company={brand.isLoading ? null : brand.data}>
             {/* Pesan salah menempati ruang judul, supaya keypad tidak bergeser saat jari sudah siap menekan. */}
             <div className="mb-3 flex min-h-16 flex-col justify-center">
-                <h1 className={errorMessage ? 'sr-only' : 'call-name text-4xl'}>{isOwner ? 'Masuk sebagai pemilik' : 'Masuk'}</h1>
+                <h1 className={errorMessage || isIdleLogout ? 'sr-only' : 'call-name text-4xl'}>{isOwner ? 'Masuk sebagai pemilik' : 'Masuk'}</h1>
+                {!errorMessage && isIdleLogout && <Alert tone="info">Kamu keluar otomatis karena app tidak dipakai 30 menit. Silakan masuk lagi.</Alert>}
                 {errorMessage && (
                     <Alert>
                         {errorMessage}
