@@ -16,6 +16,54 @@ const TYPES: { id: OrderType; label: string }[] = [
   { id: 'takeaway', label: 'Titik takeaway' },
 ];
 
+type TableInput = 'manual' | 'auto';
+const TABLE_INPUTS: { id: TableInput; label: string; text: string }[] = [
+  { id: 'manual', label: 'Diketik pelanggan', text: 'Pelanggan mengetik nomor yang tertera di mejanya, walaupun men-scan QR meja.' },
+  { id: 'auto', label: 'Otomatis dari QR', text: 'Nomor terisi dari QR meja. Yang tidak men-scan tetap mengetik.' },
+];
+
+/** Cara nomor meja masuk ke pesanan di cabang ini. Hanya Super Admin. */
+function TableInputSetting() {
+  const qc = useQueryClient();
+  // Langsung berpindah saat diklik, tanpa menunggu server. Kalau gagal, kembali ke pilihan yang tersimpan.
+  const [picked, setPicked] = useState<TableInput | null>(null);
+  const q = useQuery({
+    queryKey: ['table-input'],
+    queryFn: async () => (await api.get('/internal/settings/table-input')).data.data as { mode: TableInput },
+  });
+  const save = useMutation({
+    mutationFn: async (mode: TableInput) => (await api.put('/internal/settings/table-input', { mode })).data.data as { mode: TableInput },
+    onSuccess: (saved) => qc.setQueryData(['table-input'], saved),
+    onError: () => setPicked(null),
+  });
+  const selected = picked ?? q.data?.mode;
+
+  return (
+    <section className="rounded-2xl bg-surface-container-lowest p-4">
+      <h2 id="table-input" className="mb-3 text-lg font-bold">Nomor meja di pesanan</h2>
+      {q.isError ? (
+        <ErrorBox onRetry={() => q.refetch()} />
+      ) : (
+        <div role="radiogroup" aria-labelledby="table-input" className="grid gap-3 md:grid-cols-2">
+          {TABLE_INPUTS.map(({ id, label, text }) => (
+            <label key={id} className={`flex cursor-pointer items-start gap-3 rounded-lg p-4 ${selected === id ? 'bg-secondary-fixed' : 'bg-surface-container-low'}`}>
+              <input type="radio" name="table-input" checked={selected === id} disabled={!q.data || save.isPending} onChange={() => {
+                  setPicked(id);
+                  save.mutate(id);
+                }} className="mt-1 h-5 w-5 shrink-0 accent-primary" />
+              <span>
+                <span className="block font-bold">{label}</span>
+                <span className="block text-sm text-on-surface-variant">{text}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+      {save.isError && <div className="mt-3"><Alert>{friendlyError(save.error)}</Alert></div>}
+    </section>
+  );
+}
+
 function TableForm({ table, onClose }: { table: DiningTable | null; onClose: () => void }) {
   const qc = useQueryClient();
   const [number, setNumber] = useState(table?.number ?? '');
@@ -112,7 +160,7 @@ function QrDialog({ table, onClose, onPrint }: { table: DiningTable; onClose: ()
 }
 
 export default function Tables() {
-  const company = useStaff().staff!.company;
+  const { company, role } = useStaff().staff!;
   const [form, setForm] = useState<DiningTable | 'new' | null>(null);
   const [qrId, setQrId] = useState<string | null>(null);
   const [printing, setPrinting] = useState<DiningTable[] | null>(null);
@@ -141,6 +189,7 @@ export default function Tables() {
         </div>
       </div>
 
+      {role === 'super_admin' && <TableInputSetting />}
       {!canPrintQr && (
         <div className="rounded-lg bg-late p-4 text-[15px] text-on-late">
           <p className="font-bold">QR belum bisa dicetak</p>

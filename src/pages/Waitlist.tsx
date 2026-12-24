@@ -1,14 +1,14 @@
 import { useState, type Ref } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
-import { useStaff } from '../auth/StaffAuth';
 import { useNow } from '../hooks/useNow';
 import { POLL_MS } from '../hooks/useStaffOrders';
 import { api, friendlyError } from '../lib/api';
 import { elapsed } from '../lib/format';
 import { TICKET_MOVE } from '../lib/motion';
-import type { DiningTable, WaitlistEntry } from '../lib/types';
-import { Alert, btnGhost, btnPrimary, Empty, ErrorBox, Icon, Loading, Modal } from '../components/ui';
+import type { CallableTable, WaitlistEntry } from '../lib/types';
+import { TableChoices } from '../components/TableChoices';
+import { Alert, btnGhost, btnPrimary, ErrorBox, Icon, Loading, Modal } from '../components/ui';
 
 const ERRORS = { NOT_FOUND: 'Nomor ini sudah tidak ada di antrean.' };
 
@@ -25,16 +25,11 @@ function Countdown({ until }: { until: string }) {
 
 function TablePicker({ entry, taken, onClose }: { entry: WaitlistEntry; taken: string[]; onClose: () => void }) {
     const qc = useQueryClient();
-    const q = useQuery({
-        queryKey: ['tables'],
-        queryFn: async () => (await api.get('/internal/tables')).data.data as DiningTable[],
-    });
     const call = useMutation({
-        mutationFn: async (table: DiningTable) => api.post(`/internal/waitlist/${entry.id}/call`, { dining_table_id: table.id }),
+        mutationFn: async (table: CallableTable) => api.post(`/internal/waitlist/${entry.id}/call`, { dining_table_id: table.id }),
         onSuccess: onClose,
         onSettled: () => qc.invalidateQueries({ queryKey: ['waitlist'] }),
     });
-    const tables = q.data?.filter((t) => t.is_active && t.order_type === 'dine_in') ?? [];
 
     return (
         <Modal title={`Panggil nomor ${entry.number}`} onClose={onClose}>
@@ -42,34 +37,14 @@ function TablePicker({ entry, taken, onClose }: { entry: WaitlistEntry; taken: s
                 <p className="text-[15px]">
                     <strong>{entry.customer_name}</strong>, {entry.party_size} orang. Pilih meja yang kosong dan cukup.
                 </p>
-                {q.isLoading && <Loading />}
-                {q.isError && <ErrorBox onRetry={() => q.refetch()} />}
-                {q.isSuccess && tables.length === 0 && <Empty icon="table_restaurant" text="Belum ada meja aktif. Tambahkan di halaman Meja & QR." />}
                 {call.isError && <Alert>{friendlyError(call.error, ERRORS)}</Alert>}
-                <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                    {tables.map((t) => {
-                        const isTaken = taken.includes(t.number);
-                        return (
-                            <li key={t.id}>
-                                <button
-                                    onClick={() => call.mutate(t)}
-                                    disabled={isTaken || call.isPending}
-                                    aria-label={`Meja ${t.number}${isTaken ? ', sedang ditawarkan' : ''}`}
-                                    className="press flex h-20 w-full flex-col items-center justify-center rounded-lg bg-surface-container-high hover:bg-outline-variant disabled:opacity-45"
-                                >
-                                    <span className="call-name digits text-3xl">{t.number}</span>
-                                    {isTaken && <span className="text-xs">Ditawarkan</span>}
-                                </button>
-                            </li>
-                        );
-                    })}
-                </ul>
+                <TableChoices unavailable={Object.fromEntries(taken.map((number) => [number, 'Ditawarkan']))} isBusy={call.isPending} onPick={(table) => call.mutate(table)} />
             </div>
         </Modal>
     );
 }
 
-function EntryCard({ entry, isBusy, onCall, onConfirm, onSkip, ref }: { entry: WaitlistEntry; isBusy: boolean; onCall?: () => void; onConfirm: () => void; onSkip: () => void; ref?: Ref<HTMLLIElement> }) {
+function EntryCard({ entry, isBusy, onCall, onConfirm, onSkip, ref }: { entry: WaitlistEntry; isBusy: boolean; onCall: () => void; onConfirm: () => void; onSkip: () => void; ref?: Ref<HTMLLIElement> }) {
     const now = useNow();
     const isCalled = entry.status === 'called';
     return (
@@ -100,14 +75,12 @@ function EntryCard({ entry, isBusy, onCall, onConfirm, onSkip, ref }: { entry: W
                         Sudah datang
                     </button>
                 ) : (
-                    onCall && (
-                        <button onClick={onCall} disabled={isBusy} aria-label={`Panggil nomor ${entry.number}`} className={`${btnPrimary} flex-1`}>
-                            <Icon name="campaign" />
-                            Panggil
-                        </button>
-                    )
+                    <button onClick={onCall} disabled={isBusy} aria-label={`Panggil nomor ${entry.number}`} className={`${btnPrimary} flex-1`}>
+                        <Icon name="campaign" />
+                        Panggil
+                    </button>
                 )}
-                <button onClick={onSkip} disabled={isBusy} aria-label={`Lewati nomor ${entry.number}`} className={`${btnGhost} ${isCalled || onCall ? '' : 'flex-1'}`}>
+                <button onClick={onSkip} disabled={isBusy} aria-label={`Lewati nomor ${entry.number}`} className={btnGhost}>
                     Lewati
                 </button>
             </div>
@@ -117,9 +90,6 @@ function EntryCard({ entry, isBusy, onCall, onConfirm, onSkip, ref }: { entry: W
 
 /** Antrean makan di tempat saat restoran penuh. */
 export default function Waitlist() {
-    const { staff } = useStaff();
-    // BE belum mengizinkan kasir membaca daftar meja, padahal memanggil harus memilih meja.
-    const canCall = staff?.role !== 'kasir';
     const qc = useQueryClient();
     const [calling, setCalling] = useState<WaitlistEntry | null>(null);
 
@@ -160,7 +130,6 @@ export default function Waitlist() {
                     </p>
                 )}
             </div>
-            {!canCall && <Alert tone="info">Nomor dipanggil oleh admin. Kamu bisa mengonfirmasi yang sudah datang atau melewati nomor.</Alert>}
             {failed && <Alert>{friendlyError(failed, ERRORS)}</Alert>}
             {q.isLoading && <Loading />}
             {q.isError && <ErrorBox onRetry={() => q.refetch()} />}
@@ -177,7 +146,7 @@ export default function Waitlist() {
                                         key={e.id}
                                         entry={e}
                                         isBusy={isBusy}
-                                        onCall={canCall ? () => setCalling(e) : undefined}
+                                        onCall={() => setCalling(e)}
                                         onConfirm={() => {
                                             skip.reset();
                                             confirmEntry.mutate(e.id);

@@ -131,6 +131,9 @@ export type PageMeta = { current_page: number; per_page: number; total: number; 
 /** Meja, atau titik QR takeaway. */
 export type DiningTable = { id: string; number: string; order_type: OrderType; is_active: boolean; qr_token: string };
 
+/** Meja yang bisa dipilih kasir. Tanpa token QR, karena kasir ikut memakainya. */
+export type CallableTable = Pick<DiningTable, 'id' | 'number'> & { is_offered: boolean };
+
 export type WaitlistEntry = {
     id: string;
     number: number;

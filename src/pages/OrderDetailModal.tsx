@@ -1,9 +1,14 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useStaff } from '../auth/StaffAuth';
 import { useStaffOrder } from '../hooks/useStaffOrders';
 import { addonText, dateTime, rupiah, spiceLabel } from '../lib/format';
+import { OrderTable } from '../components/OrderTable';
 import { ErrorBox, Loading, Modal, StatusBadge, TableBadge, TypeBadge } from '../components/ui';
 
 /** Detail pesanan (FR-15): nama konsumen, item, tipe, status. */
 export default function OrderDetailModal({ code, onClose }: { code: string; onClose: () => void }) {
+    const { staff } = useStaff();
+    const qc = useQueryClient();
     const q = useStaffOrder(code);
     const o = q.data;
 
@@ -22,6 +27,7 @@ export default function OrderDetailModal({ code, onClose }: { code: string; onCl
                         <TypeBadge type={o.order_type} large />
                         <StatusBadge status={o.status} />
                     </div>
+                    {staff?.role === 'kasir' && <OrderTable order={o} onChanged={(updated) => qc.setQueryData(['staff-order', code], updated)} />}
                     <ul className="divide-y divide-surface-container-high rounded-lg bg-surface-container-low px-4">
                         {o.items.map((it, i) => (
                             <li key={i} className="flex items-start justify-between gap-3 py-3 text-sm">

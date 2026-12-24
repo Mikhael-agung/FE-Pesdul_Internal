@@ -7,7 +7,9 @@ import { api, friendlyError, parseError } from '../lib/api';
 import type { OrderItem, StaffOrder } from '../lib/types';
 import { addonText, rupiah, spiceLabel } from '../lib/format';
 import { Alert, btnGhost, btnPrimary, Icon, inputCls, TableBadge, TypeBadge } from '../components/ui';
+import { OrderTable } from '../components/OrderTable';
 import { OrderCode } from '../components/Rail';
+import { useIsTableSaving } from '../hooks/useIsTableSaving';
 import { EASE_OUT } from '../lib/motion';
 import ReplaceItems from './ReplaceItems';
 
@@ -37,6 +39,10 @@ export default function Scan() {
     const [editing, setEditing] = useState(false);
     const busyLookup = useRef(false);
     const lastScan = useRef({ value: '', timestamp: 0 });
+    const isTableSaving = useIsTableSaving(preview?.code);
+
+    /** Jawaban yang datang setelah kasir menekan Batal atau membuka pesanan lain diabaikan. */
+    const updatePreview = (updated: StaffOrder) => setPreview((current) => (current?.code === updated.code ? updated : current));
 
     const lookup = useMutation({
         mutationFn: lookupOrder,
@@ -55,7 +61,7 @@ export default function Scan() {
     });
 
     // Pesan error yang sedang tampil dibiarkan, supaya kasir tetap tahu kenapa pesanan ditolak.
-    const refreshStock = useMutation({ mutationFn: lookupOrder, onSuccess: setPreview, onError: (error) => setErr(friendlyError(error)) });
+    const refreshStock = useMutation({ mutationFn: lookupOrder, onSuccess: updatePreview, onError: (error) => setErr(friendlyError(error)) });
 
     const confirm = useMutation({
         mutationFn: async ({ orderRef, isPaymentReceived }: { orderRef: Ref; isPaymentReceived: boolean }) =>
@@ -186,6 +192,7 @@ export default function Scan() {
                         <TableBadge number={preview.table_number} type={preview.order_type} large />
                         <TypeBadge type={preview.order_type} large />
                     </div>
+                    <OrderTable order={preview} onChanged={updatePreview} />
                     <ul className="divide-y divide-surface-container-high rounded-lg bg-surface-container-low px-4">
                         {preview.items.map((orderItem, itemIndex) => (
                             <li key={itemIndex} className="py-3 text-sm">
@@ -206,7 +213,7 @@ export default function Scan() {
                     {hasUnavailable && <Alert>Ada makanan yang habis atau stoknya kurang. Ganti dulu sebelum menerima uang.</Alert>}
                     {canEdit && (
                         <div className="flex flex-wrap gap-2">
-                            <button onClick={() => setEditing(true)} disabled={confirm.isPending} className={`${btnGhost} flex-1`}>
+                            <button onClick={() => setEditing(true)} disabled={confirm.isPending || isTableSaving} className={`${btnGhost} flex-1`}>
                                 <Icon name="swap_horiz" />
                                 Ganti makanan
                             </button>
@@ -216,7 +223,7 @@ export default function Scan() {
                                         setErr('');
                                         refreshStock.mutate(ref);
                                     }}
-                                    disabled={refreshStock.isPending}
+                                    disabled={refreshStock.isPending || isTableSaving}
                                     className={`${btnGhost} flex-1`}
                                 >
                                     <Icon name="refresh" />
@@ -240,7 +247,7 @@ export default function Scan() {
                         <button
                             onClick={() => confirm.mutate({ orderRef: ref, isPaymentReceived: !!preview.requires_payment })}
                             className={btnPrimary}
-                            disabled={confirm.isPending || refreshStock.isPending || hasUnavailable}
+                            disabled={confirm.isPending || refreshStock.isPending || isTableSaving || hasUnavailable}
                         >
                             {confirm.isPending ? 'Memproses...' : preview.requires_payment ? 'Uang diterima, kirim ke dapur' : 'Konfirmasi, kirim ke dapur'}
                         </button>
@@ -253,7 +260,7 @@ export default function Scan() {
                     order={preview}
                     onClose={() => setEditing(false)}
                     onSaved={(updatedOrder) => {
-                        setPreview(updatedOrder);
+                        updatePreview(updatedOrder);
                         setErr('');
                         setEditing(false);
                     }}

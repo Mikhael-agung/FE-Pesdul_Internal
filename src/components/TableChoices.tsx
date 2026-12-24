@@ -1,0 +1,39 @@
+import { useQuery } from '@tanstack/react-query';
+import { useStaff } from '../auth/StaffAuth';
+import { api } from '../lib/api';
+import type { CallableTable } from '../lib/types';
+import { Empty, ErrorBox, Loading } from './ui';
+
+/** Tombol meja makan yang aktif di cabang ini. `unavailable`: nomor meja yang tidak bisa dipilih, beserta alasannya. Meja yang sedang ditawarkan ke antrean selalu tidak bisa dipilih. */
+export function TableChoices({ unavailable, isBusy, onPick }: { unavailable: Record<string, string>; isBusy: boolean; onPick: (table: CallableTable) => void }) {
+    const { staff } = useStaff();
+    const q = useQuery({
+        queryKey: ['waitlist', 'tables'],
+        queryFn: async () => (await api.get('/internal/waitlist/tables')).data.data as CallableTable[],
+    });
+    if (q.isLoading) return <Loading />;
+    if (q.isError) return <ErrorBox onRetry={() => q.refetch()} />;
+    if (!q.data?.length)
+        return <Empty icon="table_restaurant" text={`Belum ada meja aktif. ${staff?.role === 'kasir' ? 'Minta admin menambahkannya.' : 'Tambahkan di halaman Meja & QR.'}`} />;
+
+    return (
+        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+            {q.data.map((t) => {
+                const reason = unavailable[t.number] ?? (t.is_offered ? 'Ditawarkan' : undefined);
+                return (
+                    <li key={t.id}>
+                        <button
+                            onClick={() => onPick(t)}
+                            disabled={!!reason || isBusy}
+                            aria-label={`Meja ${t.number}${reason ? `, ${reason.toLowerCase()}` : ''}`}
+                            className="press flex h-20 w-full flex-col items-center justify-center rounded-lg bg-surface-container-high hover:bg-outline-variant disabled:opacity-45"
+                        >
+                            <span className="call-name digits text-3xl">{t.number}</span>
+                            {reason && <span className="text-xs">{reason}</span>}
+                        </button>
+                    </li>
+                );
+            })}
+        </ul>
+    );
+}
