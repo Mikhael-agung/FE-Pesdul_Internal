@@ -150,3 +150,50 @@ test('formulir menu tanpa foto: gambar bawaan dari BE diganti yang ada di app', 
     await page.getByRole('listitem').filter({ hasText: 'Soto' }).getByRole('button', { name: /Ubah|Edit/ }).click();
     await expect(page.getByRole('dialog').locator('img')).toHaveAttribute('src', '/default-menu.svg');
 });
+
+test('dua tab tidak aktif 30 menit → keduanya keluar, bukan hanya satu', async ({ page, context }) => {
+    await page.clock.install();
+    await seed(page, 'super_admin');
+    await openAdmin(page);
+    await page.goto('/admin/usaha');
+    const second = await context.newPage();
+    await seed(second, 'super_admin');
+    await openAdmin(second);
+    await second.goto('/admin/akun');
+    await expect(second.getByRole('complementary')).toBeVisible();
+
+    await page.clock.runFor('30:01');
+    for (const tab of [page, second]) await expect(tab).toHaveURL(/\/pesdul\/login$/);
+});
+
+test('keluar di satu tab → tab lain ikut keluar dan datanya hilang dari layar', async ({ page, context }) => {
+    await seed(page, 'super_admin');
+    await openAdmin(page);
+    await page.goto('/admin/usaha');
+    const second = await context.newPage();
+    await seed(second, 'super_admin');
+    await openAdmin(second);
+    await second.goto('/admin/usaha');
+    await expect(second.getByLabel('Nama usaha')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Keluar' }).click();
+    await expect(second).toHaveURL(/\/login$/);
+    await expect(second.getByLabel('Nama usaha')).toHaveCount(0);
+});
+
+test('server tidak menjawab saat keluar otomatis → layar tetap langsung dikunci', async ({ page }) => {
+    await page.clock.install();
+    await seed(page, 'super_admin');
+    await openAdmin(page);
+    let authorization: string | undefined;
+    await page.route(`${API}/internal/auth/logout`, (route) => {
+        authorization = route.request().headers().authorization; // sengaja tidak pernah dijawab
+    });
+    await page.goto('/admin/usaha');
+    await expect(page.getByLabel('Nama usaha')).toBeVisible();
+
+    await page.clock.runFor('30:01');
+    await expect(page).toHaveURL(/\/pesdul\/login$/);
+    expect(await token(page)).toBeNull();
+    expect(authorization).toBe('Bearer t');
+});

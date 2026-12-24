@@ -32,3 +32,28 @@ test('kasir: catatan panjang tanpa spasi tidak melebarkan pratinjau scan', async
     await expectInsideScreen(preview.locator('p', { hasText: note }));
     await expectInsideScreen(preview.locator('p', { hasText: name }));
 });
+
+test('kasir: detail pesanan di papan membungkus catatan panjang', async ({ page }) => {
+    await seed(page, 'kasir');
+    const cooking = { ...order, status: 'cooking', scanned_at: new Date().toISOString() };
+    await page.route(`${API}/internal/cashier/board`, (route) => route.fulfill(ok({ cooking: [cooking], done: [] })));
+    await page.route(`${API}/internal/orders/${order.code}`, (route) => route.fulfill(ok(cooking)));
+    await page.goto('/kasir');
+    await page.getByTestId('board-card').click();
+    const dialog = page.getByRole('dialog');
+    await expectInsideScreen(dialog.locator('p', { hasText: note }));
+    await expectInsideScreen(dialog.locator('p', { hasText: name }));
+});
+
+test('kasir: ganti makanan membungkus catatan panjang', async ({ page }) => {
+    await seed(page, 'kasir');
+    await page.route(`${API}/internal/cashier/menus`, (route) => route.fulfill(ok([])));
+    await page.route(`${API}/internal/orders/lookup`, (route) =>
+        route.fulfill(ok({ ...order, status: 'pending_payment', payment_method: 'cashier', requires_payment: true, amount_due: 50000 })),
+    );
+    await page.goto('/kasir/scan?code=PSD-261201-0001');
+    await page.getByRole('button', { name: 'Ganti makanan' }).click();
+    const line = page.getByRole('dialog').getByTestId('edit-line');
+    await expectInsideScreen(line.locator('p', { hasText: note }));
+    await expectInsideScreen(line.locator('p', { hasText: name }));
+});

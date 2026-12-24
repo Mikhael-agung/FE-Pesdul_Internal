@@ -42,6 +42,22 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
         [queryClient],
     );
 
+    const endSession = useCallback(() => {
+        clearSession();
+        queryClient.clear();
+        setBranchState(null);
+        setStaff(null);
+    }, [queryClient]);
+
+    // Tab lain keluar (tombol Keluar atau tidak aktif): tab ini tidak boleh terus menampilkan datanya.
+    useEffect(() => {
+        const onStorage = (event: StorageEvent) => {
+            if ((event.key === TOKEN_KEY || event.key === null) && !localStorage.getItem(TOKEN_KEY)) endSession();
+        };
+        window.addEventListener('storage', onStorage);
+        return () => window.removeEventListener('storage', onStorage);
+    }, [endSession]);
+
     const refresh = useRef<AbortController>(null);
 
     /** Pembaruan dari perangkat ini lebih baru daripada /me yang masih berjalan, jadi balasan /me dibuang. */
@@ -110,20 +126,14 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
     const verifyEmail: StaffAuthContextValue['verifyEmail'] = async (code) => applyStaff((await api.post('/internal/auth/email/verify', { code })).data.data as Employee);
     const sendEmailCode: StaffAuthContextValue['sendEmailCode'] = async (email) => applyStaff((await api.post('/internal/auth/email/code', { email })).data.data as Employee);
 
+    // Layar dikunci dulu, baru server diberi tahu: server yang lambat atau mati tidak boleh menahan data tetap tampil.
     const logout = async () => {
-        const tokenAtLogout = localStorage.getItem(TOKEN_KEY);
-        try {
-            await api.post('/internal/auth/logout');
-        } catch {
-            /* token mungkin sudah tidak berlaku; tetap keluar */
-        } finally {
-            if (localStorage.getItem(TOKEN_KEY) === tokenAtLogout) {
-                clearSession();
-                queryClient.clear();
-                setBranchState(null);
-                setStaff(null);
-            }
-        }
+        const token = localStorage.getItem(TOKEN_KEY);
+        endSession();
+        if (!token) return;
+        await api.post('/internal/auth/logout', null, { headers: { Authorization: `Bearer ${token}` } }).catch(() => {
+            /* token mungkin sudah tidak berlaku; di perangkat ini sudah keluar */
+        });
     };
 
     return (
