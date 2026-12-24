@@ -196,7 +196,7 @@ export default function Scan() {
                     <OrderTable order={preview} onChanged={updatePreview} />
                     <ul className="divide-y divide-surface-container-high rounded-lg bg-surface-container-low px-4">
                         {preview.items.map((orderItem, itemIndex) => (
-                            <li key={itemIndex} className="py-3 text-sm">
+                            <li key={itemIndex} className="py-3 text-sm wrap-anywhere">
                                 <p className="font-semibold">
                                     {orderItem.qty}× {orderItem.name}
                                     {spiceLabel(orderItem.spice_level) && (

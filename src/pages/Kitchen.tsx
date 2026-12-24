@@ -50,7 +50,7 @@ function Ticket({ card, index, onDone, busy, ref }: { card: KitchenCard; index: 
                 {card.items.map((item, itemIndex) => (
                     <li key={itemIndex} className="grid grid-cols-[2.75rem_minmax(0,1fr)] py-3">
                         <span className="digits text-2xl font-extrabold leading-7">{item.qty}×</span>
-                        <div className="flex flex-col gap-1.5">
+                        <div className="flex min-w-0 flex-col gap-1.5 wrap-anywhere">
                             <p className="text-xl font-bold leading-7">
                                 {item.name}
                                 {spiceLabel(item.spice_level) && (

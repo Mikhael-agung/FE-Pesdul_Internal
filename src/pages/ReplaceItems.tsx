@@ -156,7 +156,7 @@ export default function ReplaceItems({ order, onClose, onSaved }: { order: Staff
                             return (
                                 <li key={line.key} data-testid="edit-line" className="flex flex-col gap-2 rounded-lg bg-surface-container-low p-3">
                                     <div className="flex items-center gap-2">
-                                        <div className="min-w-0 flex-1">
+                                        <div className="min-w-0 flex-1 wrap-anywhere">
                                             <p className="text-sm font-semibold">{line.name}</p>
                                             {options && <p className="text-xs text-on-surface-variant">{options}</p>}
                                             {line.note && <p className="text-xs italic text-on-surface-variant">“{line.note}”</p>}

@@ -31,7 +31,7 @@ export default function OrderDetailModal({ code, onClose }: { code: string; onCl
                     <ul className="divide-y divide-surface-container-high rounded-lg bg-surface-container-low px-4">
                         {order.items.map((item, itemIndex) => (
                             <li key={itemIndex} className="flex items-start justify-between gap-3 py-3 text-sm">
-                                <div className="min-w-0">
+                                <div className="min-w-0 wrap-anywhere">
                                     <p className="font-semibold">
                                         {item.qty}× {item.name}
                                         {spiceLabel(item.spice_level) && (
