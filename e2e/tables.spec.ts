@@ -9,17 +9,17 @@ test('Admin: tambah meja, cetak QR, dan ganti QR', async ({ page }) => {
         window.print = () => void ((window as never as { printed: number }).printed = ((window as never as { printed?: number }).printed ?? 0) + 1);
     });
     const list = [table('1', 'A1'), table('2', 'A2', { is_active: false }), table('3', 'T1', { order_type: 'takeaway' })];
-    await page.route(`${API}/internal/tables`, (r) => {
-        if (r.request().method() === 'GET') return r.fulfill(ok(list));
-        const body = r.request().postDataJSON();
-        if (body.number === 'A1') return r.fulfill(fail(422, 'VALIDATION_ERROR', { errors: { number: ['Nomor meja sudah dipakai di cabang ini.'] } }));
+    await page.route(`${API}/internal/tables`, (route) => {
+        if (route.request().method() === 'GET') return route.fulfill(ok(list));
+        const body = route.request().postDataJSON();
+        if (body.number === 'A1') return route.fulfill(fail(422, 'VALIDATION_ERROR', { errors: { number: ['Nomor meja sudah dipakai di cabang ini.'] } }));
         expect(body).toEqual({ number: 'A3', order_type: 'dine_in' });
         list.push(table('4', 'A3'));
-        return r.fulfill(ok(list[3], 201));
+        return route.fulfill(ok(list[3], 201));
     });
-    await page.route(`${API}/internal/tables/1/reset-qr`, (r) => {
+    await page.route(`${API}/internal/tables/1/reset-qr`, (route) => {
         list[0] = table('1', 'A1', { qr_token: 'token-baru' });
-        return r.fulfill(ok(list[0]));
+        return route.fulfill(ok(list[0]));
     });
 
     await page.goto('/admin');
@@ -45,7 +45,7 @@ test('Admin: tambah meja, cetak QR, dan ganti QR', async ({ page }) => {
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
     await expect(sheet).toHaveCount(0);
 
-    page.on('dialog', (d) => d.accept());
+    page.on('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'QR Meja A1' }).click();
     await dialog.getByRole('button', { name: 'Ganti QR' }).click();
     await expect(dialog.locator('[data-qr]')).toHaveAttribute('data-qr', 'https://pesan.test/pesdul?t=token-baru');
@@ -55,8 +55,8 @@ test('Admin: tambah meja, cetak QR, dan ganti QR', async ({ page }) => {
 test('nomor meja tampil di papan kasir dan dapur', async ({ page }) => {
     const order = { code: 'PSD-1', order_type: 'dine_in', table_number: 'A1', scanned_at: new Date().toISOString() };
     await seed(page, 'kasir');
-    await page.route(`${API}/internal/cashier/board`, (r) =>
-        r.fulfill(ok({ cooking: [{ ...order, customer_name: 'Agung', status: 'cooking', done_at: null }], done: [{ ...order, code: 'PSD-2', table_number: null, customer_name: 'Siti', status: 'done', done_at: order.scanned_at }] })),
+    await page.route(`${API}/internal/cashier/board`, (route) =>
+        route.fulfill(ok({ cooking: [{ ...order, customer_name: 'Agung', status: 'cooking', done_at: null }], done: [{ ...order, code: 'PSD-2', table_number: null, customer_name: 'Siti', status: 'done', done_at: order.scanned_at }] })),
     );
     await page.goto('/kasir');
     await expect(page.getByTestId('board-card').filter({ hasText: 'Agung' })).toContainText('Meja A1');
@@ -65,7 +65,7 @@ test('nomor meja tampil di papan kasir dan dapur', async ({ page }) => {
 
 test('nomor meja tampil di tiket dapur', async ({ page }) => {
     await seed(page, 'dapur');
-    await page.route(`${API}/internal/kitchen/queue`, (r) => r.fulfill(ok([{ code: 'PSD-1', order_type: 'dine_in', table_number: 'A1', scanned_at: new Date().toISOString(), items: [] }])));
+    await page.route(`${API}/internal/kitchen/queue`, (route) => route.fulfill(ok([{ code: 'PSD-1', order_type: 'dine_in', table_number: 'A1', scanned_at: new Date().toISOString(), items: [] }])));
     await page.goto('/dapur');
     await expect(page.getByTestId('kitchen-card')).toContainText('Meja A1');
 });

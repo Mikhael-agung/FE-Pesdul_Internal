@@ -4,20 +4,20 @@ import { API, branches, fail, ok, seed } from './helpers';
 test('Super Admin: tambah cabang, lalu nonaktifkan setelah konfirmasi', async ({ page }) => {
     await seed(page, 'super_admin');
     const list = structuredClone(branches) as { id: string; code: string; name: string; address: string | null; is_active: boolean }[];
-    await page.route(`${API}/internal/branches`, (r) => {
-        if (r.request().method() === 'GET') return r.fulfill(ok(list));
-        const body = r.request().postDataJSON();
-        if (body.name === 'X') return r.fulfill(fail(422, 'VALIDATION_ERROR', { errors: { name: ['Nama cabang tidak valid.'] } }));
+    await page.route(`${API}/internal/branches`, (route) => {
+        if (route.request().method() === 'GET') return route.fulfill(ok(list));
+        const body = route.request().postDataJSON();
+        if (body.name === 'X') return route.fulfill(fail(422, 'VALIDATION_ERROR', { errors: { name: ['Nama cabang tidak valid.'] } }));
         expect(body).toEqual({ name: 'Buah Batu', address: null });
         list.push({ id: '03B', code: '03', name: 'Buah Batu', address: null, is_active: true });
-        return r.fulfill(ok(list[2], 201));
+        return route.fulfill(ok(list[2], 201));
     });
     let hasOrders = true;
-    await page.route(`${API}/internal/branches/02B`, (r) => {
-        expect(r.request().postDataJSON()).toEqual({ name: 'Dago', address: null, is_active: false });
-        if (hasOrders) return r.fulfill(fail(409, 'BRANCH_HAS_ACTIVE_ORDERS'));
+    await page.route(`${API}/internal/branches/02B`, (route) => {
+        expect(route.request().postDataJSON()).toEqual({ name: 'Dago', address: null, is_active: false });
+        if (hasOrders) return route.fulfill(fail(409, 'BRANCH_HAS_ACTIVE_ORDERS'));
         list[1].is_active = false;
-        return r.fulfill(ok(list[1]));
+        return route.fulfill(ok(list[1]));
     });
 
     await page.goto('/admin/cabang');
@@ -31,7 +31,7 @@ test('Super Admin: tambah cabang, lalu nonaktifkan setelah konfirmasi', async ({
     await expect(page.getByTestId('branch-card').filter({ hasText: 'Buah Batu' })).toContainText('03');
     await expect(page.getByLabel('Cabang').getByRole('option', { name: 'Buah Batu' })).toHaveCount(1);
 
-    page.on('dialog', (d) => d.accept());
+    page.on('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Ubah Dago' }).click();
     await dialog.getByRole('switch', { name: 'Aktif' }).click();
     await dialog.getByRole('button', { name: 'Simpan' }).click();
@@ -52,12 +52,12 @@ test('Admin: tidak bisa membuka cabang dan profil usaha', async ({ page }) => {
 
 test('Super Admin: ganti nama, warna, dan logo usaha langsung terpasang', async ({ page }) => {
     await seed(page, 'super_admin');
-    await page.route(`${API}/internal/branches`, (r) => r.fulfill(ok(branches)));
+    await page.route(`${API}/internal/branches`, (route) => route.fulfill(ok(branches)));
     let sent = '';
-    await page.route(`${API}/internal/company`, (r) => {
-        expect(r.request().method()).toBe('POST');
-        sent = r.request().postDataBuffer()!.toString('latin1');
-        return r.fulfill(ok({ name: 'Kopi Senja', tagline: 'Kopi enak, harga pas', slug: 'pesdul', logo_url: null, primary_color: '#ffd400' }));
+    await page.route(`${API}/internal/company`, (route) => {
+        expect(route.request().method()).toBe('POST');
+        sent = route.request().postDataBuffer()!.toString('latin1');
+        return route.fulfill(ok({ name: 'Kopi Senja', tagline: 'Kopi enak, harga pas', slug: 'pesdul', logo_url: null, primary_color: '#ffd400' }));
     });
     await page.goto('/admin/usaha');
     await page.getByLabel('Nama usaha').fill('Kopi Senja');
@@ -75,7 +75,7 @@ test('Super Admin: ganti nama, warna, dan logo usaha langsung terpasang', async 
 
     await expect(page.getByRole('complementary')).toContainText('Kopi Senja');
     // Kuning terlalu terang untuk teks putih, jadi teks tombol harus gelap.
-    const colors = () => page.getByRole('button', { name: 'Simpan' }).evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
+    const colors = () => page.getByRole('button', { name: 'Simpan' }).evaluate((element) => [getComputedStyle(element).backgroundColor, getComputedStyle(element).color]);
     await page.mouse.move(0, 0);
     await expect.poll(colors).toEqual(['rgb(255, 212, 0)', 'rgb(26, 33, 38)']);
     await page.reload();
@@ -84,11 +84,11 @@ test('Super Admin: ganti nama, warna, dan logo usaha langsung terpasang', async 
 
 test('Super Admin: slogan hanya dikirim kalau diubah', async ({ page }) => {
     await seed(page, 'super_admin');
-    await page.route(`${API}/internal/branches`, (r) => r.fulfill(ok(branches)));
+    await page.route(`${API}/internal/branches`, (route) => route.fulfill(ok(branches)));
     let sent = '';
-    await page.route(`${API}/internal/company`, (r) => {
-        sent = r.request().postDataBuffer()!.toString('latin1');
-        return r.fulfill(ok({ name: 'Kopi Senja', tagline: null, slug: 'pesdul', logo_url: null, primary_color: null }));
+    await page.route(`${API}/internal/company`, (route) => {
+        sent = route.request().postDataBuffer()!.toString('latin1');
+        return route.fulfill(ok({ name: 'Kopi Senja', tagline: null, slug: 'pesdul', logo_url: null, primary_color: null }));
     });
     await page.goto('/admin/usaha');
     await page.getByLabel('Nama usaha').fill('Kopi Senja');

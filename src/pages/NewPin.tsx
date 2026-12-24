@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useStaff } from '../auth/StaffAuth';
-import { Alert, btnGhost, btnPrimary, inputCls } from '../components/ui';
+import { Alert, buttonGhost, buttonPrimary, inputClass } from '../components/ui';
 import { TicketStage } from '../components/Rail';
 import { parseError } from '../lib/api';
 import { homeFor, loginPath } from '../lib/session';
@@ -16,22 +16,22 @@ const FIELDS = [
 export default function NewPin() {
     const { staff, changePin, logout } = useStaff();
     const [form, setForm] = useState({ current_pin: '', pin: '', pin_confirmation: '' });
-    const [err, setErr] = useState('');
+    const [errorMessage, setErrorMessage] = useState('');
     const [busy, setBusy] = useState(false);
 
     if (!staff) return <Navigate to={loginPath()} replace />;
     if (!staff.must_change_pin) return <Navigate to={homeFor(staff.role)} replace />;
 
-    const submit = async (e: FormEvent) => {
-        e.preventDefault();
+    const submit = async (event: FormEvent) => {
+        event.preventDefault();
         setBusy(true);
-        setErr('');
+        setErrorMessage('');
         try {
             await changePin(form);
-        } catch (x) {
-            const p = parseError(x);
-            const reasons = Object.values(p.errors ?? {}).flat();
-            setErr(p.code === 'PIN_INVALID' ? 'PIN sekarang salah.' : reasons.join(' ') || p.message);
+        } catch (caughtError) {
+            const parsedError = parseError(caughtError);
+            const reasons = Object.values(parsedError.errors ?? {}).flat();
+            setErrorMessage(parsedError.code === 'PIN_INVALID' ? 'PIN sekarang salah.' : reasons.join(' ') || parsedError.message);
             setBusy(false);
         }
     };
@@ -43,26 +43,26 @@ export default function NewPin() {
                 Halo {staff.name}. Ganti PIN awal dari admin dengan 6 angka yang hanya kamu tahu.
             </p>
             <form onSubmit={submit} className="flex flex-col gap-4">
-                {FIELDS.map((f) => (
-                    <label key={f.key} className="flex flex-col gap-1.5 text-sm font-semibold">
-                        {f.label}
+                {FIELDS.map((field) => (
+                    <label key={field.key} className="flex flex-col gap-1.5 text-sm font-semibold">
+                        {field.label}
                         <input
                             type="password"
                             inputMode="numeric"
                             required
-                            maxLength={f.maxLength}
-                            autoComplete={f.autoComplete}
-                            value={form[f.key]}
-                            onChange={(e) => setForm({ ...form, [f.key]: e.target.value.replace(/\D/g, '') })}
-                            className={inputCls}
+                            maxLength={field.maxLength}
+                            autoComplete={field.autoComplete}
+                            value={form[field.key]}
+                            onChange={(event) => setForm({ ...form, [field.key]: event.target.value.replace(/\D/g, '') })}
+                            className={inputClass}
                         />
                     </label>
                 ))}
-                {err && <Alert>{err}</Alert>}
-                <button type="submit" disabled={busy} className={btnPrimary}>
+                {errorMessage && <Alert>{errorMessage}</Alert>}
+                <button type="submit" disabled={busy} className={buttonPrimary}>
                     {busy ? 'Menyimpan...' : 'Simpan PIN'}
                 </button>
-                <button type="button" onClick={logout} className={btnGhost}>
+                <button type="button" onClick={logout} className={buttonGhost}>
                     Keluar
                 </button>
             </form>

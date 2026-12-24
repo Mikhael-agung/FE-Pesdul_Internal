@@ -9,13 +9,13 @@ import 'material-symbols/outlined.css';
 import '@fontsource-variable/archivo/wdth.css';
 import './index.css';
 
-const qc = new QueryClient({
+const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true, staleTime: 5_000 } },
 });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QueryClientProvider client={qc}>
+    <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <StaffAuthProvider>
           <MotionConfig reducedMotion="user">

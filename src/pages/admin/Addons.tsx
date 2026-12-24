@@ -5,18 +5,18 @@ import { api, detailedError, friendlyError } from '../../lib/api';
 import { limitText } from '../../lib/addons';
 import { rupiah } from '../../lib/format';
 import type { Addon, AdminAddonGroup, AdminMenu } from '../../lib/types';
-import { Alert, btnGhost, btnPrimary, Empty, ErrorBox, Icon, inputCls, Loading, Modal, Toggle } from '../../components/ui';
+import { Alert, buttonGhost, buttonPrimary, Empty, ErrorBox, Icon, inputClass, Loading, Modal, Toggle } from '../../components/ui';
 
 type Row = { key: number; id?: number; name: string; price: string };
 const digits = (text: string) => text.replace(/\D/g, '');
-const iconBtn = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40';
+const iconButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40';
 
 function GroupForm({ group, onClose }: { group: AdminAddonGroup | null; onClose: () => void }) {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   const [name, setName] = useState(group?.name ?? '');
   const [min, setMin] = useState(String(group?.min_select ?? 0));
   const [max, setMax] = useState(String(group?.max_select ?? 1));
-  const [rows, setRows] = useState<Row[]>(group ? group.addons.map((a) => ({ key: a.id, id: a.id, name: a.name, price: String(a.price) })) : [{ key: 0, name: '', price: '' }]);
+  const [rows, setRows] = useState<Row[]>(group ? group.addons.map((addon) => ({ key: addon.id, id: addon.id, name: addon.name, price: String(addon.price) })) : [{ key: 0, name: '', price: '' }]);
   const [menuIds, setMenuIds] = useState(group?.menu_ids ?? []);
 
   const menus = useQuery({
@@ -30,67 +30,67 @@ function GroupForm({ group, onClose }: { group: AdminAddonGroup | null; onClose:
         name: name.trim(),
         min_select: Number(min),
         max_select: Number(max),
-        addons: rows.map((r) => ({ ...(r.id !== undefined && { id: r.id }), name: r.name.trim(), price: Number(r.price) })),
+        addons: rows.map((row) => ({ ...(row.id !== undefined && { id: row.id }), name: row.name.trim(), price: Number(row.price) })),
         menu_ids: menuIds,
       };
       return group ? api.put(`/internal/addon-groups/${group.id}`, body) : api.post('/internal/addon-groups', body);
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['addon-groups'] });
+      queryClient.invalidateQueries({ queryKey: ['addon-groups'] });
       onClose();
     },
   });
 
   // BE menghapus pilihan yang tidak dikirim.
-  const removed = group?.addons.filter((a) => !rows.some((r) => r.id === a.id)) ?? [];
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const names = removed.map((a) => a.name).join(', ');
+  const removed = group?.addons.filter((addon) => !rows.some((row) => row.id === addon.id)) ?? [];
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const names = removed.map((addon) => addon.name).join(', ');
     if (removed.length > 0 && !confirm(`${names} akan dihapus dari semua cabang. Pesanan lama tidak berubah. Lanjutkan?`)) return;
     save.mutate();
   };
-  const setRow = (key: number, change: Partial<Row>) => setRows((old) => old.map((r) => (r.key === key ? { ...r, ...change } : r)));
-  const lbl = 'flex flex-col gap-1.5 text-sm font-semibold';
+  const setRow = (key: number, change: Partial<Row>) => setRows((old) => old.map((row) => (row.key === key ? { ...row, ...change } : row)));
+  const labelClass = 'flex flex-col gap-1.5 text-sm font-semibold';
 
   return (
     <Modal title={group ? 'Ubah Grup Add-on' : 'Tambah Grup Add-on'} onClose={onClose} wide>
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <label className={lbl}>
+        <label className={labelClass}>
           Nama grup
-          <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={50} placeholder="mis. Ukuran" className={inputCls} />
+          <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={50} placeholder="mis. Ukuran" className={inputClass} />
         </label>
         <div className="grid grid-cols-2 gap-3">
-          <label className={lbl}>
+          <label className={labelClass}>
             Minimal dipilih
-            <input inputMode="numeric" value={min} onChange={(e) => setMin(digits(e.target.value))} required className={inputCls} />
+            <input inputMode="numeric" value={min} onChange={(event) => setMin(digits(event.target.value))} required className={inputClass} />
           </label>
-          <label className={lbl}>
+          <label className={labelClass}>
             Maksimal dipilih
-            <input inputMode="numeric" value={max} onChange={(e) => setMax(digits(e.target.value))} required className={inputCls} />
+            <input inputMode="numeric" value={max} onChange={(event) => setMax(digits(event.target.value))} required className={inputClass} />
           </label>
         </div>
         <p className="-mt-2 text-xs text-on-surface-variant">Minimal 0 berarti opsional.</p>
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 text-sm font-semibold">Pilihan dan harga tambahan (Rp)</legend>
-          {rows.map((r, i) => (
-            <div key={r.key} className="flex items-center gap-2">
-              <input aria-label={`Nama pilihan ${i + 1}`} value={r.name} onChange={(e) => setRow(r.key, { name: e.target.value })} required maxLength={50} placeholder="Nama" className={inputCls} />
+          {rows.map((row, index) => (
+            <div key={row.key} className="flex items-center gap-2">
+              <input aria-label={`Nama pilihan ${index + 1}`} value={row.name} onChange={(event) => setRow(row.key, { name: event.target.value })} required maxLength={50} placeholder="Nama" className={inputClass} />
               <div className="w-28 shrink-0">
-                <input aria-label={`Harga pilihan ${i + 1}`} inputMode="numeric" value={r.price} onChange={(e) => setRow(r.key, { price: digits(e.target.value) })} required placeholder="0" className={inputCls} />
+                <input aria-label={`Harga pilihan ${index + 1}`} inputMode="numeric" value={row.price} onChange={(event) => setRow(row.key, { price: digits(event.target.value) })} required placeholder="0" className={inputClass} />
               </div>
               <button
                 type="button"
-                onClick={() => setRows((old) => old.filter((other) => other.key !== r.key))}
+                onClick={() => setRows((old) => old.filter((other) => other.key !== row.key))}
                 disabled={rows.length === 1}
-                aria-label={`Hapus pilihan ${r.name || i + 1}`}
-                className={`${iconBtn} text-error hover:bg-error-container`}
+                aria-label={`Hapus pilihan ${row.name || index + 1}`}
+                className={`${iconButton} text-error hover:bg-error-container`}
               >
                 <Icon name="delete" />
               </button>
             </div>
           ))}
-          <button type="button" onClick={() => setRows((old) => [...old, { key: Math.max(...old.map((r) => r.key)) + 1, name: '', price: '' }])} disabled={rows.length >= 30} className={btnGhost}>
+          <button type="button" onClick={() => setRows((old) => [...old, { key: Math.max(...old.map((row) => row.key)) + 1, name: '', price: '' }])} disabled={rows.length >= 30} className={buttonGhost}>
             <Icon name="add" />
             Tambah pilihan
           </button>
@@ -101,16 +101,16 @@ function GroupForm({ group, onClose }: { group: AdminAddonGroup | null; onClose:
           {menus.isLoading && <Loading />}
           {menus.isError && <ErrorBox onRetry={() => menus.refetch()} />}
           <div className="grid max-h-60 gap-x-3 overflow-y-auto sm:grid-cols-2">
-            {menus.data?.map((m) => (
-              <label key={m.id} className="flex min-h-11 items-center gap-2 text-sm">
+            {menus.data?.map((menu) => (
+              <label key={menu.id} className="flex min-h-11 items-center gap-2 text-sm">
                 <input
                   type="checkbox"
-                  checked={menuIds.includes(m.id)}
-                  onChange={(e) => setMenuIds((old) => (e.target.checked ? [...old, m.id] : old.filter((id) => id !== m.id)))}
+                  checked={menuIds.includes(menu.id)}
+                  onChange={(event) => setMenuIds((old) => (event.target.checked ? [...old, menu.id] : old.filter((id) => id !== menu.id)))}
                   className="h-5 w-5 shrink-0 accent-primary"
                 />
-                {m.name}
-                {!m.is_active && ' (nonaktif)'}
+                {menu.name}
+                {!menu.is_active && ' (nonaktif)'}
               </label>
             ))}
           </div>
@@ -118,10 +118,10 @@ function GroupForm({ group, onClose }: { group: AdminAddonGroup | null; onClose:
 
         {save.isError && <Alert>{detailedError(save.error)}</Alert>}
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={onClose} className={btnGhost}>
+          <button type="button" onClick={onClose} className={buttonGhost}>
             Batal
           </button>
-          <button type="submit" disabled={save.isPending} className={btnPrimary}>
+          <button type="submit" disabled={save.isPending} className={buttonPrimary}>
             {save.isPending ? 'Menyimpan...' : 'Simpan'}
           </button>
         </div>
@@ -134,33 +134,33 @@ export default function Addons() {
   // Grup dipakai semua cabang, jadi hanya Super Admin yang mengubahnya. Admin mengatur yang dijual di cabangnya.
   const { staff, branch } = useStaff();
   const canManage = staff?.role === 'super_admin';
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   const [form, setForm] = useState<AdminAddonGroup | 'new' | null>(null);
-  const [err, setErr] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
 
-  const q = useQuery({
+  const groupsQuery = useQuery({
     queryKey: ['addon-groups'],
     queryFn: async () => (await api.get('/internal/addon-groups')).data.data as AdminAddonGroup[],
   });
 
   const result = {
     onSuccess: () => {
-      setErr('');
-      return qc.invalidateQueries({ queryKey: ['addon-groups'] });
+      setErrorMessage('');
+      return queryClient.invalidateQueries({ queryKey: ['addon-groups'] });
     },
-    onError: (e: unknown) => setErr(friendlyError(e)),
+    onError: (error: unknown) => setErrorMessage(friendlyError(error)),
   };
-  const setSold = useMutation({ mutationFn: async (a: Addon) => api.put(`/internal/addons/${a.id}/availability`, { is_available: !a.is_available }), ...result });
-  const del = useMutation({ mutationFn: async (g: AdminAddonGroup) => api.delete(`/internal/addon-groups/${g.id}`), ...result });
+  const setSold = useMutation({ mutationFn: async (addon: Addon) => api.put(`/internal/addons/${addon.id}/availability`, { is_available: !addon.is_available }), ...result });
+  const deleteGroup = useMutation({ mutationFn: async (group: AdminAddonGroup) => api.delete(`/internal/addon-groups/${group.id}`), ...result });
 
-  const list = q.data ?? [];
+  const list = groupsQuery.data ?? [];
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="call-name text-4xl">Add-on</h1>
         {canManage && (
-          <button onClick={() => setForm('new')} className={btnPrimary}>
+          <button onClick={() => setForm('new')} className={buttonPrimary}>
             <Icon name="add" />
             Tambah Grup
           </button>
@@ -168,31 +168,31 @@ export default function Addons() {
       </div>
 
       {canManage && !branch && <p className="text-xs text-on-surface-variant">Pilih cabang untuk mengatur add-on yang dijual di sana.</p>}
-      {err && <Alert>{err}</Alert>}
-      {q.isLoading && <Loading />}
-      {q.isError && <ErrorBox onRetry={() => q.refetch()} />}
-      {q.isSuccess && list.length === 0 && <Empty icon="add_circle" text="Belum ada grup add-on." />}
+      {errorMessage && <Alert>{errorMessage}</Alert>}
+      {groupsQuery.isLoading && <Loading />}
+      {groupsQuery.isError && <ErrorBox onRetry={() => groupsQuery.refetch()} />}
+      {groupsQuery.isSuccess && list.length === 0 && <Empty icon="add_circle" text="Belum ada grup add-on." />}
 
       <ul className="grid items-start gap-3 lg:grid-cols-2">
-        {list.map((g) => (
-          <li key={g.id} className="flex flex-col gap-1 rounded-2xl bg-surface-container-lowest p-4">
+        {list.map((group) => (
+          <li key={group.id} className="flex flex-col gap-1 rounded-2xl bg-surface-container-lowest p-4">
             <div className="flex items-center gap-1">
               <div className="min-w-0 flex-1">
-                <h2 className="font-headline font-bold">{g.name}</h2>
+                <h2 className="font-headline font-bold">{group.name}</h2>
                 <p className="text-xs text-on-surface-variant">
-                  {limitText(g)} · {g.menu_ids.length} menu
+                  {limitText(group)} · {group.menu_ids.length} menu
                 </p>
               </div>
               {canManage && (
                 <>
-                  <button onClick={() => setForm(g)} aria-label={`Ubah ${g.name}`} className={`${iconBtn} hover:bg-surface-container-high`}>
+                  <button onClick={() => setForm(group)} aria-label={`Ubah ${group.name}`} className={`${iconButton} hover:bg-surface-container-high`}>
                     <Icon name="edit" />
                   </button>
                   <button
-                    onClick={() => confirm(`Hapus grup "${g.name}" beserta semua pilihannya? Pesanan lama tidak berubah.`) && del.mutate(g)}
-                    disabled={del.isPending}
-                    aria-label={`Hapus ${g.name}`}
-                    className={`${iconBtn} text-error hover:bg-error-container`}
+                    onClick={() => confirm(`Hapus grup "${group.name}" beserta semua pilihannya? Pesanan lama tidak berubah.`) && deleteGroup.mutate(group)}
+                    disabled={deleteGroup.isPending}
+                    aria-label={`Hapus ${group.name}`}
+                    className={`${iconButton} text-error hover:bg-error-container`}
                   >
                     <Icon name="delete" />
                   </button>
@@ -200,11 +200,11 @@ export default function Addons() {
               )}
             </div>
             <ul className="divide-y divide-surface-container-high">
-              {g.addons.map((a) => (
-                <li key={a.id} className="flex min-h-12 items-center gap-3 py-2 text-sm">
-                  <span className="min-w-0 flex-1 font-semibold">{a.name}</span>
-                  <span className="text-xs text-on-surface-variant">{a.price > 0 ? `+${rupiah(a.price)}` : 'Gratis'}</span>
-                  {a.is_available !== null && <Toggle label={`Dijual ${a.name}`} checked={a.is_available} disabled={setSold.isPending} onChange={() => setSold.mutate(a)} />}
+              {group.addons.map((addon) => (
+                <li key={addon.id} className="flex min-h-12 items-center gap-3 py-2 text-sm">
+                  <span className="min-w-0 flex-1 font-semibold">{addon.name}</span>
+                  <span className="text-xs text-on-surface-variant">{addon.price > 0 ? `+${rupiah(addon.price)}` : 'Gratis'}</span>
+                  {addon.is_available !== null && <Toggle label={`Dijual ${addon.name}`} checked={addon.is_available} disabled={setSold.isPending} onChange={() => setSold.mutate(addon)} />}
                 </li>
               ))}
             </ul>

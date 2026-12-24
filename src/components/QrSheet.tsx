@@ -27,11 +27,11 @@ export function QrSheet({ company, tables, onDone }: { company: Company; tables:
 
     return createPortal(
         <div className="print-sheet" data-testid="print-sheet">
-            {tables.map((t) => (
-                <section key={t.id} className="print-card">
+            {tables.map((table) => (
+                <section key={table.id} className="print-card">
                     <p className="text-lg font-bold">{company.name}</p>
-                    <p className="call-name text-5xl">{tableLabel(t)}</p>
-                    <TableQr company={company} table={t} size={230} />
+                    <p className="call-name text-5xl">{tableLabel(table)}</p>
+                    <TableQr company={company} table={table} size={230} />
                     <p className="text-base">Scan untuk pesan</p>
                 </section>
             ))}

@@ -10,23 +10,23 @@ const card = (page: Page, section: string, name: string) => page.getByRole('regi
 test('Admin: panggil ke meja kosong, konfirmasi, lalu lewati', async ({ page }) => {
     await seed(page, 'admin');
     let list = [entry(1, 'Agung', called), entry(2, 'Siti'), entry(3, 'Dimas')];
-    await page.route(`${API}/internal/waitlist`, (r) => r.fulfill(ok(list)));
-    await page.route(`${API}/internal/waitlist/tables`, (r) => r.fulfill(ok([{ id: 't1', number: 'A1', is_offered: true }, { id: 't2', number: 'A2', is_offered: false }])));
+    await page.route(`${API}/internal/waitlist`, (route) => route.fulfill(ok(list)));
+    await page.route(`${API}/internal/waitlist/tables`, (route) => route.fulfill(ok([{ id: 't1', number: 'A1', is_offered: true }, { id: 't2', number: 'A2', is_offered: false }])));
     let isRejected = true;
-    await page.route(`${API}/internal/waitlist/e2/call`, (r) => {
-        expect(r.request().postDataJSON()).toEqual({ dining_table_id: 't2' });
-        if (isRejected) return r.fulfill(fail(409, 'TABLE_ALREADY_OFFERED', { message: 'Meja A2 sedang ditawarkan ke nomor lain.' }));
-        list = list.map((e) => (e.id === 'e2' ? entry(2, 'Siti', { ...called, table_number: 'A2' }) : e));
-        return r.fulfill(ok(list[1]));
+    await page.route(`${API}/internal/waitlist/e2/call`, (route) => {
+        expect(route.request().postDataJSON()).toEqual({ dining_table_id: 't2' });
+        if (isRejected) return route.fulfill(fail(409, 'TABLE_ALREADY_OFFERED', { message: 'Meja A2 sedang ditawarkan ke nomor lain.' }));
+        list = list.map((item) => (item.id === 'e2' ? entry(2, 'Siti', { ...called, table_number: 'A2' }) : item));
+        return route.fulfill(ok(list[1]));
     });
-    await page.route(`${API}/internal/waitlist/e1/confirm`, (r) => {
-        list = list.filter((e) => e.id !== 'e1');
-        return r.fulfill(ok(entry(1, 'Agung', { status: 'seated' })));
+    await page.route(`${API}/internal/waitlist/e1/confirm`, (route) => {
+        list = list.filter((item) => item.id !== 'e1');
+        return route.fulfill(ok(entry(1, 'Agung', { status: 'seated' })));
     });
-    await page.route(`${API}/internal/waitlist/e3`, (r) => {
-        expect(r.request().method()).toBe('DELETE');
-        list = list.filter((e) => e.id !== 'e3');
-        return r.fulfill({ status: 204 });
+    await page.route(`${API}/internal/waitlist/e3`, (route) => {
+        expect(route.request().method()).toBe('DELETE');
+        list = list.filter((item) => item.id !== 'e3');
+        return route.fulfill({ status: 204 });
     });
 
     await page.goto('/admin/antrean');
@@ -44,7 +44,7 @@ test('Admin: panggil ke meja kosong, konfirmasi, lalu lewati', async ({ page }) 
 
     await page.getByRole('button', { name: 'Konfirmasi nomor 1' }).click();
     await expect(page.getByTestId('waitlist-entry').filter({ hasText: 'Agung' })).toHaveCount(0);
-    page.on('dialog', (d) => d.accept());
+    page.on('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Lewati nomor 3' }).click();
     await expect(page.getByTestId('waitlist-entry')).toHaveCount(1);
 });
@@ -53,17 +53,17 @@ test('Kasir: bisa memanggil nomor tanpa meminta daftar meja milik admin', async 
     await seed(page, 'kasir');
     let adminTableRequests = 0;
     let list = [entry(1, 'Agung', called), entry(2, 'Siti')];
-    await page.route(`${API}/internal/cashier/board`, (r) => r.fulfill(ok({ cooking: [], done: [] })));
-    await page.route(`${API}/internal/waitlist`, (r) => r.fulfill(ok(list)));
-    await page.route(`${API}/internal/tables`, (r) => {
+    await page.route(`${API}/internal/cashier/board`, (route) => route.fulfill(ok({ cooking: [], done: [] })));
+    await page.route(`${API}/internal/waitlist`, (route) => route.fulfill(ok(list)));
+    await page.route(`${API}/internal/tables`, (route) => {
         adminTableRequests++;
-        return r.fulfill(fail(403, 'ROLE_FORBIDDEN'));
+        return route.fulfill(fail(403, 'ROLE_FORBIDDEN'));
     });
-    await page.route(`${API}/internal/waitlist/tables`, (r) => r.fulfill(ok([{ id: 't1', number: 'A1', is_offered: true }, { id: 't2', number: 'A2', is_offered: false }])));
-    await page.route(`${API}/internal/waitlist/e2/call`, (r) => {
-        expect(r.request().postDataJSON()).toEqual({ dining_table_id: 't2' });
+    await page.route(`${API}/internal/waitlist/tables`, (route) => route.fulfill(ok([{ id: 't1', number: 'A1', is_offered: true }, { id: 't2', number: 'A2', is_offered: false }])));
+    await page.route(`${API}/internal/waitlist/e2/call`, (route) => {
+        expect(route.request().postDataJSON()).toEqual({ dining_table_id: 't2' });
         list = [list[0], entry(2, 'Siti', { ...called, table_number: 'A2' })];
-        return r.fulfill(ok(list[1]));
+        return route.fulfill(ok(list[1]));
     });
 
     await page.goto('/kasir');
@@ -78,9 +78,9 @@ test('Kasir: bisa memanggil nomor tanpa meminta daftar meja milik admin', async 
 
 test('Kasir: tanpa meja aktif, diarahkan ke admin', async ({ page }) => {
     await seed(page, 'kasir');
-    await page.route(`${API}/internal/cashier/board`, (r) => r.fulfill(ok({ cooking: [], done: [] })));
-    await page.route(`${API}/internal/waitlist`, (r) => r.fulfill(ok([entry(1, 'Agung')])));
-    await page.route(`${API}/internal/waitlist/tables`, (r) => r.fulfill(ok([])));
+    await page.route(`${API}/internal/cashier/board`, (route) => route.fulfill(ok({ cooking: [], done: [] })));
+    await page.route(`${API}/internal/waitlist`, (route) => route.fulfill(ok([entry(1, 'Agung')])));
+    await page.route(`${API}/internal/waitlist/tables`, (route) => route.fulfill(ok([])));
 
     await page.goto('/kasir');
     await page.getByRole('link', { name: 'Antrean' }).click();

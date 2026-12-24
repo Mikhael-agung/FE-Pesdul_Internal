@@ -1,9 +1,9 @@
 import type { OrderStatus, OrderType, StaffRole } from './types';
 
-const idr = new Intl.NumberFormat('id-ID');
-export const rupiah = (n: number) => `Rp ${idr.format(n)}`;
+const rupiahFormat = new Intl.NumberFormat('id-ID');
+export const rupiah = (amount: number) => `Rp ${rupiahFormat.format(amount)}`;
 
-export const typeLabel = (t: OrderType) => (t === 'dine_in' ? 'Makan di Tempat' : 'Takeaway');
+export const typeLabel = (type: OrderType) => (type === 'dine_in' ? 'Makan di Tempat' : 'Takeaway');
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   pending_payment: 'Menunggu pembayaran',
@@ -57,7 +57,7 @@ export const ACTION_LABEL: Record<string, string> = {
   reset_pin: 'Reset PIN',
 };
 
-const tz = 'Asia/Jakarta';
+const timeZone = 'Asia/Jakarta';
 
 export const dateTime = (iso: string) =>
   new Date(iso).toLocaleString('id-ID', {
@@ -65,18 +65,18 @@ export const dateTime = (iso: string) =>
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
-    timeZone: tz,
+    timeZone,
   });
 
 export const timeOnly = (iso: string) =>
-  new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: tz });
+  new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone });
 
 /** "5 mnt" / "1 j 5 mnt" sejak waktu iso */
 export const elapsed = (iso: string, now = Date.now()) => {
-  const m = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000));
-  if (m < 1) return 'baru saja';
-  if (m < 60) return `${m} mnt`;
-  return `${Math.floor(m / 60)} j ${m % 60} mnt`;
+  const minutes = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000));
+  if (minutes < 1) return 'baru saja';
+  if (minutes < 60) return `${minutes} mnt`;
+  return `${Math.floor(minutes / 60)} j ${minutes % 60} mnt`;
 };
 
 /** Batas lama tunggu di dapur, dalam menit. */
@@ -84,20 +84,20 @@ const WAIT_MINUTES = { slow: 10, late: 20 };
 export type WaitTone = 'fresh' | 'slow' | 'late';
 
 export const waitTone = (iso: string, now = Date.now()): WaitTone => {
-  const m = (now - new Date(iso).getTime()) / 60_000;
-  if (m >= WAIT_MINUTES.late) return 'late';
-  return m >= WAIT_MINUTES.slow ? 'slow' : 'fresh';
+  const minutes = (now - new Date(iso).getTime()) / 60_000;
+  if (minutes >= WAIT_MINUTES.late) return 'late';
+  return minutes >= WAIT_MINUTES.slow ? 'slow' : 'fresh';
 };
 
 /** "PSD-251025-0007" menjadi "0007". */
 export const shortCode = (code: string) => code.split('-').pop() || code;
 
-export const spiceLabel = (l: number | null) => (l ? `Level ${l}` : null);
+export const spiceLabel = (level: number | null) => (level ? `Level ${level}` : null);
 
 /** "Ukuran: Large · Topping: Boba, Keju" */
 export const addonText = (addons: { group_name: string; name: string }[]) =>
-  [...new Set(addons.map((a) => a.group_name))]
-    .map((group) => `${group}: ${addons.filter((a) => a.group_name === group).map((a) => a.name).join(', ')}`)
+  [...new Set(addons.map((addon) => addon.group_name))]
+    .map((group) => `${group}: ${addons.filter((addon) => addon.group_name === group).map((addon) => addon.name).join(', ')}`)
     .join(' · ');
 
 /** Sisa waktu tunggu, dari detik sampai jam. */

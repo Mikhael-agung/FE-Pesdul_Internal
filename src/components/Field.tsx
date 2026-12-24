@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { Alert, btnGhost, btnPrimary } from './ui';
+import { Alert, buttonGhost, buttonPrimary } from './ui';
 
 type FieldProps = { id: string; 'aria-invalid': boolean; 'aria-describedby': string | undefined };
 
@@ -27,10 +27,10 @@ export function FormFooter({ error, isBusy, isDisabled, onCancel }: { error?: st
         <>
             {error && <Alert>{error}</Alert>}
             <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={onCancel} className={btnGhost}>
+                <button type="button" onClick={onCancel} className={buttonGhost}>
                     Batal
                 </button>
-                <button type="submit" disabled={isBusy || isDisabled} className={btnPrimary}>
+                <button type="submit" disabled={isBusy || isDisabled} className={buttonPrimary}>
                     {isBusy ? 'Menyimpan...' : 'Simpan'}
                 </button>
             </div>

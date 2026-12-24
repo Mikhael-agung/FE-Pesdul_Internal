@@ -7,7 +7,7 @@ import { formErrors } from '../../lib/formErrors';
 import type { Company } from '../../lib/types';
 import { BrandMark } from '../../components/BrandMark';
 import { Field } from '../../components/Field';
-import { Alert, btnGhost, btnPrimary, inputCls } from '../../components/ui';
+import { Alert, buttonGhost, buttonPrimary, inputClass } from '../../components/ui';
 
 const FIELDS = ['name', 'tagline', 'primary_color', 'logo'];
 /** Sama dengan slogan bawaan di aplikasi pelanggan. */
@@ -21,7 +21,7 @@ function CustomerLogo({ company }: { company: Pick<Company, 'name' | 'logo_url'>
     <img
       src={company.logo_url}
       alt=""
-      onLoad={(e) => setIsWide(e.currentTarget.naturalWidth > e.currentTarget.naturalHeight * 1.25)}
+      onLoad={(event) => setIsWide(event.currentTarget.naturalWidth > event.currentTarget.naturalHeight * 1.25)}
       className={isWide ? 'h-14 max-w-48 object-contain' : 'size-16 rounded-2xl object-cover'}
     />
   );
@@ -64,8 +64,8 @@ export default function CompanyProfile() {
   const errors = formErrors(save.error, FIELDS);
   const isColorValid = color === '' || isHexColor(color);
   const preview = { name: name.trim() || company.name, logo_url: logoPreview ?? (isLogoRemoved ? null : company.logo_url) };
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
     save.mutate();
   };
 
@@ -78,10 +78,10 @@ export default function CompanyProfile() {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <form onSubmit={submit} className="flex flex-col gap-5 rounded-2xl bg-surface-container-lowest p-5 sm:p-6">
           <Field label="Nama usaha" error={errors.of('name')} hint={`Alamat login tetap /${company.slug}/login.`}>
-            {(props) => <input {...props} value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} className={inputCls} />}
+            {(props) => <input {...props} value={name} onChange={(event) => setName(event.target.value)} required maxLength={100} className={inputClass} />}
           </Field>
           <Field label="Slogan (opsional)" error={errors.of('tagline')} hint={`Tampil di bawah nama usaha di aplikasi pelanggan. Kosongkan untuk memakai "${DEFAULT_TAGLINE}".`}>
-            {(props) => <input {...props} value={tagline} onChange={(e) => setTagline(e.target.value)} maxLength={60} placeholder={DEFAULT_TAGLINE} className={inputCls} />}
+            {(props) => <input {...props} value={tagline} onChange={(event) => setTagline(event.target.value)} maxLength={60} placeholder={DEFAULT_TAGLINE} className={inputClass} />}
           </Field>
           <Field label="Warna usaha" error={errors.of('primary_color') ?? (isColorValid ? undefined : 'Tulis seperti #ff8800.')} hint="Warna teks di atasnya menyesuaikan supaya tetap terbaca.">
             {(props) => (
@@ -90,14 +90,14 @@ export default function CompanyProfile() {
                   type="color"
                   aria-label="Pilih warna"
                   value={isHexColor(color) ? color : DEFAULT_COLOR}
-                  onChange={(e) => setColor(e.target.value)}
+                  onChange={(event) => setColor(event.target.value)}
                   className="h-11 w-14 cursor-pointer rounded-lg border border-outline bg-surface-container-lowest p-1"
                 />
                 <div className="w-32">
-                  <input {...props} value={color} onChange={(e) => setColor(e.target.value.trim().toLowerCase())} maxLength={7} placeholder="Bawaan" className={inputCls} />
+                  <input {...props} value={color} onChange={(event) => setColor(event.target.value.trim().toLowerCase())} maxLength={7} placeholder="Bawaan" className={inputClass} />
                 </div>
                 {color && (
-                  <button type="button" onClick={() => setColor('')} className={btnGhost}>
+                  <button type="button" onClick={() => setColor('')} className={buttonGhost}>
                     Pakai bawaan
                   </button>
                 )}
@@ -112,15 +112,15 @@ export default function CompanyProfile() {
                   key={logo ? 'filled' : 'empty'}
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
                     if (file) setLogo(file);
                   }}
                   className={logo ? 'sr-only' : 'max-w-full text-sm file:mr-3 file:h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-surface-container-high file:px-4 file:font-semibold'}
                 />
                 {logo && <span className="text-[15px] font-semibold wrap-anywhere">{logo.name}</span>}
                 {(logo || (company.logo_url && !isLogoRemoved)) && (
-                  <button type="button" onClick={() => (logo ? setLogo(null) : setIsLogoRemoved(true))} className={btnGhost}>
+                  <button type="button" onClick={() => (logo ? setLogo(null) : setIsLogoRemoved(true))} className={buttonGhost}>
                     {logo ? 'Batal pilih' : 'Hapus logo'}
                   </button>
                 )}
@@ -129,7 +129,7 @@ export default function CompanyProfile() {
           </Field>
           {errors.general && <Alert>{errors.general}</Alert>}
           <div className="flex items-center gap-3">
-            <button type="submit" disabled={save.isPending || !isColorValid} className={btnPrimary}>
+            <button type="submit" disabled={save.isPending || !isColorValid} className={buttonPrimary}>
               {save.isPending ? 'Menyimpan...' : 'Simpan'}
             </button>
             <span role="status" className="text-[15px] font-semibold text-ready">

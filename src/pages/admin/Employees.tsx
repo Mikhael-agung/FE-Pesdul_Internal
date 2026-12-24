@@ -7,7 +7,7 @@ import { ROLE_LABEL } from '../../lib/format';
 import { formErrors } from '../../lib/formErrors';
 import type { EmployeeWithPin, ManagedEmployee, StaffRole } from '../../lib/types';
 import { Field, FormFooter } from '../../components/Field';
-import { Alert, btnGhost, btnPrimary, Empty, ErrorBox, Icon, inputCls, Loading, Modal, Toggle } from '../../components/ui';
+import { Alert, buttonGhost, buttonPrimary, Empty, ErrorBox, Icon, inputClass, Loading, Modal, Toggle } from '../../components/ui';
 
 type BranchRole = Exclude<StaffRole, 'super_admin'>;
 const ROLES: BranchRole[] = ['kasir', 'dapur', 'admin'];
@@ -19,7 +19,7 @@ const ERRORS = {
 };
 
 function EmployeeForm({ employee, onClose, onCreated }: { employee: ManagedEmployee | null; onClose: () => void; onCreated: (created: EmployeeWithPin) => void }) {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   const { branch: openBranch } = useStaff();
   const branches = useBranches();
   const [name, setName] = useState(employee?.name ?? '');
@@ -29,7 +29,7 @@ function EmployeeForm({ employee, onClose, onCreated }: { employee: ManagedEmplo
   const [isActive, setIsActive] = useState(employee?.is_active ?? true);
 
   // Karyawan baru: cabang yang sedang dibuka langsung terpilih.
-  const branchId = chosenBranch ?? branches.data?.find((b) => b.code === openBranch)?.id ?? '';
+  const branchId = chosenBranch ?? branches.data?.find((branch) => branch.code === openBranch)?.id ?? '';
 
   const changes = employee && {
     ...(name.trim() !== employee.name && { name: name.trim() }),
@@ -49,13 +49,13 @@ function EmployeeForm({ employee, onClose, onCreated }: { employee: ManagedEmplo
       onCreated((await api.post('/internal/employees', body)).data.data as EmployeeWithPin);
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['employees'] });
+      queryClient.invalidateQueries({ queryKey: ['employees'] });
       onClose();
     },
   });
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
     if (employee && changes) {
       if (Object.keys(changes).length === 0) return onClose();
       if (changes.is_active === false) {
@@ -73,17 +73,17 @@ function EmployeeForm({ employee, onClose, onCreated }: { employee: ManagedEmplo
     <Modal title={employee ? 'Ubah Karyawan' : 'Tambah Karyawan'} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <Field label="Nama" error={errors.of('name')}>
-          {(props) => <input {...props} value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} autoComplete="off" className={inputCls} />}
+          {(props) => <input {...props} value={name} onChange={(event) => setName(event.target.value)} required maxLength={100} autoComplete="off" className={inputClass} />}
         </Field>
         <Field label="Peran" error={errors.of('role')}>
           {(props) => (
-            <select {...props} value={role} onChange={(e) => setRole(e.target.value)} required className={inputCls}>
+            <select {...props} value={role} onChange={(event) => setRole(event.target.value)} required className={inputClass}>
               <option value="" disabled>
                 Pilih peran
               </option>
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABEL[r]}
+              {ROLES.map((role) => (
+                <option key={role} value={role}>
+                  {ROLE_LABEL[role]}
                 </option>
               ))}
             </select>
@@ -91,14 +91,14 @@ function EmployeeForm({ employee, onClose, onCreated }: { employee: ManagedEmplo
         </Field>
         <Field label="Cabang" error={errors.of('branch_id')}>
           {(props) => (
-            <select {...props} value={branchId} onChange={(e) => setChosenBranch(e.target.value)} required disabled={!branches.data} className={inputCls}>
+            <select {...props} value={branchId} onChange={(event) => setChosenBranch(event.target.value)} required disabled={!branches.data} className={inputClass}>
               <option value="" disabled>
                 {branches.isLoading ? 'Memuat cabang...' : 'Pilih cabang'}
               </option>
-              {branches.data?.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                  {!b.is_active && ' (nonaktif)'}
+              {branches.data?.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                  {!branch.is_active && ' (nonaktif)'}
                 </option>
               ))}
             </select>
@@ -118,7 +118,7 @@ function EmployeeForm({ employee, onClose, onCreated }: { employee: ManagedEmplo
         ) : (
           <Field label="Tahun masuk (opsional)" error={errors.of('joined_year')} hint="Kosongkan untuk tahun ini. Ikut membentuk kode karyawan.">
             {(props) => (
-              <input {...props} inputMode="numeric" value={year} onChange={(e) => setYear(e.target.value.replace(/\D/g, ''))} maxLength={4} placeholder={String(new Date().getFullYear())} className={inputCls} />
+              <input {...props} inputMode="numeric" value={year} onChange={(event) => setYear(event.target.value.replace(/\D/g, ''))} maxLength={4} placeholder={String(new Date().getFullYear())} className={inputClass} />
             )}
           </Field>
         )}
@@ -167,10 +167,10 @@ function InitialPinDialog({ issued, onClose }: { issued: EmployeeWithPin; onClos
         </div>
         {copy === 'failed' && <Alert>Browser menolak menyalin. Catat kode dan PIN di atas secara manual.</Alert>}
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={onClose} className={btnGhost}>
+          <button type="button" onClick={onClose} className={buttonGhost}>
             Selesai
           </button>
-          <button type="button" onClick={copyBoth} className={btnPrimary}>
+          <button type="button" onClick={copyBoth} className={buttonPrimary}>
             <Icon name={copy === 'done' ? 'check' : 'content_copy'} />
             <span aria-live="polite">{copy === 'done' ? 'Tersalin' : 'Salin kode & PIN'}</span>
           </button>
@@ -183,12 +183,12 @@ function InitialPinDialog({ issued, onClose }: { issued: EmployeeWithPin; onClos
 export default function Employees() {
   const { staff } = useStaff();
   const canManage = staff?.role === 'super_admin';
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   const [form, setForm] = useState<ManagedEmployee | 'new' | null>(null);
   // Hanya di memori halaman ini, hilang begitu dialog ditutup.
   const [issued, setIssued] = useState<EmployeeWithPin | null>(null);
 
-  const q = useQuery({
+  const employeesQuery = useQuery({
     queryKey: ['employees'],
     queryFn: async () => (await api.get('/internal/employees')).data.data as ManagedEmployee[],
   });
@@ -197,20 +197,20 @@ export default function Employees() {
     mutationFn: async (employee: ManagedEmployee) => {
       setIssued((await api.post(`/internal/employees/${employee.id}/reset-pin`)).data.data as EmployeeWithPin);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ['employees'] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['employees'] }),
   });
   const askReset = (employee: ManagedEmployee) => {
     if (confirm(`Reset PIN ${employee.name}? PIN lama tidak berlaku lagi dan karyawan ini dikeluarkan dari semua perangkat.`)) resetPin.mutate(employee);
   };
 
-  const list = q.data ?? [];
+  const list = employeesQuery.data ?? [];
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="call-name text-4xl">Karyawan</h1>
         {canManage && (
-          <button onClick={() => setForm('new')} className={btnPrimary}>
+          <button onClick={() => setForm('new')} className={buttonPrimary}>
             <Icon name="person_add" />
             Tambah Karyawan
           </button>
@@ -218,41 +218,41 @@ export default function Employees() {
       </div>
 
       {resetPin.isError && <Alert>{friendlyError(resetPin.error, ERRORS)}</Alert>}
-      {q.isLoading && <Loading />}
-      {q.isError && <ErrorBox onRetry={() => q.refetch()} />}
-      {q.isSuccess && list.length === 0 && (
+      {employeesQuery.isLoading && <Loading />}
+      {employeesQuery.isError && <ErrorBox onRetry={() => employeesQuery.refetch()} />}
+      {employeesQuery.isSuccess && list.length === 0 && (
         <Empty icon="badge" text={canManage ? 'Belum ada karyawan di sini. Tambahkan untuk membuat kode dan PIN awalnya.' : 'Belum ada karyawan di cabang ini.'} />
       )}
 
       {list.length > 0 && (
         <ul className="divide-y divide-surface-container-high rounded-2xl bg-surface-container-lowest">
-          {list.map((e) => {
+          {list.map((employee) => {
             // Admin yang bisa me-reset PIN admin lain bisa masuk sebagai admin itu.
-            const canReset = canManage || e.role === 'kasir' || e.role === 'dapur';
+            const canReset = canManage || employee.role === 'kasir' || employee.role === 'dapur';
             return (
               <li
-                key={e.id}
+                key={employee.id}
                 data-testid="employee-row"
                 className="grid items-center gap-x-4 gap-y-3 p-4 lg:grid-cols-[minmax(0,1.6fr)_6rem_5rem_minmax(0,1fr)_minmax(0,1.3fr)_15rem]"
               >
-                <p className={`text-base font-bold wrap-anywhere ${e.is_active ? '' : 'text-on-surface-variant'}`}>{e.name}</p>
+                <p className={`text-base font-bold wrap-anywhere ${employee.is_active ? '' : 'text-on-surface-variant'}`}>{employee.name}</p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-[15px] lg:contents">
-                  <span className="digits font-semibold">{e.employee_code}</span>
-                  <span>{ROLE_LABEL[e.role]}</span>
-                  <span className="wrap-anywhere">{e.branch?.name ?? '-'}</span>
+                  <span className="digits font-semibold">{employee.employee_code}</span>
+                  <span>{ROLE_LABEL[employee.role]}</span>
+                  <span className="wrap-anywhere">{employee.branch?.name ?? '-'}</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5 text-xs font-bold">
-                  <span className={`rounded px-2 py-1 ${e.is_active ? 'bg-ready-container text-ready' : 'bg-surface-container-high text-on-surface'}`}>{e.is_active ? 'Aktif' : 'Nonaktif'}</span>
-                  {e.must_change_pin && <span className="rounded bg-late px-2 py-1 text-on-late">Belum ganti PIN</span>}
+                  <span className={`rounded px-2 py-1 ${employee.is_active ? 'bg-ready-container text-ready' : 'bg-surface-container-high text-on-surface'}`}>{employee.is_active ? 'Aktif' : 'Nonaktif'}</span>
+                  {employee.must_change_pin && <span className="rounded bg-late px-2 py-1 text-on-late">Belum ganti PIN</span>}
                 </div>
                 <div className="flex gap-2 empty:hidden lg:justify-end">
                   {canReset && (
-                    <button onClick={() => askReset(e)} disabled={resetPin.isPending} aria-label={`Reset PIN ${e.name}`} className={btnGhost}>
+                    <button onClick={() => askReset(employee)} disabled={resetPin.isPending} aria-label={`Reset PIN ${employee.name}`} className={buttonGhost}>
                       Reset PIN
                     </button>
                   )}
                   {canManage && (
-                    <button onClick={() => setForm(e)} aria-label={`Ubah ${e.name}`} className={btnGhost}>
+                    <button onClick={() => setForm(employee)} aria-label={`Ubah ${employee.name}`} className={buttonGhost}>
                       Ubah
                     </button>
                   )}

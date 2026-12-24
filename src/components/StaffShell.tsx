@@ -16,19 +16,19 @@ const LINKS: Partial<Record<StaffRole, { to: string; label: string }[]>> = {
     ],
     dapur: [{ to: '/dapur', label: 'Dapur' }],
 };
-const iconBtn = 'flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold text-on-surface-variant hover:bg-surface-container-high lg:px-3';
+const iconButton = 'flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold text-on-surface-variant hover:bg-surface-container-high lg:px-3';
 
 /** Kerangka kasir & dapur: header ringkas + tombol Perbarui global. */
 export function StaffShell() {
     const { staff, logout } = useStaff();
-    const qc = useQueryClient();
+    const queryClient = useQueryClient();
     const [refreshing, setRefreshing] = useState(false);
 
     // Ikon hanya berputar saat ditekan. Polling tiap 5 detik tidak perlu menarik perhatian.
     const refresh = async () => {
         setRefreshing(true);
         try {
-            await qc.invalidateQueries();
+            await queryClient.invalidateQueries();
         } finally {
             setRefreshing(false);
         }
@@ -46,11 +46,11 @@ export function StaffShell() {
                             <span className="sr-only">{staff && ROLE_LABEL[staff.role]}</span>
                         </div>
                         <nav className="flex">
-                            {(staff && LINKS[staff.role])?.map((l) => (
-                                <NavLink key={l.to} to={l.to} className="relative flex h-14 items-center px-3 text-[15px] font-bold">
+                            {(staff && LINKS[staff.role])?.map((link) => (
+                                <NavLink key={link.to} to={link.to} className="relative flex h-14 items-center px-3 text-[15px] font-bold">
                                     {({ isActive }) => (
                                         <>
-                                            <span className={isActive ? '' : 'text-on-surface-variant'}>{l.label}</span>
+                                            <span className={isActive ? '' : 'text-on-surface-variant'}>{link.label}</span>
                                             {isActive && <motion.span layoutId="staff-nav" transition={TICKET_MOVE} className="absolute inset-x-3 bottom-1.5 h-1 rounded-full bg-primary-container" />}
                                         </>
                                     )}
@@ -62,21 +62,21 @@ export function StaffShell() {
                         <button
                             onClick={refresh}
                             aria-label="Perbarui"
-                            className={iconBtn}
+                            className={iconButton}
                         >
                             <span className={`flex h-5 w-5 items-center justify-center ${refreshing ? 'animate-spin' : ''}`}>
                                 <Icon name="sync" />
                             </span>
                             <span className="hidden lg:inline">Perbarui</span>
                         </button>
-                        <NavLink to="/akun" aria-label="Akun" className={iconBtn}>
+                        <NavLink to="/akun" aria-label="Akun" className={iconButton}>
                             <Icon name="person" />
                             <span className="hidden max-w-32 truncate lg:inline">{staff?.name}</span>
                         </NavLink>
                         <button
                             onClick={logout}
                             aria-label="Keluar"
-                            className={iconBtn}
+                            className={iconButton}
                         >
                             <Icon name="logout" />
                             <span className="hidden lg:inline">Keluar</span>

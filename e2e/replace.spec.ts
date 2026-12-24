@@ -27,8 +27,8 @@ const order = (items: object[], total: number, extra: object = {}) => ({
 
 async function open(page: Page, found: object, menuList: object[] = menus()) {
     await seed(page, 'kasir');
-    await page.route(`${API}/internal/cashier/menus`, (r) => r.fulfill(ok(menuList)));
-    await page.route(`${API}/internal/orders/lookup`, (r) => r.fulfill(ok(found)));
+    await page.route(`${API}/internal/cashier/menus`, (route) => route.fulfill(ok(menuList)));
+    await page.route(`${API}/internal/orders/lookup`, (route) => route.fulfill(ok(found)));
     await page.goto(`/kasir/scan?code=${CODE}`);
     await expect(page.getByTestId('scan-preview')).toBeVisible();
 }
@@ -46,7 +46,7 @@ test('pratinjau: sisa stok dan add-on tampil, makanan habis menahan pembayaran',
 
     // Admin menambah stok, kasir cukup mengecek ulang.
     await page.unroute(`${API}/internal/orders/lookup`);
-    await page.route(`${API}/internal/orders/lookup`, (r) => r.fulfill(ok(order([{ ...rice, stock_remaining: 9, available: true }, coffee], 63000))));
+    await page.route(`${API}/internal/orders/lookup`, (route) => route.fulfill(ok(order([{ ...rice, stock_remaining: 9, available: true }, coffee], 63000))));
     await page.getByRole('button', { name: 'Cek ulang stok' }).click();
     await expect(payButton(page)).toBeEnabled();
 });
@@ -67,10 +67,10 @@ test('pesanan yang sudah dibayar tidak bisa diganti', async ({ page }) => {
 test('ganti makanan habis: seluruh isi dikirim, tagihan mengikuti BE', async ({ page }) => {
     await open(page, order([rice, coffee], 63000));
     let sent: unknown;
-    await page.route(`${API}/internal/orders/${CODE}/items`, (r) => {
-        expect(r.request().method()).toBe('PUT');
-        sent = r.request().postDataJSON();
-        return r.fulfill(ok(order([{ ...rice, menu_id: 3, name: 'Mie Ayam', unit_price: 18000, spice_level: null, note: null, stock_remaining: 4, available: true }, coffee], 56001)));
+    await page.route(`${API}/internal/orders/${CODE}/items`, (route) => {
+        expect(route.request().method()).toBe('PUT');
+        sent = route.request().postDataJSON();
+        return route.fulfill(ok(order([{ ...rice, menu_id: 3, name: 'Mie Ayam', unit_price: 18000, spice_level: null, note: null, stock_remaining: 4, available: true }, coffee], 56001)));
     });
     await page.getByRole('button', { name: 'Ganti makanan' }).click();
     const save = dialog(page).getByRole('button', { name: 'Simpan' });
@@ -102,9 +102,9 @@ test('ganti makanan habis: seluruh isi dikirim, tagihan mengikuti BE', async ({ 
 test('tambah menu dengan pilihan wajib, level pedas, dan catatan', async ({ page }) => {
     await open(page, order([{ ...coffee, qty: 1 }], 19000));
     let sent: { items: object[] } | undefined;
-    await page.route(`${API}/internal/orders/${CODE}/items`, (r) => {
-        sent = r.request().postDataJSON();
-        return r.fulfill(ok(order([coffee], 1)));
+    await page.route(`${API}/internal/orders/${CODE}/items`, (route) => {
+        sent = route.request().postDataJSON();
+        return route.fulfill(ok(order([coffee], 1)));
     });
     await page.getByRole('button', { name: 'Ganti makanan' }).click();
 
@@ -163,8 +163,8 @@ test('hapus baris: pesanan tidak boleh kosong', async ({ page }) => {
 
 test('ganti ditolak BE: alasan tampil dan isian tidak hilang', async ({ page }) => {
     await open(page, order([coffee], 38000));
-    await page.route(`${API}/internal/orders/${CODE}/items`, (r) =>
-        r.fulfill(fail(409, 'STOCK_INSUFFICIENT', { errors: { 'items.0.qty': ['Stok Kopi Susu tersisa 1.'] } })));
+    await page.route(`${API}/internal/orders/${CODE}/items`, (route) =>
+        route.fulfill(fail(409, 'STOCK_INSUFFICIENT', { errors: { 'items.0.qty': ['Stok Kopi Susu tersisa 1.'] } })));
     await page.getByRole('button', { name: 'Ganti makanan' }).click();
     await line(page, 'Kopi Susu').getByRole('button', { name: 'Tambah jumlah Kopi Susu' }).click();
     await dialog(page).getByRole('button', { name: 'Simpan' }).click();
@@ -175,9 +175,9 @@ test('ganti ditolak BE: alasan tampil dan isian tidak hilang', async ({ page }) 
 test('stok habis saat uang diterima: tetap di pratinjau dengan stok terbaru', async ({ page }) => {
     await seed(page, 'kasir');
     let lookups = 0;
-    await page.route(`${API}/internal/orders/lookup`, (r) =>
-        r.fulfill(ok(order([++lookups === 1 ? coffee : { ...coffee, stock_remaining: 0, available: false }], 38000))));
-    await page.route(`${API}/internal/orders/scan`, (r) => r.fulfill({ status: 409, json: { message: 'Stok Kopi Susu tidak cukup.', code: 'STOCK_INSUFFICIENT' } }));
+    await page.route(`${API}/internal/orders/lookup`, (route) =>
+        route.fulfill(ok(order([++lookups === 1 ? coffee : { ...coffee, stock_remaining: 0, available: false }], 38000))));
+    await page.route(`${API}/internal/orders/scan`, (route) => route.fulfill({ status: 409, json: { message: 'Stok Kopi Susu tidak cukup.', code: 'STOCK_INSUFFICIENT' } }));
     await page.goto(`/kasir/scan?code=${CODE}`);
     await payButton(page).click();
     await expect(page.getByText('Stok Kopi Susu tidak cukup.')).toBeVisible();
@@ -188,7 +188,7 @@ test('stok habis saat uang diterima: tetap di pratinjau dengan stok terbaru', as
 test('dapur dan detail pesanan menampilkan add-on', async ({ page }) => {
     await seed(page, 'dapur');
     const addons = coffee.addons.map(({ group_name, name }) => ({ group_name, name }));
-    await page.route(`${API}/internal/kitchen/queue`, (r) => r.fulfill(ok([
+    await page.route(`${API}/internal/kitchen/queue`, (route) => route.fulfill(ok([
         { code: CODE, order_type: 'takeaway', scanned_at: new Date().toISOString(), items: [{ menu_id: 2, name: 'Kopi Susu', qty: 2, spice_level: null, note: null, addons }] },
     ])));
     await page.goto('/dapur');
@@ -198,8 +198,8 @@ test('dapur dan detail pesanan menampilkan add-on', async ({ page }) => {
 test('detail pesanan: add-on dan subtotal termasuk add-on', async ({ page }) => {
     await seed(page, 'kasir');
     const cooking = order([coffee], 38000, { status: 'cooking', requires_payment: false, scanned_at: new Date().toISOString() });
-    await page.route(`${API}/internal/cashier/board`, (r) => r.fulfill(ok({ cooking: [cooking], done: [] })));
-    await page.route(`${API}/internal/orders/${CODE}`, (r) => r.fulfill(ok(cooking)));
+    await page.route(`${API}/internal/cashier/board`, (route) => route.fulfill(ok({ cooking: [cooking], done: [] })));
+    await page.route(`${API}/internal/orders/${CODE}`, (route) => route.fulfill(ok(cooking)));
     await page.goto('/kasir');
     await page.getByTestId('board-card').getByRole('button').click();
     await expect(dialog(page).getByRole('listitem')).toContainText('Topping: Boba');

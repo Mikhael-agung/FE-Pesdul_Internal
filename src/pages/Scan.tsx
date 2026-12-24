@@ -6,7 +6,7 @@ import { Scanner } from '@yudiel/react-qr-scanner';
 import { api, friendlyError, parseError } from '../lib/api';
 import type { OrderItem, StaffOrder } from '../lib/types';
 import { addonText, rupiah, spiceLabel } from '../lib/format';
-import { Alert, btnGhost, btnPrimary, Icon, inputCls, TableBadge, TypeBadge } from '../components/ui';
+import { Alert, buttonGhost, buttonPrimary, Icon, inputClass, TableBadge, TypeBadge } from '../components/ui';
 import { OrderTable } from '../components/OrderTable';
 import { OrderCode } from '../components/Rail';
 import { useIsTableSaving } from '../hooks/useIsTableSaving';
@@ -32,8 +32,8 @@ export default function Scan() {
     const queryClient = useQueryClient();
     const [ref, setRef] = useState<Ref | null>(null);
     const [preview, setPreview] = useState<StaffOrder | null>(null);
-    const [err, setErr] = useState('');
-    const [camErr, setCamErr] = useState('');
+    const [errorMessage, setErrorMessage] = useState('');
+    const [cameraMessage, setCameraMessage] = useState('');
     const [manual, setManual] = useState(params.get('code') ?? '');
     const [accepted, setAccepted] = useState<StaffOrder | null>(null);
     const [editing, setEditing] = useState(false);
@@ -49,11 +49,11 @@ export default function Scan() {
         onSuccess: (foundOrder, orderRef) => {
             setPreview(foundOrder);
             setRef(orderRef);
-            setErr('');
+            setErrorMessage('');
         },
         onError: (error) => {
             setPreview(null);
-            setErr(friendlyError(error));
+            setErrorMessage(friendlyError(error));
         },
         onSettled: () => {
             busyLookup.current = false;
@@ -61,7 +61,7 @@ export default function Scan() {
     });
 
     // Pesan error yang sedang tampil dibiarkan, supaya kasir tetap tahu kenapa pesanan ditolak.
-    const refreshStock = useMutation({ mutationFn: lookupOrder, onSuccess: updatePreview, onError: (error) => setErr(friendlyError(error)) });
+    const refreshStock = useMutation({ mutationFn: lookupOrder, onSuccess: updatePreview, onError: (error) => setErrorMessage(friendlyError(error)) });
 
     const confirm = useMutation({
         mutationFn: async ({ orderRef, isPaymentReceived }: { orderRef: Ref; isPaymentReceived: boolean }) =>
@@ -69,12 +69,12 @@ export default function Scan() {
         onSuccess: (acceptedOrder) => {
             setAccepted(acceptedOrder);
             setPreview(null);
-            setErr('');
+            setErrorMessage('');
             queryClient.invalidateQueries({ queryKey: ['cashier-board'] });
         },
         // Tetap di pratinjau supaya kasir lihat alasan gagal, bukan terlempar ke kamera.
         onError: (error, { orderRef }) => {
-            setErr(friendlyError(error));
+            setErrorMessage(friendlyError(error));
             if (parseError(error).code === 'STOCK_INSUFFICIENT') refreshStock.mutate(orderRef);
         },
     });
@@ -95,7 +95,7 @@ export default function Scan() {
     const reset = () => {
         setPreview(null);
         setRef(null);
-        setErr('');
+        setErrorMessage('');
         setAccepted(null);
         setManual('');
     };
@@ -119,15 +119,15 @@ export default function Scan() {
                 <h1 className="font-headline text-xl font-extrabold">Scan QR Pesanan</h1>
             </div>
 
-            {err && <Alert>{err}</Alert>}
+            {errorMessage && <Alert>{errorMessage}</Alert>}
 
             {scanning && (
                 <>
                     <div className="overflow-hidden rounded-lg bg-inverse-surface">
-                        {camErr ? (
+                        {cameraMessage ? (
                             <div className="flex aspect-square flex-col items-center justify-center gap-2 p-6 text-center text-sm text-white">
                                 <Icon name="no_photography" size={40} />
-                                {camErr}
+                                {cameraMessage}
                             </div>
                         ) : (
                             <div className="relative aspect-square">
@@ -146,7 +146,7 @@ export default function Scan() {
                                         doLookup({ qr_token: scannedValue });
                                     }}
                                     onError={(cameraError) => {
-                                        setCamErr(
+                                        setCameraMessage(
                                             cameraError.kind === 'permission-denied'
                                                 ? 'Akses kamera ditolak. Izinkan kamera di browser, atau pakai kode manual di bawah.'
                                                 : 'Kamera tidak bisa dibuka. Pakai kode manual di bawah.',
@@ -171,10 +171,10 @@ export default function Scan() {
                                 value={manual}
                                 onChange={(changeEvent) => setManual(changeEvent.target.value)}
                                 placeholder="PSD-251025-0007"
-                                className={inputCls}
+                                className={inputClass}
                                 autoCapitalize="characters"
                             />
-                            <button type="submit" disabled={!manual.trim() || lookup.isPending} className={btnPrimary}>
+                            <button type="submit" disabled={!manual.trim() || lookup.isPending} className={buttonPrimary}>
                                 Cari
                             </button>
                         </div>
@@ -213,18 +213,18 @@ export default function Scan() {
                     {hasUnavailable && <Alert>Ada makanan yang habis atau stoknya kurang. Ganti dulu sebelum menerima uang.</Alert>}
                     {canEdit && (
                         <div className="flex flex-wrap gap-2">
-                            <button onClick={() => setEditing(true)} disabled={confirm.isPending || isTableSaving} className={`${btnGhost} flex-1`}>
+                            <button onClick={() => setEditing(true)} disabled={confirm.isPending || isTableSaving} className={`${buttonGhost} flex-1`}>
                                 <Icon name="swap_horiz" />
                                 Ganti makanan
                             </button>
                             {hasUnavailable && (
                                 <button
                                     onClick={() => {
-                                        setErr('');
+                                        setErrorMessage('');
                                         refreshStock.mutate(ref);
                                     }}
                                     disabled={refreshStock.isPending || isTableSaving}
-                                    className={`${btnGhost} flex-1`}
+                                    className={`${buttonGhost} flex-1`}
                                 >
                                     <Icon name="refresh" />
                                     Cek ulang stok
@@ -241,12 +241,12 @@ export default function Scan() {
                         <p className="text-right font-headline font-extrabold">{rupiah(preview.total)}</p>
                     )}
                     <div className="grid grid-cols-2 gap-2">
-                        <button onClick={reset} className={btnGhost} disabled={confirm.isPending}>
+                        <button onClick={reset} className={buttonGhost} disabled={confirm.isPending}>
                             Batal
                         </button>
                         <button
                             onClick={() => confirm.mutate({ orderRef: ref, isPaymentReceived: !!preview.requires_payment })}
-                            className={btnPrimary}
+                            className={buttonPrimary}
                             disabled={confirm.isPending || refreshStock.isPending || isTableSaving || hasUnavailable}
                         >
                             {confirm.isPending ? 'Memproses...' : preview.requires_payment ? 'Uang diterima, kirim ke dapur' : 'Konfirmasi, kirim ke dapur'}
@@ -261,7 +261,7 @@ export default function Scan() {
                     onClose={() => setEditing(false)}
                     onSaved={(updatedOrder) => {
                         updatePreview(updatedOrder);
-                        setErr('');
+                        setErrorMessage('');
                         setEditing(false);
                     }}
                 />
@@ -294,18 +294,18 @@ export default function Scan() {
                         {accepted.customer_name}, {accepted.code}
                     </p>
                     <div className="mt-2 grid w-full grid-cols-2 gap-2">
-                        <Link to="/kasir" className={btnGhost}>
+                        <Link to="/kasir" className={buttonGhost}>
                             Ke papan
                         </Link>
-                        <button onClick={reset} className={btnPrimary}>
+                        <button onClick={reset} className={buttonPrimary}>
                             Scan lagi
                         </button>
                     </div>
                 </motion.div>
             )}
 
-            {err && !scanning && (
-                <button onClick={reset} className={btnPrimary}>
+            {errorMessage && !scanning && (
+                <button onClick={reset} className={buttonPrimary}>
                     Scan ulang
                 </button>
             )}

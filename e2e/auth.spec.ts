@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API, employee, fail, ok, seed } from './helpers';
 
-const emptyBoard = (page: Page) => page.route(`${API}/internal/cashier/board`, (r) => r.fulfill(ok({ cooking: [], done: [] })));
+const emptyBoard = (page: Page) => page.route(`${API}/internal/cashier/board`, (route) => route.fulfill(ok({ cooking: [], done: [] })));
 
 // Login lewat formulir tidak memakai seed(), jadi panggilan yang tidak ditiru diblokir di sini.
-test.beforeEach(({ page }) => page.route(`${API}/**`, (r) => r.abort()));
+test.beforeEach(({ page }) => page.route(`${API}/**`, (route) => route.abort()));
 
 async function typeDigits(page: Page, digits: string) {
-    for (const d of digits) await page.getByRole('button', { name: d, exact: true }).click();
+    for (const digit of digits) await page.getByRole('button', { name: digit, exact: true }).click();
 }
 
 async function loginWithPin(page: Page, code: string, pin: string) {
@@ -19,9 +19,9 @@ async function loginWithPin(page: Page, code: string, pin: string) {
 
 test('kode dan PIN salah lalu benar → dashboard sesuai role', async ({ page }) => {
     const sent: { body: unknown; company: string }[] = [];
-    await page.route(`${API}/internal/auth/pin`, (r) => {
-        sent.push({ body: r.request().postDataJSON(), company: r.request().headers()['x-company'] });
-        return r.fulfill(sent.length === 1 ? fail(401, 'PIN_INVALID') : ok({ token: 't', employee: employee('kasir') }));
+    await page.route(`${API}/internal/auth/pin`, (route) => {
+        sent.push({ body: route.request().postDataJSON(), company: route.request().headers()['x-company'] });
+        return route.fulfill(sent.length === 1 ? fail(401, 'PIN_INVALID') : ok({ token: 't', employee: employee('kasir') }));
     });
     await emptyBoard(page);
     await page.goto('/pesdul/login');
@@ -36,7 +36,7 @@ test('kode dan PIN salah lalu benar → dashboard sesuai role', async ({ page })
 });
 
 test('pesan PIN salah tidak menggeser keypad', async ({ page }) => {
-    await page.route(`${API}/internal/auth/pin`, (r) => r.fulfill(fail(401, 'PIN_INVALID')));
+    await page.route(`${API}/internal/auth/pin`, (route) => route.fulfill(fail(401, 'PIN_INVALID')));
     await page.goto('/pesdul/login');
     const key = page.getByRole('button', { name: '5', exact: true });
     await key.click();
@@ -49,9 +49,9 @@ test('pesan PIN salah tidak menggeser keypad', async ({ page }) => {
 
 test('login lewat keyboard', async ({ page }) => {
     let body: unknown;
-    await page.route(`${API}/internal/auth/pin`, (r) => {
-        body = r.request().postDataJSON();
-        return r.fulfill(ok({ token: 't', employee: employee('kasir') }));
+    await page.route(`${API}/internal/auth/pin`, (route) => {
+        body = route.request().postDataJSON();
+        return route.fulfill(ok({ token: 't', employee: employee('kasir') }));
     });
     await emptyBoard(page);
     await page.goto('/pesdul/login');
@@ -67,7 +67,7 @@ test('login lewat keyboard', async ({ page }) => {
 
 for (const [retryAfter, text] of [['30', /Coba lagi dalam \d+ detik/], ['86400', /Coba lagi dalam 24 jam/]] as const) {
     test(`batas percobaan ${retryAfter} detik → keypad terkunci`, async ({ page }) => {
-        await page.route(`${API}/internal/auth/pin`, (r) => r.fulfill({ ...fail(429, 'TOO_MANY_ATTEMPTS'), headers: { 'Retry-After': retryAfter } }));
+        await page.route(`${API}/internal/auth/pin`, (route) => route.fulfill({ ...fail(429, 'TOO_MANY_ATTEMPTS'), headers: { 'Retry-After': retryAfter } }));
         await page.goto('/pesdul/login');
         await loginWithPin(page, '012602', '1234');
         await expect(page.getByText(text)).toBeVisible();
@@ -77,13 +77,13 @@ for (const [retryAfter, text] of [['30', /Coba lagi dalam \d+ detik/], ['86400',
 
 test('Super Admin masuk dengan email', async ({ page }) => {
     let calls = 0;
-    await page.route(`${API}/internal/auth/login`, (r) => {
+    await page.route(`${API}/internal/auth/login`, (route) => {
         calls++;
-        expect(r.request().postDataJSON()).toEqual({ email: 'admin@pesdul.test', password: 'password' });
-        expect(r.request().headers()['x-company']).toBe('warung-budi');
-        return r.fulfill(calls === 1 ? fail(401, 'CREDENTIALS_INVALID') : ok({ token: 't', employee: employee('super_admin') }));
+        expect(route.request().postDataJSON()).toEqual({ email: 'admin@pesdul.test', password: 'password' });
+        expect(route.request().headers()['x-company']).toBe('warung-budi');
+        return route.fulfill(calls === 1 ? fail(401, 'CREDENTIALS_INVALID') : ok({ token: 't', employee: employee('super_admin') }));
     });
-    await page.route(`${API}/internal/**`, (r) => (r.request().url().includes('/auth/') ? r.fallback() : r.fulfill(ok([]))));
+    await page.route(`${API}/internal/**`, (route) => (route.request().url().includes('/auth/') ? route.fallback() : route.fulfill(ok([]))));
     await page.goto('/warung-budi/login');
     await page.getByRole('button', { name: 'Masuk sebagai pemilik' }).click();
     await page.getByLabel('Email').fill('admin@pesdul.test');
@@ -96,10 +96,10 @@ test('Super Admin masuk dengan email', async ({ page }) => {
 
 test('PIN awal wajib diganti dan tidak bisa dilewati', async ({ page }) => {
     let body: unknown;
-    await page.route(`${API}/internal/auth/pin`, (r) => {
-        if (r.request().method() === 'POST') return r.fulfill(ok({ token: 't', employee: employee('kasir', { must_change_pin: true }) }));
-        body = r.request().postDataJSON();
-        return r.fulfill(ok(employee('kasir')));
+    await page.route(`${API}/internal/auth/pin`, (route) => {
+        if (route.request().method() === 'POST') return route.fulfill(ok({ token: 't', employee: employee('kasir', { must_change_pin: true }) }));
+        body = route.request().postDataJSON();
+        return route.fulfill(ok(employee('kasir')));
     });
     await emptyBoard(page);
     await page.goto('/pesdul/login');
@@ -119,9 +119,9 @@ test('PIN awal wajib diganti dan tidak bisa dilewati', async ({ page }) => {
 test('PIN baru ditolak → alasan dari BE tampil', async ({ page }) => {
     await seed(page, 'dapur', { must_change_pin: true });
     let calls = 0;
-    await page.route(`${API}/internal/auth/pin`, (r) => {
+    await page.route(`${API}/internal/auth/pin`, (route) => {
         calls++;
-        return r.fulfill(calls === 1
+        return route.fulfill(calls === 1
             ? fail(422, 'VALIDATION_ERROR', { errors: { pin: ['PIN terlalu mudah ditebak.'] } })
             : fail(422, 'PIN_INVALID'));
     });
@@ -136,7 +136,7 @@ test('PIN baru ditolak → alasan dari BE tampil', async ({ page }) => {
 
 test('BE meminta ganti PIN di tengah sesi → /pin-baru', async ({ page }) => {
     await seed(page, 'dapur');
-    await page.route(`${API}/internal/kitchen/queue`, (r) => r.fulfill(fail(403, 'PIN_CHANGE_REQUIRED')));
+    await page.route(`${API}/internal/kitchen/queue`, (route) => route.fulfill(fail(403, 'PIN_CHANGE_REQUIRED')));
     await page.goto('/dapur');
     await expect(page).toHaveURL(/\/pin-baru$/);
 });
@@ -161,23 +161,23 @@ test('sesi versi lama tanpa data karyawan dianggap belum login', async ({ page }
 
 test('token ditolak di tengah sesi → kembali ke login', async ({ page }) => {
     await seed(page, 'dapur');
-    await page.route(`${API}/internal/kitchen/queue`, (r) => r.fulfill(fail(401, 'EMPLOYEE_INACTIVE')));
+    await page.route(`${API}/internal/kitchen/queue`, (route) => route.fulfill(fail(401, 'EMPLOYEE_INACTIVE')));
     await page.goto('/dapur');
     await expect(page).toHaveURL(/\/pesdul\/login$/);
 });
 
 test('role salah → dialihkan ke halamannya', async ({ page }) => {
     await seed(page, 'dapur');
-    await page.route(`${API}/internal/kitchen/queue`, (r) => r.fulfill(ok([])));
+    await page.route(`${API}/internal/kitchen/queue`, (route) => route.fulfill(ok([])));
     await page.goto('/admin');
     await expect(page).toHaveURL(/\/dapur$/);
 });
 
 test('ganti usaha: dari daftar perangkat atau dengan mengetik alamatnya', async ({ page }) => {
     const names: Record<string, string> = { pesdul: 'BiCopis', gacoan: 'Gacoan King' };
-    await page.route(`${API}/companies/*`, (r) => {
-        const slug = r.request().url().split('/').pop()!;
-        return r.fulfill(names[slug] ? ok({ name: names[slug], slug, logo_url: null, primary_color: null }) : fail(404, 'COMPANY_NOT_FOUND'));
+    await page.route(`${API}/companies/*`, (route) => {
+        const slug = route.request().url().split('/').pop()!;
+        return route.fulfill(names[slug] ? ok({ name: names[slug], slug, logo_url: null, primary_color: null }) : fail(404, 'COMPANY_NOT_FOUND'));
     });
     await page.goto('/gacoan/login');
     await expect(page.getByText('Gacoan King')).toBeVisible();

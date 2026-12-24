@@ -3,12 +3,12 @@ import { Navigate } from 'react-router-dom';
 import { useStaff } from '../auth/StaffAuth';
 import { Field } from '../components/Field';
 import { TicketStage } from '../components/Rail';
-import { Alert, btnGhost, btnPrimary, inputCls } from '../components/ui';
+import { Alert, buttonGhost, buttonPrimary, inputClass } from '../components/ui';
 import { formErrors } from '../lib/formErrors';
 import { homeFor, loginPath } from '../lib/session';
 
 const CODE_LENGTH = 6;
-const linkCls = 'h-11 text-[15px] font-semibold text-primary disabled:opacity-50';
+const linkClass = 'h-11 text-[15px] font-semibold text-primary disabled:opacity-50';
 
 /** Pemilik usaha baru memasukkan kode dari emailnya sebelum panel terbuka. */
 export default function VerifyEmail() {
@@ -30,14 +30,14 @@ export default function VerifyEmail() {
         setNotice('');
         try {
             await action();
-        } catch (x) {
-            setError(x);
+        } catch (caughtError) {
+            setError(caughtError);
         } finally {
             setIsBusy(false);
         }
     };
-    const submitCode = (e: FormEvent) => {
-        e.preventDefault();
+    const submitCode = (event: FormEvent) => {
+        event.preventDefault();
         run(() => verifyEmail(code));
     };
     const send = (newEmail?: string) =>
@@ -69,20 +69,20 @@ export default function VerifyEmail() {
 
             {isEditingEmail ? (
                 <form
-                    onSubmit={(e) => {
-                        e.preventDefault();
+                    onSubmit={(event) => {
+                        event.preventDefault();
                         send(email.trim());
                     }}
                     className="flex flex-col gap-4"
                 >
                     <Field label="Email yang benar" error={errors.of('email')}>
-                        {(props) => <input {...props} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={255} autoComplete="email" className={inputCls} />}
+                        {(props) => <input {...props} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={255} autoComplete="email" className={inputClass} />}
                     </Field>
                     {errors.general && <Alert>{errors.general}</Alert>}
-                    <button type="submit" disabled={isBusy} className={btnPrimary}>
+                    <button type="submit" disabled={isBusy} className={buttonPrimary}>
                         {isBusy ? 'Mengirim...' : 'Simpan dan kirim kode'}
                     </button>
-                    <button type="button" onClick={() => editEmail(false)} className={btnGhost}>
+                    <button type="button" onClick={() => editEmail(false)} className={buttonGhost}>
                         Batal
                     </button>
                 </form>
@@ -93,17 +93,17 @@ export default function VerifyEmail() {
                             <input
                                 {...props}
                                 value={code}
-                                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
+                                onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
                                 required
                                 inputMode="numeric"
                                 autoComplete="one-time-code"
-                                className={`${inputCls} digits text-2xl font-bold tracking-[0.3em]`}
+                                className={`${inputClass} digits text-2xl font-bold tracking-[0.3em]`}
                             />
                         )}
                     </Field>
                     {errors.general && <Alert>{errors.general}</Alert>}
                     <div role="status">{notice && <Alert tone="info">{notice}</Alert>}</div>
-                    <button type="submit" disabled={isBusy || code.length < CODE_LENGTH} className={btnPrimary}>
+                    <button type="submit" disabled={isBusy || code.length < CODE_LENGTH} className={buttonPrimary}>
                         Verifikasi
                     </button>
                 </form>
@@ -111,13 +111,13 @@ export default function VerifyEmail() {
 
             {!isEditingEmail && (
                 <div className="mt-3 flex flex-col">
-                    <button type="button" onClick={() => send()} disabled={isBusy} className={linkCls}>
+                    <button type="button" onClick={() => send()} disabled={isBusy} className={linkClass}>
                         Kirim ulang kode
                     </button>
-                    <button type="button" onClick={() => editEmail(true)} disabled={isBusy} className={linkCls}>
+                    <button type="button" onClick={() => editEmail(true)} disabled={isBusy} className={linkClass}>
                         Email salah? Ganti
                     </button>
-                    <button type="button" onClick={logout} className={linkCls}>
+                    <button type="button" onClick={logout} className={linkClass}>
                         Keluar
                     </button>
                 </div>

@@ -8,24 +8,24 @@ export const api = axios.create({
   timeout: 15_000,
 });
 
-api.interceptors.request.use((c) => {
-  const t = localStorage.getItem(TOKEN_KEY);
-  if (t) c.headers.Authorization = `Bearer ${t}`;
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   const branch = readBranch();
-  if (branch) c.headers['X-Branch'] = branch;
-  return c;
+  if (branch) config.headers['X-Branch'] = branch;
+  return config;
 });
 
 const LOGIN_URLS = ['/internal/auth/pin', '/internal/auth/login'];
 
 api.interceptors.response.use(
-  (r) => r,
-  (e) => {
-    const status = e.response?.status;
-    const code = e.response?.data?.code;
-    const isLogin = e.config?.method === 'post' && LOGIN_URLS.includes(e.config?.url);
+  (response) => response,
+  (error) => {
+    const status = error.response?.status;
+    const code = error.response?.data?.code;
+    const isLogin = error.config?.method === 'post' && LOGIN_URLS.includes(error.config?.url);
     if (status === 401 && !isLogin) {
-      const authorizationHeader = e.config?.headers?.Authorization;
+      const authorizationHeader = error.config?.headers?.Authorization;
       const tokenSentByFailedRequest = authorizationHeader ? String(authorizationHeader).replace(/^Bearer\s+/i, '') : null;
       if (tokenSentByFailedRequest === localStorage.getItem(TOKEN_KEY)) {
         clearSession();
@@ -40,7 +40,7 @@ api.interceptors.response.use(
         window.location.href = staff ? homeFor(staff.role) : loginPath();
       }
     }
-    return Promise.reject(e);
+    return Promise.reject(error);
   },
 );
 
@@ -53,9 +53,9 @@ export type ApiError = {
 
 export function parseError(error: unknown): ApiError {
   if (axios.isAxiosError(error) && error.response?.data?.message) {
-    const d = error.response.data as ApiError & { retry_after?: number };
+    const details = error.response.data as ApiError & { retry_after?: number };
     const header = Number(error.response.headers?.['retry-after']);
-    return { ...d, retryAfter: header || d.retry_after };
+    return { ...details, retryAfter: header || details.retry_after };
   }
   return { message: 'Tidak bisa terhubung ke server.' };
 }
@@ -74,11 +74,11 @@ const CODE_MESSAGE: Record<string, string> = {
 };
 
 /** Alasan per isian bila ada, selain itu pesan umumnya. */
-export const detailedError = (e: unknown) => Object.values(parseError(e).errors ?? {}).flat().join(' ') || friendlyError(e);
+export const detailedError = (error: unknown) => Object.values(parseError(error).errors ?? {}).flat().join(' ') || friendlyError(error);
 
 /** `messages` menimpa pesan bawaan, misalnya NOT_FOUND di halaman yang bukan tentang pesanan. */
-export const friendlyError = (e: unknown, messages: Record<string, string> = {}) => {
-  const p = parseError(e);
-  if (p.code === 'TOO_MANY_ATTEMPTS') return `Terlalu banyak percobaan. Coba lagi dalam ${waitLabel(p.retryAfter ?? 60)}.`;
-  return (p.code && (messages[p.code] ?? CODE_MESSAGE[p.code])) || p.message;
+export const friendlyError = (error: unknown, messages: Record<string, string> = {}) => {
+  const parsedError = parseError(error);
+  if (parsedError.code === 'TOO_MANY_ATTEMPTS') return `Terlalu banyak percobaan. Coba lagi dalam ${waitLabel(parsedError.retryAfter ?? 60)}.`;
+  return (parsedError.code && (messages[parsedError.code] ?? CODE_MESSAGE[parsedError.code])) || parsedError.message;
 };

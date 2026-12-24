@@ -5,7 +5,7 @@ import { formErrors } from '../lib/formErrors';
 import { homeFor, loginPath } from '../lib/session';
 import { Field } from '../components/Field';
 import { TicketStage } from '../components/Rail';
-import { Alert, btnPrimary, inputCls } from '../components/ui';
+import { Alert, buttonPrimary, inputClass } from '../components/ui';
 
 const EMPTY = { company_name: '', slug: '', owner_name: '', email: '', password: '', password_confirmation: '' };
 const SLUG_MAX = 40;
@@ -21,7 +21,7 @@ const slugify = (text: string) =>
 /** Pendaftaran usaha baru, tanpa login. */
 export default function Register() {
     const { staff, register } = useStaff();
-    const nav = useNavigate();
+    const navigate = useNavigate();
     const [form, setForm] = useState(EMPTY);
     const [isSlugEdited, setIsSlugEdited] = useState(false);
     const [error, setError] = useState<unknown>(null);
@@ -30,17 +30,17 @@ export default function Register() {
     if (staff) return <Navigate to={homeFor(staff.role)} replace />;
 
     const errors = formErrors(error, Object.keys(EMPTY));
-    const set = (key: keyof typeof EMPTY) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
+    const set = (key: keyof typeof EMPTY) => (event: { target: { value: string } }) => setForm({ ...form, [key]: event.target.value });
 
-    const submit = async (e: FormEvent) => {
-        e.preventDefault();
+    const submit = async (event: FormEvent) => {
+        event.preventDefault();
         setIsBusy(true);
         setError(null);
         try {
             const owner = await register({ ...form, company_name: form.company_name.trim(), owner_name: form.owner_name.trim(), email: form.email.trim() });
-            nav(homeFor(owner.role), { replace: true });
-        } catch (x) {
-            setError(x);
+            navigate(homeFor(owner.role), { replace: true });
+        } catch (caughtError) {
+            setError(caughtError);
             setIsBusy(false);
         }
     };
@@ -55,11 +55,11 @@ export default function Register() {
                         <input
                             {...props}
                             value={form.company_name}
-                            onChange={(e) => setForm({ ...form, company_name: e.target.value, slug: isSlugEdited ? form.slug : slugify(e.target.value) })}
+                            onChange={(event) => setForm({ ...form, company_name: event.target.value, slug: isSlugEdited ? form.slug : slugify(event.target.value) })}
                             required
                             maxLength={100}
                             autoComplete="organization"
-                            className={inputCls}
+                            className={inputClass}
                         />
                     )}
                 </Field>
@@ -68,9 +68,9 @@ export default function Register() {
                         <input
                             {...props}
                             value={form.slug}
-                            onChange={(e) => {
+                            onChange={(event) => {
                                 setIsSlugEdited(true);
-                                setForm({ ...form, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') });
+                                setForm({ ...form, slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') });
                             }}
                             required
                             minLength={3}
@@ -78,24 +78,24 @@ export default function Register() {
                             autoCapitalize="none"
                             autoComplete="off"
                             spellCheck={false}
-                            className={inputCls}
+                            className={inputClass}
                         />
                     )}
                 </Field>
                 <Field label="Nama pemilik" error={errors.of('owner_name')}>
-                    {(props) => <input {...props} value={form.owner_name} onChange={set('owner_name')} required maxLength={100} autoComplete="name" className={inputCls} />}
+                    {(props) => <input {...props} value={form.owner_name} onChange={set('owner_name')} required maxLength={100} autoComplete="name" className={inputClass} />}
                 </Field>
                 <Field label="Email" error={errors.of('email')}>
-                    {(props) => <input {...props} type="email" value={form.email} onChange={set('email')} required maxLength={255} autoComplete="username" className={inputCls} />}
+                    {(props) => <input {...props} type="email" value={form.email} onChange={set('email')} required maxLength={255} autoComplete="username" className={inputClass} />}
                 </Field>
                 <Field label="Password" error={errors.of('password')} hint="Minimal 8 karakter, berisi huruf dan angka.">
-                    {(props) => <input {...props} type="password" value={form.password} onChange={set('password')} required minLength={8} maxLength={72} autoComplete="new-password" className={inputCls} />}
+                    {(props) => <input {...props} type="password" value={form.password} onChange={set('password')} required minLength={8} maxLength={72} autoComplete="new-password" className={inputClass} />}
                 </Field>
                 <Field label="Ulangi password" error={errors.of('password_confirmation')}>
-                    {(props) => <input {...props} type="password" value={form.password_confirmation} onChange={set('password_confirmation')} required maxLength={72} autoComplete="new-password" className={inputCls} />}
+                    {(props) => <input {...props} type="password" value={form.password_confirmation} onChange={set('password_confirmation')} required maxLength={72} autoComplete="new-password" className={inputClass} />}
                 </Field>
                 {errors.general && <Alert>{errors.general}</Alert>}
-                <button type="submit" disabled={isBusy} className={btnPrimary}>
+                <button type="submit" disabled={isBusy} className={buttonPrimary}>
                     {isBusy ? 'Mendaftarkan...' : 'Daftar'}
                 </button>
             </form>

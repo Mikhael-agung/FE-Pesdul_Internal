@@ -3,7 +3,7 @@ import { animate, useReducedMotion } from 'motion/react';
 import { EASE_OUT } from '../lib/motion';
 
 /** Angka bergerak dari nilai lama ke nilai baru, supaya terlihat naik atau turun saat rentang diganti. */
-export function CountUp({ value, format }: { value: number; format: (n: number) => string }) {
+export function CountUp({ value, format }: { value: number; format: (amount: number) => string }) {
     const ref = useRef<HTMLSpanElement>(null);
     const shown = useRef(0);
     const reduce = useReducedMotion();
@@ -19,9 +19,9 @@ export function CountUp({ value, format }: { value: number; format: (n: number) 
         const controls = animate(shown.current, value, {
             duration: 0.6,
             ease: EASE_OUT,
-            onUpdate: (n) => {
-                shown.current = n;
-                node.textContent = format(Math.round(n));
+            onUpdate: (latest) => {
+                shown.current = latest;
+                node.textContent = format(Math.round(latest));
             },
         });
         return () => controls.stop();

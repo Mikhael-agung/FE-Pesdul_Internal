@@ -6,7 +6,7 @@ import { useBranches } from '../hooks/useBranches';
 import { ROLE_LABEL } from '../lib/format';
 import { TICKET_MOVE } from '../lib/motion';
 import { BrandMark } from './BrandMark';
-import { Empty, ErrorBox, Icon, inputCls, Loading } from './ui';
+import { Empty, ErrorBox, Icon, inputClass, Loading } from './ui';
 
 type NavItem = { to: string; icon: string; label: string; end?: boolean };
 const groups: { title: string; ownerOnly?: boolean; items: NavItem[] }[] = [
@@ -52,19 +52,19 @@ function BranchPicker() {
     useEffect(() => {
         if (!list) return;
         if (list.length === 1 && branch !== list[0].code) setBranch(list[0].code);
-        else if (branch && !list.some((b) => b.code === branch)) setBranch(null);
+        else if (branch && !list.some((availableBranch) => availableBranch.code === branch)) setBranch(null);
     }, [list, branch, setBranch]);
 
     // Tampil sejak awal walau datanya belum ada, supaya menu di bawahnya tidak bergeser.
     return (
         <label className="flex flex-col gap-1.5 text-sm text-on-surface-variant">
             Cabang
-            <select disabled={!list} value={branch ?? ''} onChange={(e) => setBranch(e.target.value || null)} className={inputCls}>
+            <select disabled={!list} value={branch ?? ''} onChange={(event) => setBranch(event.target.value || null)} className={inputClass}>
                 {list?.length !== 1 && <option value="">Semua cabang</option>}
-                {list?.map((b) => (
-                    <option key={b.id} value={b.code}>
-                        {b.name}
-                        {!b.is_active && ' (nonaktif)'}
+                {list?.map((availableBranch) => (
+                    <option key={availableBranch.id} value={availableBranch.code}>
+                        {availableBranch.name}
+                        {!availableBranch.is_active && ' (nonaktif)'}
                     </option>
                 ))}
             </select>
@@ -86,19 +86,19 @@ export function AdminShell() {
     const { staff, branch, logout } = useStaff();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const menuButton = useRef<HTMLButtonElement>(null);
-    const nav = useRef<HTMLElement>(null);
+    const navRef = useRef<HTMLElement>(null);
     const { pathname } = useLocation();
 
     // Di layar pendek menu halaman ini bisa berada di luar area gulir.
     useEffect(() => {
         // Kurung kurawal wajib: scrollIntoView di Chrome baru mengembalikan Promise, dan React mengira itu fungsi pembersih.
-        nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+        navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
     }, [pathname]);
 
     useEffect(() => {
         if (!isMenuOpen) return;
-        const closeOnEscape = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape') return;
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
             setIsMenuOpen(false);
             menuButton.current?.focus();
         };
@@ -134,15 +134,15 @@ export function AdminShell() {
                         </div>
                     )}
                     {/* Di layar pendek hanya menunya yang digulir, tombol akun dan keluar tetap terlihat. */}
-                    <nav ref={nav} className="flex flex-col gap-5 md:-mx-3 md:min-h-0 md:flex-1 md:gap-4 md:overflow-y-auto md:px-3">
-                        {groups.filter((g) => !g.ownerOnly || staff?.role === 'super_admin').map((g) => (
-                            <div key={g.title}>
-                                <p className="mb-1 px-3 text-sm text-on-surface-variant">{g.title}</p>
-                                {g.items.map((i) => (
+                    <nav ref={navRef} className="flex flex-col gap-5 md:-mx-3 md:min-h-0 md:flex-1 md:gap-4 md:overflow-y-auto md:px-3">
+                        {groups.filter((group) => !group.ownerOnly || staff?.role === 'super_admin').map((group) => (
+                            <div key={group.title}>
+                                <p className="mb-1 px-3 text-sm text-on-surface-variant">{group.title}</p>
+                                {group.items.map((item) => (
                                     <NavLink
-                                        key={i.to}
-                                        to={i.to}
-                                        end={i.end}
+                                        key={item.to}
+                                        to={item.to}
+                                        end={item.end}
                                         onClick={() => setIsMenuOpen(false)}
                                         className={({ isActive }) =>
                                             `relative flex h-11 items-center gap-3 md:pointer-fine:h-10 rounded-xl px-3 text-[15px] font-semibold transition-colors ${isActive ? 'text-white' : 'text-on-surface hover:bg-surface-container-high'}`
@@ -152,9 +152,9 @@ export function AdminShell() {
                                             <>
                                                 {isActive && <motion.span layoutId="admin-nav" transition={TICKET_MOVE} className="absolute inset-0 rounded-xl bg-night" />}
                                                 <span className="relative flex">
-                                                    <Icon name={i.icon} />
+                                                    <Icon name={item.icon} />
                                                 </span>
-                                                <span className="relative">{i.label}</span>
+                                                <span className="relative">{item.label}</span>
                                             </>
                                         )}
                                     </NavLink>

@@ -4,7 +4,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useStaff } from '../auth/StaffAuth';
 import { Field } from '../components/Field';
 import { TicketStage } from '../components/Rail';
-import { btnPrimary, Icon, inputCls } from '../components/ui';
+import { buttonPrimary, Icon, inputClass } from '../components/ui';
 import { api, friendlyError } from '../lib/api';
 import { DEFAULT_COMPANY, homeFor, loginPath, readRecentCompanies } from '../lib/session';
 import type { Company } from '../lib/types';
@@ -21,7 +21,7 @@ function slugFrom(text: string) {
 /** Pindah ke halaman login usaha lain. Daftarnya usaha yang pernah dibuka di perangkat ini, ditambah usaha utama. */
 export default function SwitchCompany() {
     const { staff } = useStaff();
-    const nav = useNavigate();
+    const navigate = useNavigate();
     const [address, setAddress] = useState('');
     const [recent] = useState(readRecentCompanies);
     const slug = slugFrom(address);
@@ -39,13 +39,13 @@ export default function SwitchCompany() {
     // Dicek dulu, supaya salah ketik tidak membuka halaman login usaha yang tidak ada.
     const find = useMutation({
         mutationFn: async (target: string) => (await api.get(`/companies/${target}`)).data.data as Company,
-        onSuccess: (company) => nav(`/${company.slug}/login`),
+        onSuccess: (company) => navigate(`/${company.slug}/login`),
     });
 
     if (staff) return <Navigate to={homeFor(staff.role)} replace />;
 
-    const submit = (e: FormEvent) => {
-        e.preventDefault();
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
         if (slug) find.mutate(slug);
     };
     const error = find.isError ? friendlyError(find.error, ERRORS) : address.trim() && !slug ? 'Hanya huruf, angka, dan tanda hubung. Contoh: kopi-senja' : undefined;
@@ -77,19 +77,19 @@ export default function SwitchCompany() {
                         <input
                             {...props}
                             value={address}
-                            onChange={(e) => {
-                                setAddress(e.target.value);
+                            onChange={(event) => {
+                                setAddress(event.target.value);
                                 find.reset();
                             }}
                             required
                             autoCapitalize="none"
                             autoComplete="off"
                             spellCheck={false}
-                            className={inputCls}
+                            className={inputClass}
                         />
                     )}
                 </Field>
-                <button type="submit" disabled={!slug || find.isPending} className={btnPrimary}>
+                <button type="submit" disabled={!slug || find.isPending} className={buttonPrimary}>
                     {find.isPending ? 'Mencari...' : 'Lanjut'}
                 </button>
             </form>

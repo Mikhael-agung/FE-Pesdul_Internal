@@ -42,10 +42,10 @@ type RecentCompany = Pick<Company, 'slug' | 'name'>;
 export function readRecentCompanies(): RecentCompany[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
-    return Array.isArray(saved) ? saved.filter((c) => typeof c?.slug === 'string' && typeof c?.name === 'string') : [];
+    return Array.isArray(saved) ? saved.filter((company) => typeof company?.slug === 'string' && typeof company?.name === 'string') : [];
   } catch {
     return [];
   }
 }
 export const addRecentCompany = ({ slug, name }: RecentCompany) =>
-  localStorage.setItem(RECENT_KEY, JSON.stringify([{ slug, name }, ...readRecentCompanies().filter((c) => c.slug !== slug)].slice(0, RECENT_MAX)));
+  localStorage.setItem(RECENT_KEY, JSON.stringify([{ slug, name }, ...readRecentCompanies().filter((company) => company.slug !== slug)].slice(0, RECENT_MAX)));

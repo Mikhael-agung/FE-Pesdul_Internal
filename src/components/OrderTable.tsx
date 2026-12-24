@@ -4,13 +4,13 @@ import { orderTableKey } from '../hooks/useIsTableSaving';
 import { api, friendlyError } from '../lib/api';
 import type { CallableTable, StaffOrder } from '../lib/types';
 import { TableChoices } from './TableChoices';
-import { Alert, btnGhost, Icon } from './ui';
+import { Alert, buttonGhost, Icon } from './ui';
 
 const ERRORS = { ORDER_NOT_EDITABLE: 'Meja pesanan ini sudah tidak bisa diganti.' };
 
 /** Kasir mengisi atau membetulkan meja pesanan makan di tempat, sampai makanannya diambil. */
 export function OrderTable({ order, onChanged }: { order: StaffOrder; onChanged: (order: StaffOrder) => void }) {
-    const qc = useQueryClient();
+    const queryClient = useQueryClient();
     const [isPicking, setIsPicking] = useState(false);
     const change = useMutation({
         mutationKey: orderTableKey(order.code),
@@ -18,9 +18,9 @@ export function OrderTable({ order, onChanged }: { order: StaffOrder; onChanged:
         onSuccess: (updated) => {
             setIsPicking(false);
             onChanged(updated);
-            qc.invalidateQueries({ queryKey: ['cashier-board'] });
+            queryClient.invalidateQueries({ queryKey: ['cashier-board'] });
         },
-        onError: () => qc.invalidateQueries({ queryKey: ['waitlist', 'tables'] }),
+        onError: () => queryClient.invalidateQueries({ queryKey: ['waitlist', 'tables'] }),
     });
     if (order.order_type !== 'dine_in' || order.status === 'picked_up' || order.status === 'expired') return null;
 
@@ -35,7 +35,7 @@ export function OrderTable({ order, onChanged }: { order: StaffOrder; onChanged:
                     setIsPicking(!isPicking);
                 }}
                 disabled={change.isPending}
-                className={btnGhost}
+                className={buttonGhost}
             >
                 {!isPicking && <Icon name="table_restaurant" />}
                 {isPicking ? 'Tidak jadi' : order.table_number ? 'Ganti meja' : 'Isi nomor meja'}

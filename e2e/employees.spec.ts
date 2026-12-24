@@ -8,11 +8,11 @@ const managed = (id: string, name: string, role: 'kasir' | 'dapur' | 'admin', ex
 
 async function mockEmployees(page: Page, list: Row[]) {
     const sentBranches: (string | undefined)[] = [];
-    await page.route(`${API}/internal/branches`, (r) => r.fulfill(ok(branches)));
-    await page.route(`${API}/internal/employees`, (r) => {
-        if (r.request().method() !== 'GET') return r.fallback();
-        sentBranches.push(r.request().headers()['x-branch']);
-        return r.fulfill(ok(list));
+    await page.route(`${API}/internal/branches`, (route) => route.fulfill(ok(branches)));
+    await page.route(`${API}/internal/employees`, (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        sentBranches.push(route.request().headers()['x-branch']);
+        return route.fulfill(ok(list));
     });
     return sentBranches;
 }
@@ -28,14 +28,14 @@ test('Super Admin: tambah karyawan sampai PIN awal muncul sekali', async ({ page
     const list: Row[] = [];
     const sent = await mockEmployees(page, list);
     let attempts = 0;
-    await page.route(`${API}/internal/employees`, (r) => {
-        if (r.request().method() !== 'POST') return r.fallback();
+    await page.route(`${API}/internal/employees`, (route) => {
+        if (route.request().method() !== 'POST') return route.fallback();
         // branch_id memakai id cabang, bukan kodenya. Tahun kosong tidak dikirim.
-        expect(r.request().postDataJSON()).toEqual({ name: 'Ani', role: 'kasir', branch_id: '02B' });
-        if (++attempts === 1) return r.fulfill(fail(422, 'VALIDATION_ERROR', { errors: { name: ['Nama karyawan tidak valid.'] } }));
+        expect(route.request().postDataJSON()).toEqual({ name: 'Ani', role: 'kasir', branch_id: '02B' });
+        if (++attempts === 1) return route.fulfill(fail(422, 'VALIDATION_ERROR', { errors: { name: ['Nama karyawan tidak valid.'] } }));
         const created = managed('07', 'Ani', 'kasir', { must_change_pin: true, branch: { id: '02B', code: '02', name: 'Dago' } });
         list.push(created);
-        return r.fulfill(ok({ employee: created, initial_pin: '482915' }, 201));
+        return route.fulfill(ok({ employee: created, initial_pin: '482915' }, 201));
     });
 
     await page.goto('/admin');
@@ -90,26 +90,26 @@ test('Super Admin: nonaktifkan karyawan setelah konfirmasi', async ({ page }) =>
     const list = [managed('02', 'Budi', 'kasir')];
     await mockEmployees(page, list);
     let patches = 0;
-    await page.route(`${API}/internal/employees/02`, (r) => {
+    await page.route(`${API}/internal/employees/02`, (route) => {
         patches++;
-        expect(r.request().method()).toBe('PATCH');
-        expect(r.request().postDataJSON()).toEqual({ is_active: false });
+        expect(route.request().method()).toBe('PATCH');
+        expect(route.request().postDataJSON()).toEqual({ is_active: false });
         list[0] = { ...list[0], is_active: false };
-        return r.fulfill(ok(list[0]));
+        return route.fulfill(ok(list[0]));
     });
     await page.goto('/admin/karyawan');
     await page.getByRole('button', { name: 'Ubah Budi' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('switch', { name: 'Aktif' }).click();
 
-    page.once('dialog', (d) => d.dismiss());
+    page.once('dialog', (dialog) => dialog.dismiss());
     await dialog.getByRole('button', { name: 'Simpan' }).click();
     await expect(dialog).toBeVisible();
     expect(patches).toBe(0);
 
-    page.once('dialog', (d) => {
-        expect(d.message()).toContain('dikeluarkan dari semua perangkat');
-        return d.accept();
+    page.once('dialog', (dialog) => {
+        expect(dialog.message()).toContain('dikeluarkan dari semua perangkat');
+        return dialog.accept();
     });
     await dialog.getByRole('button', { name: 'Simpan' }).click();
     await expect(dialog).toHaveCount(0);
@@ -122,14 +122,14 @@ test('Super Admin: ganti nama saja tidak meminta konfirmasi', async ({ page }) =
     const list = [managed('02', 'Budi', 'kasir')];
     await mockEmployees(page, list);
     let confirms = 0;
-    page.on('dialog', (d) => {
+    page.on('dialog', (dialog) => {
         confirms++;
-        return d.accept();
+        return dialog.accept();
     });
-    await page.route(`${API}/internal/employees/02`, (r) => {
-        expect(r.request().postDataJSON()).toEqual({ name: 'Budi Santoso' });
+    await page.route(`${API}/internal/employees/02`, (route) => {
+        expect(route.request().postDataJSON()).toEqual({ name: 'Budi Santoso' });
         list[0] = { ...list[0], name: 'Budi Santoso' };
-        return r.fulfill(ok(list[0]));
+        return route.fulfill(ok(list[0]));
     });
     await page.goto('/admin/karyawan');
     await page.getByRole('button', { name: 'Ubah Budi' }).click();
@@ -143,10 +143,10 @@ test('Admin: reset PIN kasir, tanpa tombol tambah, ubah, atau reset sesama admin
     await seed(page, 'admin');
     await mockEmployees(page, [managed('02', 'Budi', 'kasir'), managed('03', 'Citra', 'dapur'), managed('04', 'Dewi', 'admin')]);
     let isForbidden = true;
-    await page.route(`${API}/internal/employees/02/reset-pin`, (r) => {
-        expect(r.request().method()).toBe('POST');
-        if (isForbidden) return r.fulfill(fail(403, 'EMPLOYEE_FORBIDDEN'));
-        return r.fulfill(ok({ employee: managed('02', 'Budi', 'kasir', { must_change_pin: true }), initial_pin: '730518' }));
+    await page.route(`${API}/internal/employees/02/reset-pin`, (route) => {
+        expect(route.request().method()).toBe('POST');
+        if (isForbidden) return route.fulfill(fail(403, 'EMPLOYEE_FORBIDDEN'));
+        return route.fulfill(ok({ employee: managed('02', 'Budi', 'kasir', { must_change_pin: true }), initial_pin: '730518' }));
     });
     await page.goto('/admin/karyawan');
     await expect(page.getByTestId('employee-row')).toHaveCount(3);
@@ -155,7 +155,7 @@ test('Admin: reset PIN kasir, tanpa tombol tambah, ubah, atau reset sesama admin
     await expect(page.getByRole('button', { name: 'Reset PIN Citra' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Reset PIN Dewi' })).toHaveCount(0);
 
-    page.on('dialog', (d) => d.accept());
+    page.on('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Reset PIN Budi' }).click();
     await expect(page.getByRole('alert')).toContainText('Hanya Super Admin');
     await expect(page).toHaveURL(/\/admin\/karyawan$/);

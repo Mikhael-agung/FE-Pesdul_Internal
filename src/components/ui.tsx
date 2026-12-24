@@ -5,11 +5,11 @@ import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { EASE_OUT } from '../lib/motion';
 
-export const btnPrimary =
+export const buttonPrimary =
     'inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary-container px-5 text-[15px] font-bold text-on-primary press hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50';
-export const btnGhost =
+export const buttonGhost =
     'inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-surface-container-high px-4 text-[15px] font-semibold text-on-surface press hover:bg-outline-variant disabled:cursor-not-allowed disabled:opacity-50';
-export const inputCls =
+export const inputClass =
     'h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 text-base sm:text-[15px] placeholder:text-outline focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary';
 
 export function Icon({ name, size }: { name: string; size?: number }) {
@@ -70,7 +70,7 @@ export function ErrorBox({ text = 'Gagal memuat data.', onRetry }: { text?: stri
             {text}
             {onRetry && (
                 <div className="mt-3">
-                    <button onClick={onRetry} className={btnGhost}>
+                    <button onClick={onRetry} className={buttonGhost}>
                         Coba lagi
                     </button>
                 </div>
@@ -209,7 +209,7 @@ export function Modal({
 }
 
 
-export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (isChecked: boolean) => void; label: string; disabled?: boolean }) {
     return (
         <button
             type="button"

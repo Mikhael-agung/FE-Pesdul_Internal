@@ -9,7 +9,7 @@ type PinChange = { current_pin: string; pin: string; pin_confirmation: string };
 export type CompanyRegistration = { company_name: string; slug: string; owner_name: string; email: string; password: string; password_confirmation: string };
 type Session = { token: string; employee: Employee };
 
-type Ctx = {
+type StaffAuthContextValue = {
     staff: Employee | null;
     /** Kode cabang yang dibuka Super Admin. null berarti semua cabang. */
     branch: string | null;
@@ -25,21 +25,21 @@ type Ctx = {
     logout: () => Promise<void>;
 };
 
-const StaffAuthContext = createContext<Ctx>(null!);
+const StaffAuthContext = createContext<StaffAuthContextValue>(null!);
 export const useStaff = () => useContext(StaffAuthContext);
 
 export function StaffAuthProvider({ children }: { children: ReactNode }) {
-    const qc = useQueryClient();
+    const queryClient = useQueryClient();
     const [staff, setStaff] = useState<Employee | null>(readStaff);
     const [branch, setBranchState] = useState<string | null>(readBranch);
 
     const setBranch = useCallback(
         (code: string | null) => {
             saveBranch(code);
-            qc.removeQueries({ predicate: (query) => query.queryKey[0] !== 'branches' });
+            queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'branches' });
             setBranchState(code);
         },
-        [qc],
+        [queryClient],
     );
 
     const refresh = useRef<AbortController>(null);
@@ -58,10 +58,10 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
         const controller = new AbortController();
         refresh.current = controller;
         api.get('/internal/auth/me', { signal: controller.signal })
-            .then((r) => {
+            .then((response) => {
                 if (controller.signal.aborted || localStorage.getItem(TOKEN_KEY) !== token) return;
-                saveStaff(r.data.data as Employee);
-                setStaff(r.data.data as Employee);
+                saveStaff(response.data.data as Employee);
+                setStaff(response.data.data as Employee);
             })
             .catch(() => {
                 /* data tersimpan tetap dipakai; 401 sudah ditangani interceptor */
@@ -78,37 +78,37 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
     const startSession = (session: Session) => {
         clearSession();
         localStorage.setItem(TOKEN_KEY, session.token);
-        qc.clear();
+        queryClient.clear();
         setBranchState(null);
         applyStaff(session.employee);
         return session.employee;
     };
 
-    const login: Ctx['login'] = async (company, credentials) => {
+    const login: StaffAuthContextValue['login'] = async (company, credentials) => {
         const url = 'pin' in credentials ? '/internal/auth/pin' : '/internal/auth/login';
-        const r = await api.post(url, credentials, { headers: { 'X-Company': company } });
-        return startSession(r.data.data as Session);
+        const response = await api.post(url, credentials, { headers: { 'X-Company': company } });
+        return startSession(response.data.data as Session);
     };
 
-    const register: Ctx['register'] = async (registration) => {
+    const register: StaffAuthContextValue['register'] = async (registration) => {
         const session = (await api.post('/companies', registration)).data.data as Session;
         rememberCompany(session.employee.company.slug);
         return startSession(session);
     };
 
-    const updateCompany: Ctx['updateCompany'] = (company) => {
+    const updateCompany: StaffAuthContextValue['updateCompany'] = (company) => {
         if (!staff) return;
         applyStaff({ ...staff, company });
     };
 
-    const changePin: Ctx['changePin'] = async (change) => {
+    const changePin: StaffAuthContextValue['changePin'] = async (change) => {
         const employee = (await api.put('/internal/auth/pin', change)).data.data as Employee;
         applyStaff(employee);
         return employee;
     };
 
-    const verifyEmail: Ctx['verifyEmail'] = async (code) => applyStaff((await api.post('/internal/auth/email/verify', { code })).data.data as Employee);
-    const sendEmailCode: Ctx['sendEmailCode'] = async (email) => applyStaff((await api.post('/internal/auth/email/code', { email })).data.data as Employee);
+    const verifyEmail: StaffAuthContextValue['verifyEmail'] = async (code) => applyStaff((await api.post('/internal/auth/email/verify', { code })).data.data as Employee);
+    const sendEmailCode: StaffAuthContextValue['sendEmailCode'] = async (email) => applyStaff((await api.post('/internal/auth/email/code', { email })).data.data as Employee);
 
     const logout = async () => {
         const tokenAtLogout = localStorage.getItem(TOKEN_KEY);
@@ -119,7 +119,7 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
         } finally {
             if (localStorage.getItem(TOKEN_KEY) === tokenAtLogout) {
                 clearSession();
-                qc.clear();
+                queryClient.clear();
                 setBranchState(null);
                 setStaff(null);
             }

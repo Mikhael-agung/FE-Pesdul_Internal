@@ -9,16 +9,16 @@ const staffOrder = (status: string) => ({
 
 test('kasir: kode manual → pratinjau → konfirmasi masuk dapur', async ({ page }) => {
     await seed(page, 'kasir');
-    await page.route(`${API}/internal/cashier/board`, (r) => r.fulfill(ok({ cooking: [], done: [] })));
-    await page.route(`${API}/internal/orders/lookup`, (r) => {
+    await page.route(`${API}/internal/cashier/board`, (route) => route.fulfill(ok({ cooking: [], done: [] })));
+    await page.route(`${API}/internal/orders/lookup`, (route) => {
         // Token QR tidak boleh masuk URL.
-        expect(r.request().method()).toBe('POST');
-        expect(r.request().postDataJSON()).toEqual({ code: 'PSD-261201-0001' });
-        return r.fulfill(ok(staffOrder('paid')));
+        expect(route.request().method()).toBe('POST');
+        expect(route.request().postDataJSON()).toEqual({ code: 'PSD-261201-0001' });
+        return route.fulfill(ok(staffOrder('paid')));
     });
-    await page.route(`${API}/internal/orders/scan`, (r) => {
-        expect(r.request().postDataJSON()).toEqual({ code: 'PSD-261201-0001' });
-        return r.fulfill(ok(staffOrder('cooking')));
+    await page.route(`${API}/internal/orders/scan`, (route) => {
+        expect(route.request().postDataJSON()).toEqual({ code: 'PSD-261201-0001' });
+        return route.fulfill(ok(staffOrder('cooking')));
     });
     await page.goto('/kasir');
     await page.getByLabel('Kode pesanan manual').fill('psd-261201-0001');
@@ -31,8 +31,8 @@ test('kasir: kode manual → pratinjau → konfirmasi masuk dapur', async ({ pag
 
 test('kasir: QR sudah discan → pesan jelas', async ({ page }) => {
     await seed(page, 'kasir');
-    await page.route(`${API}/internal/orders/lookup`, (r) =>
-        r.fulfill({ status: 409, json: { message: 'x', code: 'QR_ALREADY_SCANNED' } }),
+    await page.route(`${API}/internal/orders/lookup`, (route) =>
+        route.fulfill({ status: 409, json: { message: 'x', code: 'QR_ALREADY_SCANNED' } }),
     );
     await page.goto('/kasir/scan?code=PSD-1');
     await expect(page.getByRole('alert')).toContainText('sudah pernah discan');
@@ -41,12 +41,12 @@ test('kasir: QR sudah discan → pesan jelas', async ({ page }) => {
 test('dapur: tekan Selesai → card hilang', async ({ page }) => {
     await seed(page, 'dapur');
     let done = false;
-    await page.route(`${API}/internal/kitchen/queue`, (r) =>
-        r.fulfill(ok(done ? [] : [{ code: 'PSD-261201-0001', order_type: 'dine_in', scanned_at: new Date().toISOString(), items: [item] }])),
+    await page.route(`${API}/internal/kitchen/queue`, (route) =>
+        route.fulfill(ok(done ? [] : [{ code: 'PSD-261201-0001', order_type: 'dine_in', scanned_at: new Date().toISOString(), items: [item] }])),
     );
-    await page.route(`${API}/internal/orders/PSD-261201-0001/complete`, (r) => {
+    await page.route(`${API}/internal/orders/PSD-261201-0001/complete`, (route) => {
         done = true;
-        return r.fulfill(ok(staffOrder('done')));
+        return route.fulfill(ok(staffOrder('done')));
     });
     await page.goto('/dapur');
     await expect(page.getByTestId('kitchen-card')).toContainText('tanpa telur');
@@ -58,12 +58,12 @@ test('dapur: tekan Selesai → card hilang', async ({ page }) => {
 test('kasir: Tandai Diambil dari bagian Selesai', async ({ page }) => {
     await seed(page, 'kasir');
     let picked = false;
-    await page.route(`${API}/internal/cashier/board`, (r) =>
-        r.fulfill(ok({ cooking: [], done: picked ? [] : [{ ...staffOrder('done'), done_at: new Date().toISOString() }] })),
+    await page.route(`${API}/internal/cashier/board`, (route) =>
+        route.fulfill(ok({ cooking: [], done: picked ? [] : [{ ...staffOrder('done'), done_at: new Date().toISOString() }] })),
     );
-    await page.route(`${API}/internal/orders/PSD-261201-0001/pickup`, (r) => {
+    await page.route(`${API}/internal/orders/PSD-261201-0001/pickup`, (route) => {
         picked = true;
-        return r.fulfill(ok(staffOrder('picked_up')));
+        return route.fulfill(ok(staffOrder('picked_up')));
     });
     await page.goto('/kasir');
     await page.getByRole('button', { name: 'Tandai Diambil' }).click();
@@ -74,8 +74,8 @@ test('kasir: pesanan selesai dimasak pindah ke bagian siap', async ({ page }) =>
     await seed(page, 'kasir');
     let done = false;
     const order = staffOrder('cooking');
-    await page.route(`${API}/internal/cashier/board`, (r) =>
-        r.fulfill(ok(done ? { cooking: [], done: [{ ...order, status: 'done', done_at: new Date().toISOString() }] } : { cooking: [order], done: [] })),
+    await page.route(`${API}/internal/cashier/board`, (route) =>
+        route.fulfill(ok(done ? { cooking: [], done: [{ ...order, status: 'done', done_at: new Date().toISOString() }] } : { cooking: [order], done: [] })),
     );
     await page.goto('/kasir');
     await expect(page.getByRole('region', { name: 'Sedang dimasak' }).getByTestId('board-card')).toContainText('Agung');
@@ -87,8 +87,8 @@ test('kasir: pesanan selesai dimasak pindah ke bagian siap', async ({ page }) =>
 
 test('admin: stok minimal terjual + ditahan', async ({ page }) => {
     await seed(page, 'admin');
-    await page.route(`${API}/internal/settings/dine-in-full`, (r) => r.fulfill(ok({ enabled: false })));
-    await page.route(`${API}/internal/stocks`, (r) => r.fulfill(ok([{ menu_id: 1, name: 'Nasi Goreng', stock: 20, sold: 5, held: 3, remaining: 12 }])));
+    await page.route(`${API}/internal/settings/dine-in-full`, (route) => route.fulfill(ok({ enabled: false })));
+    await page.route(`${API}/internal/stocks`, (route) => route.fulfill(ok([{ menu_id: 1, name: 'Nasi Goreng', stock: 20, sold: 5, held: 3, remaining: 12 }])));
     await page.goto('/admin/stok');
     const input = page.getByLabel('Stok Nasi Goreng');
     await expect(page.getByRole('row').filter({ hasText: 'Nasi Goreng' }).getByRole('cell')).toHaveText(['Nasi Goreng', '', '5', '3', '12']);
@@ -102,7 +102,7 @@ test('admin: stok minimal terjual + ditahan', async ({ page }) => {
 
 test('admin: laporan kosong menampilkan pesan', async ({ page }) => {
     await seed(page, 'admin');
-    await page.route(`${API}/internal/reports/revenue**`, (r) => r.fulfill(ok({ summary: { total_revenue: 0, total_orders: 0 }, series: [] })));
+    await page.route(`${API}/internal/reports/revenue**`, (route) => route.fulfill(ok({ summary: { total_revenue: 0, total_orders: 0 }, series: [] })));
     await page.goto('/admin');
     await expect(page.getByText('Belum ada data pada periode ini.')).toBeVisible();
 });
@@ -110,14 +110,14 @@ test('admin: laporan kosong menampilkan pesan', async ({ page }) => {
 test('admin: laporan mengisi hari kosong dan membandingkan periode sebelumnya', async ({ page }) => {
     await seed(page, 'admin');
     const requested: string[] = [];
-    await page.route(`${API}/internal/reports/revenue**`, (r) => {
-        const { from, to, period } = Object.fromEntries(new URL(r.request().url()).searchParams);
+    await page.route(`${API}/internal/reports/revenue**`, (route) => {
+        const { from, to, period } = Object.fromEntries(new URL(route.request().url()).searchParams);
         expect(period).toBe('daily');
         requested.push(`${from}..${to}`);
         const isCurrent = to === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
         const revenue = isCurrent ? 150_000 : 100_000;
         // BE hanya mengirim hari yang ada penjualannya.
-        return r.fulfill(ok({ summary: { total_revenue: revenue, total_orders: 2 }, series: [{ label: to, revenue, orders: 2 }] }));
+        return route.fulfill(ok({ summary: { total_revenue: revenue, total_orders: 2 }, series: [{ label: to, revenue, orders: 2 }] }));
     });
     await page.goto('/admin');
     await page.getByRole('button', { name: '7 hari' }).click();

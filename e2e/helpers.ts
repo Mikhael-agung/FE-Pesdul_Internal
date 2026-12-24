@@ -15,7 +15,7 @@ export const employee = (role: Role, extra: object = {}) => ({
 
 export async function seed(page: Page, role: Role, extra: object = {}) {
     // API yang tidak ditiru tes tidak boleh tembus ke BE lokal: 401 dari sana mengeluarkan sesi di tengah tes.
-    await page.route(`${API}/**`, (r) => r.abort());
+    await page.route(`${API}/**`, (route) => route.abort());
     await page.addInitScript((staff) => {
         if (sessionStorage.getItem('seeded')) return;
         sessionStorage.setItem('seeded', '1');

@@ -11,12 +11,12 @@ const tables = [{ id: 't1', number: 'A1', is_offered: false }, { id: 't2', numbe
 
 test('Kasir: isi dan betulkan nomor meja saat scan', async ({ page }) => {
     await seed(page, 'kasir');
-    await page.route(`${API}/internal/orders/lookup`, (r) => r.fulfill(ok(order(null))));
-    await page.route(`${API}/internal/waitlist/tables`, (r) => r.fulfill(ok(tables)));
+    await page.route(`${API}/internal/orders/lookup`, (route) => route.fulfill(ok(order(null))));
+    await page.route(`${API}/internal/waitlist/tables`, (route) => route.fulfill(ok(tables)));
     let isRejected = true;
-    await page.route(`${API}/internal/orders/${CODE}/table`, (r) => {
-        if (isRejected) return r.fulfill(fail(409, 'ORDER_NOT_EDITABLE'));
-        return r.fulfill(ok(order(tables.find((t) => t.id === r.request().postDataJSON().dining_table_id)!.number)));
+    await page.route(`${API}/internal/orders/${CODE}/table`, (route) => {
+        if (isRejected) return route.fulfill(fail(409, 'ORDER_NOT_EDITABLE'));
+        return route.fulfill(ok(order(tables.find((table) => table.id === route.request().postDataJSON().dining_table_id)!.number)));
     });
     await page.goto(`/kasir/scan?code=${CODE}`);
     const preview = page.getByTestId('scan-preview');
@@ -40,12 +40,12 @@ test('Kasir: isi dan betulkan nomor meja saat scan', async ({ page }) => {
 
 test('Kasir: meja yang masih disimpan tidak mengganggu Batal dan Uang diterima', async ({ page }) => {
     await seed(page, 'kasir');
-    await page.route(`${API}/internal/orders/lookup`, (r) => r.fulfill(ok(order(null))));
-    await page.route(`${API}/internal/waitlist/tables`, (r) => r.fulfill(ok(tables)));
+    await page.route(`${API}/internal/orders/lookup`, (route) => route.fulfill(ok(order(null))));
+    await page.route(`${API}/internal/waitlist/tables`, (route) => route.fulfill(ok(tables)));
     let finishSaving = () => {};
-    await page.route(`${API}/internal/orders/${CODE}/table`, async (r) => {
+    await page.route(`${API}/internal/orders/${CODE}/table`, async (route) => {
         await new Promise<void>((resolve) => (finishSaving = resolve));
-        return r.fulfill(ok(order('A1')));
+        return route.fulfill(ok(order('A1')));
     });
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -87,12 +87,12 @@ for (const [role, path, canChange] of [['kasir', '/kasir', true], ['admin', '/ad
         await seed(page, role);
         const cooking = order('A1', { status: 'cooking', requires_payment: false, scanned_at: new Date().toISOString() });
         let current = cooking;
-        await page.route(`${API}/internal/cashier/board`, (r) => r.fulfill(ok({ cooking: [current], done: [] })));
-        await page.route(`${API}/internal/orders/${CODE}`, (r) => r.fulfill(ok(current)));
-        await page.route(`${API}/internal/waitlist/tables`, (r) => r.fulfill(ok(tables)));
-        await page.route(`${API}/internal/orders/${CODE}/table`, (r) => {
+        await page.route(`${API}/internal/cashier/board`, (route) => route.fulfill(ok({ cooking: [current], done: [] })));
+        await page.route(`${API}/internal/orders/${CODE}`, (route) => route.fulfill(ok(current)));
+        await page.route(`${API}/internal/waitlist/tables`, (route) => route.fulfill(ok(tables)));
+        await page.route(`${API}/internal/orders/${CODE}/table`, (route) => {
             current = { ...cooking, table_number: 'A2' };
-            return r.fulfill(ok(current));
+            return route.fulfill(ok(current));
         });
         await page.goto(path);
         await page.getByText('Agung').click();
@@ -110,14 +110,14 @@ for (const [role, path, canChange] of [['kasir', '/kasir', true], ['admin', '/ad
 test('Super Admin memilih cara mengisi nomor meja, admin cabang tidak', async ({ page }) => {
     await seed(page, 'super_admin');
     await page.addInitScript(() => localStorage.setItem('pesduls_branch', '01'));
-    await page.route(`${API}/internal/branches`, (r) => r.fulfill(ok(branches)));
-    await page.route(`${API}/internal/tables`, (r) => r.fulfill(ok([])));
+    await page.route(`${API}/internal/branches`, (route) => route.fulfill(ok(branches)));
+    await page.route(`${API}/internal/tables`, (route) => route.fulfill(ok([])));
     let mode = 'manual';
     let isRejected = false;
-    await page.route(`${API}/internal/settings/table-input`, (r) => {
-        if (isRejected) return r.fulfill(fail(500, 'X'));
-        if (r.request().method() === 'PUT') mode = r.request().postDataJSON().mode;
-        return r.fulfill(ok({ mode }));
+    await page.route(`${API}/internal/settings/table-input`, (route) => {
+        if (isRejected) return route.fulfill(fail(500, 'X'));
+        if (route.request().method() === 'PUT') mode = route.request().postDataJSON().mode;
+        return route.fulfill(ok({ mode }));
     });
     await page.goto('/admin/meja');
     const group = page.getByRole('radiogroup', { name: 'Nomor meja di pesanan' });
@@ -135,7 +135,7 @@ test('Super Admin memilih cara mengisi nomor meja, admin cabang tidak', async ({
 
 test('Admin cabang tidak melihat pengaturan nomor meja', async ({ page }) => {
     await seed(page, 'admin');
-    await page.route(`${API}/internal/tables`, (r) => r.fulfill(ok([])));
+    await page.route(`${API}/internal/tables`, (route) => route.fulfill(ok([])));
     await page.goto('/admin/meja');
     await expect(page.getByText('Belum ada meja di cabang ini')).toBeVisible();
     await expect(page.getByRole('radiogroup')).toHaveCount(0);

@@ -5,7 +5,7 @@ import { api } from '../../lib/api';
 import { formErrors } from '../../lib/formErrors';
 import type { Branch } from '../../lib/types';
 import { Field, FormFooter } from '../../components/Field';
-import { btnGhost, btnPrimary, ErrorBox, Icon, inputCls, Loading, Modal, Toggle } from '../../components/ui';
+import { buttonGhost, buttonPrimary, ErrorBox, Icon, inputClass, Loading, Modal, Toggle } from '../../components/ui';
 
 const FIELDS = ['name', 'address', 'is_active'];
 const ERRORS = {
@@ -14,7 +14,7 @@ const ERRORS = {
 };
 
 function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () => void }) {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   const [name, setName] = useState(branch?.name ?? '');
   const [address, setAddress] = useState(branch?.address ?? '');
   const [isActive, setIsActive] = useState(branch?.is_active ?? true);
@@ -25,13 +25,13 @@ function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () =>
       return branch ? api.patch(`/internal/branches/${branch.id}`, { ...body, is_active: isActive }) : api.post('/internal/branches', body);
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['branches'] });
+      queryClient.invalidateQueries({ queryKey: ['branches'] });
       onClose();
     },
   });
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
     if (branch?.is_active && !isActive && !confirm(`Nonaktifkan cabang ${branch.name}? Pelanggan tidak bisa memesan di sini sampai diaktifkan lagi.`)) return;
     save.mutate();
   };
@@ -42,10 +42,10 @@ function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () =>
     <Modal title={branch ? 'Ubah Cabang' : 'Tambah Cabang'} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <Field label="Nama cabang" error={errors.of('name')} hint={branch ? undefined : 'Kode cabang dibuat otomatis.'}>
-          {(props) => <input {...props} value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} placeholder="mis. Dago" className={inputCls} />}
+          {(props) => <input {...props} value={name} onChange={(event) => setName(event.target.value)} required maxLength={100} placeholder="mis. Dago" className={inputClass} />}
         </Field>
         <Field label="Alamat (opsional)" error={errors.of('address')}>
-          {(props) => <textarea {...props} value={address} onChange={(e) => setAddress(e.target.value)} maxLength={255} rows={3} className={`${inputCls} h-auto py-2.5`} />}
+          {(props) => <textarea {...props} value={address} onChange={(event) => setAddress(event.target.value)} maxLength={255} rows={3} className={`${inputClass} h-auto py-2.5`} />}
         </Field>
         {branch && (
           <div className="flex items-center justify-between gap-4 rounded-lg bg-surface-container-low p-3">
@@ -64,32 +64,32 @@ function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () =>
 }
 
 export default function Branches() {
-  const q = useBranches();
+  const branchesQuery = useBranches();
   const [form, setForm] = useState<Branch | 'new' | null>(null);
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="call-name text-4xl">Cabang</h1>
-        <button onClick={() => setForm('new')} className={btnPrimary}>
+        <button onClick={() => setForm('new')} className={buttonPrimary}>
           <Icon name="add" />
           Tambah Cabang
         </button>
       </div>
-      {q.isLoading && <Loading />}
-      {q.isError && <ErrorBox onRetry={() => q.refetch()} />}
+      {branchesQuery.isLoading && <Loading />}
+      {branchesQuery.isError && <ErrorBox onRetry={() => branchesQuery.refetch()} />}
       <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {q.data?.map((b) => (
-          <li key={b.id} data-testid="branch-card" className="flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-5">
+        {branchesQuery.data?.map((branch) => (
+          <li key={branch.id} data-testid="branch-card" className="flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-5">
             <div className="flex items-start justify-between gap-3">
-              <span className="call-name digits text-5xl text-on-surface-variant">{b.code}</span>
-              <span className={`rounded px-2 py-1 text-xs font-bold ${b.is_active ? 'bg-ready-container text-ready' : 'bg-surface-container-high text-on-surface'}`}>{b.is_active ? 'Aktif' : 'Nonaktif'}</span>
+              <span className="call-name digits text-5xl text-on-surface-variant">{branch.code}</span>
+              <span className={`rounded px-2 py-1 text-xs font-bold ${branch.is_active ? 'bg-ready-container text-ready' : 'bg-surface-container-high text-on-surface'}`}>{branch.is_active ? 'Aktif' : 'Nonaktif'}</span>
             </div>
             <div className="flex-1">
-              <h2 className="text-xl font-bold wrap-anywhere">{b.name}</h2>
-              <p className="mt-1 text-[15px] text-on-surface-variant wrap-anywhere">{b.address ?? 'Alamat belum diisi'}</p>
+              <h2 className="text-xl font-bold wrap-anywhere">{branch.name}</h2>
+              <p className="mt-1 text-[15px] text-on-surface-variant wrap-anywhere">{branch.address ?? 'Alamat belum diisi'}</p>
             </div>
-            <button onClick={() => setForm(b)} aria-label={`Ubah ${b.name}`} className={`${btnGhost} self-start`}>
+            <button onClick={() => setForm(branch)} aria-label={`Ubah ${branch.name}`} className={`${buttonGhost} self-start`}>
               Ubah
             </button>
           </li>

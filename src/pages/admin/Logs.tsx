@@ -4,18 +4,18 @@ import { api } from "../../lib/api";
 import { ACTION_LABEL, dateTime, ROLE_LABEL } from "../../lib/format";
 import type { ActivityLog, PageMeta, StaffRole } from "../../lib/types";
 import {
-    btnGhost,
+    buttonGhost,
     Empty,
     ErrorBox,
     Icon,
-    inputCls,
+    inputClass,
     Loading,
 } from "../../components/ui";
 
-type Res = { data: ActivityLog[]; meta: PageMeta };
+type LogsResponse = { data: ActivityLog[]; meta: PageMeta };
 
-const detailText = (d: ActivityLog["detail"]) =>
-    d && Object.keys(d).length ? JSON.stringify(d) : "";
+const detailText = (detail: ActivityLog["detail"]) =>
+    detail && Object.keys(detail).length ? JSON.stringify(detail) : "";
 
 export default function Logs() {
     const [from, setFrom] = useState("");
@@ -23,7 +23,7 @@ export default function Logs() {
     const [role, setRole] = useState<"" | StaffRole>("");
     const [page, setPage] = useState(1);
 
-    const q = useQuery({
+    const logsQuery = useQuery({
         queryKey: ["activity-logs", from, to, role, page],
         placeholderData: keepPreviousData,
         queryFn: async () =>
@@ -37,15 +37,15 @@ export default function Logs() {
                         per_page: 20,
                     },
                 })
-            ).data as Res,
+            ).data as LogsResponse,
     });
 
-    const rows = q.data?.data ?? [];
-    const meta = q.data?.meta;
+    const rows = logsQuery.data?.data ?? [];
+    const meta = logsQuery.data?.meta;
     const reset =
-        <T,>(set: (v: T) => void) =>
-            (v: T) => {
-                set(v);
+        <Value,>(set: (value: Value) => void) =>
+            (value: Value) => {
+                set(value);
                 setPage(1);
             };
 
@@ -53,7 +53,7 @@ export default function Logs() {
         <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="call-name text-4xl">Log Aktivitas</h1>
-                <button onClick={() => q.refetch()} className={btnGhost}>
+                <button onClick={() => logsQuery.refetch()} className={buttonGhost}>
                     <Icon name="refresh" />
                     Perbarui
                 </button>
@@ -66,8 +66,8 @@ export default function Logs() {
                         type="date"
                         value={from}
                         max={to || undefined}
-                        onChange={(e) => reset(setFrom)(e.target.value)}
-                        className={`${inputCls} w-40`}
+                        onChange={(event) => reset(setFrom)(event.target.value)}
+                        className={`${inputClass} w-40`}
                     />
                 </label>
                 <label className="flex flex-col gap-1.5 text-sm font-semibold">
@@ -76,30 +76,30 @@ export default function Logs() {
                         type="date"
                         value={to}
                         min={from || undefined}
-                        onChange={(e) => reset(setTo)(e.target.value)}
-                        className={`${inputCls} w-40`}
+                        onChange={(event) => reset(setTo)(event.target.value)}
+                        className={`${inputClass} w-40`}
                     />
                 </label>
                 <label className="flex flex-col gap-1.5 text-sm font-semibold">
                     Role
                     <select
                         value={role}
-                        onChange={(e) => reset(setRole)(e.target.value as "" | StaffRole)}
-                        className={`${inputCls} w-36`}
+                        onChange={(event) => reset(setRole)(event.target.value as "" | StaffRole)}
+                        className={`${inputClass} w-36`}
                     >
                         <option value="">Semua</option>
-                        {(Object.keys(ROLE_LABEL) as StaffRole[]).map((r) => (
-                            <option key={r} value={r}>
-                                {ROLE_LABEL[r]}
+                        {(Object.keys(ROLE_LABEL) as StaffRole[]).map((role) => (
+                            <option key={role} value={role}>
+                                {ROLE_LABEL[role]}
                             </option>
                         ))}
                     </select>
                 </label>
             </div>
 
-            {q.isLoading && <Loading />}
-            {q.isError && <ErrorBox onRetry={() => q.refetch()} />}
-            {q.isSuccess && rows.length === 0 && (
+            {logsQuery.isLoading && <Loading />}
+            {logsQuery.isError && <ErrorBox onRetry={() => logsQuery.refetch()} />}
+            {logsQuery.isSuccess && rows.length === 0 && (
                 <Empty icon="history" text="Belum ada aktivitas." />
             )}
 
@@ -116,24 +116,24 @@ export default function Logs() {
                             </tr>
                         </thead>
                         <tbody>
-                            {rows.map((l) => (
+                            {rows.map((log) => (
                                 <tr
-                                    key={l.id}
+                                    key={log.id}
                                     className="border-t border-surface-container-high align-top"
                                 >
                                     <td className="whitespace-nowrap px-4 py-2.5">
-                                        {dateTime(l.created_at)}
+                                        {dateTime(log.created_at)}
                                     </td>
                                     <td className="px-4 py-2.5">
-                                        {l.employee && <p className="font-semibold">{l.employee.name}</p>}
-                                        <p className={l.employee ? "text-xs text-on-surface-variant" : ""}>{ROLE_LABEL[l.role]}</p>
+                                        {log.employee && <p className="font-semibold">{log.employee.name}</p>}
+                                        <p className={log.employee ? "text-xs text-on-surface-variant" : ""}>{ROLE_LABEL[log.role]}</p>
                                     </td>
                                     <td className="px-4 py-2.5 font-semibold">
-                                        {ACTION_LABEL[l.action] ?? l.action}
+                                        {ACTION_LABEL[log.action] ?? log.action}
                                     </td>
-                                    <td className="px-4 py-2.5">{l.target ?? "-"}</td>
+                                    <td className="px-4 py-2.5">{log.target ?? "-"}</td>
                                     <td className="max-w-xs break-words px-4 py-2.5 text-xs text-on-surface-variant">
-                                        {detailText(l.detail)}
+                                        {detailText(log.detail)}
                                     </td>
                                 </tr>
                             ))}
@@ -145,9 +145,9 @@ export default function Logs() {
             {meta && meta.last_page > 1 && (
                 <div className="flex items-center justify-between">
                     <button
-                        onClick={() => setPage((p) => p - 1)}
+                        onClick={() => setPage((current) => current - 1)}
                         disabled={page <= 1}
-                        className={btnGhost}
+                        className={buttonGhost}
                     >
                         Sebelumnya
                     </button>
@@ -155,9 +155,9 @@ export default function Logs() {
                         Halaman {meta.current_page} dari {meta.last_page}
                     </span>
                     <button
-                        onClick={() => setPage((p) => p + 1)}
+                        onClick={() => setPage((current) => current + 1)}
                         disabled={page >= meta.last_page}
-                        className={btnGhost}
+                        className={buttonGhost}
                     >
                         Berikutnya
                     </button>

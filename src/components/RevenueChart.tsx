@@ -8,22 +8,22 @@ const HEIGHT = 300;
 const PAD = { top: 16, right: 20, bottom: 32, left: 60 };
 const compact = new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 });
 
-type XY = { x: number; y: number };
+type Point = { left: number; top: number };
 
 /** Kurva halus yang tidak pernah melewati nilai datanya (monotone cubic). */
-function smoothPath(points: XY[]) {
+function smoothPath(points: Point[]) {
     if (points.length === 0) return '';
-    const slopes = points.slice(1).map((p, i) => (p.y - points[i].y) / (p.x - points[i].x));
-    const tangents = points.map((_, i) => {
-        const before = slopes[i - 1] ?? slopes[i] ?? 0;
-        const after = slopes[i] ?? before;
+    const slopes = points.slice(1).map((point, index) => (point.top - points[index].top) / (point.left - points[index].left));
+    const tangents = points.map((_point, index) => {
+        const before = slopes[index - 1] ?? slopes[index] ?? 0;
+        const after = slopes[index] ?? before;
         return before * after <= 0 ? 0 : (2 * before * after) / (before + after);
     });
-    return points.reduce((path, p, i) => {
-        if (i === 0) return `M${p.x},${p.y}`;
-        const prev = points[i - 1];
-        const third = (p.x - prev.x) / 3;
-        return `${path}C${prev.x + third},${prev.y + tangents[i - 1] * third} ${p.x - third},${p.y - tangents[i] * third} ${p.x},${p.y}`;
+    return points.reduce((path, point, index) => {
+        if (index === 0) return `M${point.left},${point.top}`;
+        const previousPoint = points[index - 1];
+        const third = (point.left - previousPoint.left) / 3;
+        return `${path}C${previousPoint.left + third},${previousPoint.top + tangents[index - 1] * third} ${point.left - third},${point.top - tangents[index] * third} ${point.left},${point.top}`;
     }, '');
 }
 
@@ -31,9 +31,9 @@ function smoothPath(points: XY[]) {
 function scaleFor(max: number) {
     const rough = Math.max(max, 1) / 4;
     const power = 10 ** Math.floor(Math.log10(rough));
-    const step = Math.max(1, [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= rough) ?? rough);
+    const step = Math.max(1, [1, 2, 2.5, 5, 10].map((multiplier) => multiplier * power).find((candidate) => candidate >= rough) ?? rough);
     const count = Math.max(1, Math.ceil(max / step));
-    return { top: step * count, ticks: Array.from({ length: count + 1 }, (_, i) => i * step) };
+    return { top: step * count, ticks: Array.from({ length: count + 1 }, (_unused, index) => index * step) };
 }
 
 export function RevenueChart({ data, previous }: { data: Bucket[]; previous?: Bucket[] }) {
@@ -52,22 +52,22 @@ export function RevenueChart({ data, previous }: { data: Bucket[]; previous?: Bu
 
     const plotWidth = Math.max(0, width - PAD.left - PAD.right);
     const baseline = HEIGHT - PAD.bottom;
-    const { top, ticks } = scaleFor(Math.max(...data.map((b) => b.revenue), ...(previous ?? []).map((b) => b.revenue)));
-    const xAt = (i: number) => PAD.left + (data.length === 1 ? plotWidth / 2 : (i / (data.length - 1)) * plotWidth);
-    const yAt = (value: number) => baseline - (value / top) * (baseline - PAD.top);
-    const toPoints = (buckets: Bucket[]) => buckets.map((b, i) => ({ x: xAt(i), y: yAt(b.revenue) }));
+    const { top, ticks } = scaleFor(Math.max(...data.map((bucket) => bucket.revenue), ...(previous ?? []).map((bucket) => bucket.revenue)));
+    const leftAt = (index: number) => PAD.left + (data.length === 1 ? plotWidth / 2 : (index / (data.length - 1)) * plotWidth);
+    const topAt = (value: number) => baseline - (value / top) * (baseline - PAD.top);
+    const toPoints = (buckets: Bucket[]) => buckets.map((bucket, index) => ({ left: leftAt(index), top: topAt(bucket.revenue) }));
     const points = toPoints(data);
     const line = smoothPath(points);
     const labelEvery = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(plotWidth / 76))));
 
-    const track = (e: PointerEvent) => {
-        const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
-        const ratio = plotWidth ? (x - PAD.left) / plotWidth : 0;
+    const track = (event: PointerEvent) => {
+        const pointerLeft = event.clientX - event.currentTarget.getBoundingClientRect().left;
+        const ratio = plotWidth ? (pointerLeft - PAD.left) / plotWidth : 0;
         setHovered(Math.min(data.length - 1, Math.max(0, Math.round(ratio * (data.length - 1)))));
     };
 
     const active = hovered !== null ? data[hovered] : undefined;
-    const activeX = hovered !== null ? xAt(hovered) : 0;
+    const activeLeft = hovered !== null ? leftAt(hovered) : 0;
     const before = hovered !== null ? previous?.[hovered] : undefined;
 
     return (
@@ -94,33 +94,33 @@ export function RevenueChart({ data, previous }: { data: Bucket[]; previous?: Bu
                         </clipPath>
                     </defs>
 
-                    {ticks.map((t) => (
-                        <g key={t}>
-                            <line x1={PAD.left} x2={width - PAD.right} y1={yAt(t)} y2={yAt(t)} stroke="#fff" strokeOpacity={t === 0 ? 0.28 : 0.09} />
-                            <text x={PAD.left - 12} y={yAt(t) + 4} textAnchor="end" fontSize="12" fill="#fff" fillOpacity="0.68" className="digits">
-                                {compact.format(t)}
+                    {ticks.map((tick) => (
+                        <g key={tick}>
+                            <line x1={PAD.left} x2={width - PAD.right} y1={topAt(tick)} y2={topAt(tick)} stroke="#fff" strokeOpacity={tick === 0 ? 0.28 : 0.09} />
+                            <text x={PAD.left - 12} y={topAt(tick) + 4} textAnchor="end" fontSize="12" fill="#fff" fillOpacity="0.68" className="digits">
+                                {compact.format(tick)}
                             </text>
                         </g>
                     ))}
-                    {data.map((b, i) =>
-                        i % labelEvery === 0 ? (
-                            <text key={b.key} x={xAt(i)} y={HEIGHT - 8} textAnchor="middle" fontSize="12" fill="#fff" fillOpacity="0.68">
-                                {b.label}
+                    {data.map((bucket, index) =>
+                        index % labelEvery === 0 ? (
+                            <text key={bucket.key} x={leftAt(index)} y={HEIGHT - 8} textAnchor="middle" fontSize="12" fill="#fff" fillOpacity="0.68">
+                                {bucket.label}
                             </text>
                         ) : null,
                     )}
 
                     <g clipPath={`url(#${id}-reveal)`}>
                         {previous && <path d={smoothPath(toPoints(previous))} fill="none" stroke="#fff" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="3 5" />}
-                        <path d={`${line}L${points.at(-1)?.x},${baseline}L${points[0]?.x},${baseline}Z`} fill={`url(#${id}-fill)`} />
+                        <path d={`${line}L${points.at(-1)?.left},${baseline}L${points[0]?.left},${baseline}Z`} fill={`url(#${id}-fill)`} />
                         <path d={line} fill="none" stroke="var(--color-ember)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                        {points.length === 1 && <circle cx={points[0].x} cy={points[0].y} r="5" fill="var(--color-ember)" />}
+                        {points.length === 1 && <circle cx={points[0].left} cy={points[0].top} r="5" fill="var(--color-ember)" />}
                     </g>
 
                     {active && (
                         <g pointerEvents="none">
-                            <line x1={activeX} x2={activeX} y1={PAD.top} y2={baseline} stroke="#fff" strokeOpacity="0.4" />
-                            <circle cx={activeX} cy={yAt(active.revenue)} r="6" fill="var(--color-ember)" stroke="var(--color-night)" strokeWidth="3" />
+                            <line x1={activeLeft} x2={activeLeft} y1={PAD.top} y2={baseline} stroke="#fff" strokeOpacity="0.4" />
+                            <circle cx={activeLeft} cy={topAt(active.revenue)} r="6" fill="var(--color-ember)" stroke="var(--color-night)" strokeWidth="3" />
                         </g>
                     )}
                 </svg>
@@ -128,7 +128,7 @@ export function RevenueChart({ data, previous }: { data: Bucket[]; previous?: Bu
             {active && (
                 <div
                     className="digits pointer-events-none absolute top-1 w-48 rounded-lg bg-white p-3 text-sm text-on-surface shadow-lg"
-                    style={{ transform: `translateX(${activeX + 212 > width ? activeX - 204 : activeX + 12}px)` }}
+                    style={{ transform: `translateX(${activeLeft + 212 > width ? activeLeft - 204 : activeLeft + 12}px)` }}
                 >
                     <p className="text-on-surface-variant">{active.title}</p>
                     <p className="mt-0.5 text-lg font-extrabold">{rupiah(active.revenue)}</p>

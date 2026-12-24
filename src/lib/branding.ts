@@ -10,17 +10,17 @@ const READABLE = 4.5;
 export const DEFAULT_COLOR = '#c64600';
 export const isHexColor = (text: string) => /^#[0-9a-f]{6}$/i.test(text);
 
-const toRgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
+const toRgb = (hex: string) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16)) as Rgb;
 const mix = (from: string, to: string, amount: number) => {
   const target = toRgb(to);
-  return `#${toRgb(from).map((c, i) => Math.round(c + (target[i] - c) * amount).toString(16).padStart(2, '0')).join('')}`;
+  return `#${toRgb(from).map((channel, index) => Math.round(channel + (target[index] - channel) * amount).toString(16).padStart(2, '0')).join('')}`;
 };
 const luminance = (hex: string) => {
-  const [r, g, b] = toRgb(hex).map((c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const [red, green, blue] = toRgb(hex).map((channel) => (channel / 255 <= 0.03928 ? channel / 255 / 12.92 : ((channel / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 };
-const contrast = (a: string, b: string) => {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+const contrast = (firstColor: string, secondColor: string) => {
+  const [light, dark] = [luminance(firstColor), luminance(secondColor)].sort((first, second) => second - first);
   return (light + 0.05) / (dark + 0.05);
 };
 /** Geser warna ke arah `toward` sampai terbaca di atas `background`. */

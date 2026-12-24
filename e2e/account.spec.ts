@@ -9,25 +9,25 @@ const sessions = [
 test('Karyawan: ganti PIN sendiri dan keluarkan perangkat lain', async ({ page }) => {
     await seed(page, 'dapur');
     let list = sessions;
-    await page.route(`${API}/internal/kitchen/queue`, (r) => r.fulfill(ok([])));
-    await page.route(`${API}/internal/auth/sessions`, (r) => r.fulfill(ok(list)));
-    await page.route(`${API}/internal/auth/sessions/2`, (r) => {
-        expect(r.request().method()).toBe('DELETE');
+    await page.route(`${API}/internal/kitchen/queue`, (route) => route.fulfill(ok([])));
+    await page.route(`${API}/internal/auth/sessions`, (route) => route.fulfill(ok(list)));
+    await page.route(`${API}/internal/auth/sessions/2`, (route) => {
+        expect(route.request().method()).toBe('DELETE');
         list = [sessions[0]];
-        return r.fulfill({ status: 204 });
+        return route.fulfill({ status: 204 });
     });
     let attempt = 0;
-    await page.route(`${API}/internal/auth/pin`, (r) => {
-        expect(r.request().postDataJSON()).toEqual({ current_pin: '482915', pin: '730518', pin_confirmation: '730518' });
-        if (++attempt === 1) return r.fulfill(fail(422, 'PIN_INVALID', { errors: { current_pin: ['PIN lama salah.'] } }));
-        if (attempt === 2) return r.fulfill(fail(429, 'TOO_MANY_ATTEMPTS', { retry_after: 120 }));
-        return r.fulfill(ok(employee('dapur')));
+    await page.route(`${API}/internal/auth/pin`, (route) => {
+        expect(route.request().postDataJSON()).toEqual({ current_pin: '482915', pin: '730518', pin_confirmation: '730518' });
+        if (++attempt === 1) return route.fulfill(fail(422, 'PIN_INVALID', { errors: { current_pin: ['PIN lama salah.'] } }));
+        if (attempt === 2) return route.fulfill(fail(429, 'TOO_MANY_ATTEMPTS', { retry_after: 120 }));
+        return route.fulfill(ok(employee('dapur')));
     });
 
     await page.goto('/dapur');
     await page.getByRole('link', { name: 'Akun' }).click();
     await expect(page.getByTestId('device-row').filter({ hasText: 'Perangkat ini' }).getByRole('button')).toHaveCount(0);
-    page.on('dialog', (d) => d.accept());
+    page.on('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Keluarkan Safari di iPhone' }).click();
     await expect(page.getByTestId('device-row')).toHaveCount(1);
 
@@ -46,10 +46,10 @@ test('Karyawan: ganti PIN sendiri dan keluarkan perangkat lain', async ({ page }
 
 test('Super Admin: ganti password', async ({ page }) => {
     await seed(page, 'super_admin');
-    await page.route(`${API}/internal/auth/sessions`, (r) => r.fulfill(ok(sessions)));
-    await page.route(`${API}/internal/auth/password`, (r) => {
-        expect(r.request().postDataJSON()).toEqual({ current_password: 'password1', password: 'rahasia22', password_confirmation: 'rahasia22' });
-        return r.fulfill(ok(employee('super_admin')));
+    await page.route(`${API}/internal/auth/sessions`, (route) => route.fulfill(ok(sessions)));
+    await page.route(`${API}/internal/auth/password`, (route) => {
+        expect(route.request().postDataJSON()).toEqual({ current_password: 'password1', password: 'rahasia22', password_confirmation: 'rahasia22' });
+        return route.fulfill(ok(employee('super_admin')));
     });
     await page.goto('/admin/akun');
     await page.getByLabel('Password sekarang').fill('password1');
@@ -61,8 +61,8 @@ test('Super Admin: ganti password', async ({ page }) => {
 
 test('nama usaha di perangkat mengikuti perubahan pemilik', async ({ page }) => {
     await seed(page, 'dapur');
-    await page.route(`${API}/internal/kitchen/queue`, (r) => r.fulfill(ok([])));
-    await page.route(`${API}/internal/auth/me`, (r) => r.fulfill(ok(employee('dapur', { company: { name: 'Kopi Senja', slug: 'pesdul', logo_url: null, primary_color: '#0a5c8a' } }))));
+    await page.route(`${API}/internal/kitchen/queue`, (route) => route.fulfill(ok([])));
+    await page.route(`${API}/internal/auth/me`, (route) => route.fulfill(ok(employee('dapur', { company: { name: 'Kopi Senja', slug: 'pesdul', logo_url: null, primary_color: '#0a5c8a' } }))));
     await page.goto('/dapur');
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pesduls_staff')!).company.name)).toBe('Kopi Senja');
     await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--color-primary-container'))).toBe('#0a5c8a');
@@ -72,12 +72,12 @@ test('data lama yang terlambat datang tidak membatalkan ganti PIN', async ({ pag
     await seed(page, 'dapur', { must_change_pin: true });
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route(`${API}/internal/kitchen/queue`, (r) => r.fulfill(ok([])));
-    await page.route(`${API}/internal/auth/me`, async (r) => {
+    await page.route(`${API}/internal/kitchen/queue`, (route) => route.fulfill(ok([])));
+    await page.route(`${API}/internal/auth/me`, async (route) => {
         await held;
-        await r.fulfill(ok(employee('dapur', { must_change_pin: true }))).catch(() => {});
+        await route.fulfill(ok(employee('dapur', { must_change_pin: true }))).catch(() => {});
     });
-    await page.route(`${API}/internal/auth/pin`, (r) => r.fulfill(ok(employee('dapur'))));
+    await page.route(`${API}/internal/auth/pin`, (route) => route.fulfill(ok(employee('dapur'))));
     await page.goto('/pin-baru');
     await page.getByLabel('PIN sekarang').fill('482915');
     await page.getByLabel('PIN baru', { exact: true }).fill('730518');
@@ -90,19 +90,19 @@ test('data lama yang terlambat datang tidak membatalkan ganti PIN', async ({ pag
 });
 
 test('daftar usaha baru langsung masuk sebagai pemilik', async ({ page }) => {
-    await page.route(`${API}/**`, (r) => r.abort());
-    await page.route(`${API}/companies/pesdul`, (r) => r.fulfill(ok({ name: 'Pesdul', slug: 'pesdul', logo_url: null, primary_color: null })));
+    await page.route(`${API}/**`, (route) => route.abort());
+    await page.route(`${API}/companies/pesdul`, (route) => route.fulfill(ok({ name: 'Pesdul', slug: 'pesdul', logo_url: null, primary_color: null })));
     let attempt = 0;
-    await page.route(`${API}/companies`, (r) => {
-        const body = r.request().postDataJSON();
+    await page.route(`${API}/companies`, (route) => {
+        const body = route.request().postDataJSON();
         expect(body).toMatchObject({ company_name: "Kopi Senja's", owner_name: 'Rina', email: 'rina@kopi.test', password: 'rahasia22', password_confirmation: 'rahasia22' });
         if (++attempt === 1) {
             expect(body.slug).toBe('kopi-senjas');
-            return r.fulfill(fail(422, 'VALIDATION_ERROR', { errors: { slug: ['Alamat usaha ini sudah dipakai.'] } }));
+            return route.fulfill(fail(422, 'VALIDATION_ERROR', { errors: { slug: ['Alamat usaha ini sudah dipakai.'] } }));
         }
         expect(body.slug).toBe('kopi-rina');
         const owner = employee('super_admin', { name: 'Rina', company: { name: "Kopi Senja's", slug: 'kopi-rina', logo_url: null, primary_color: null } });
-        return r.fulfill(ok({ token: 'baru', employee: owner }, 201));
+        return route.fulfill(ok({ token: 'baru', employee: owner }, 201));
     });
     await page.goto('/pesdul/login');
     await page.getByRole('button', { name: 'Masuk sebagai pemilik' }).click();
@@ -123,19 +123,19 @@ test('daftar usaha baru langsung masuk sebagai pemilik', async ({ page }) => {
 
 test('pemilik baru: panel terkunci sampai kode dari email benar', async ({ page }) => {
     await seed(page, 'super_admin', { email_to_verify: 'rina@salah.test' });
-    await page.route(`${API}/internal/branches`, (r) => r.fulfill(ok([])));
+    await page.route(`${API}/internal/branches`, (route) => route.fulfill(ok([])));
     const resent: unknown[] = [];
-    await page.route(`${API}/internal/auth/email/code`, (r) => {
-        const { email } = r.request().postDataJSON();
+    await page.route(`${API}/internal/auth/email/code`, (route) => {
+        const { email } = route.request().postDataJSON();
         resent.push(email);
-        if (!email) return r.fulfill({ ...fail(429, 'TOO_MANY_ATTEMPTS'), headers: { 'Retry-After': '45' } });
-        return r.fulfill(ok(employee('super_admin', { email_to_verify: email })));
+        if (!email) return route.fulfill({ ...fail(429, 'TOO_MANY_ATTEMPTS'), headers: { 'Retry-After': '45' } });
+        return route.fulfill(ok(employee('super_admin', { email_to_verify: email })));
     });
     const codes: string[] = [];
-    await page.route(`${API}/internal/auth/email/verify`, (r) => {
-        const { code } = r.request().postDataJSON();
+    await page.route(`${API}/internal/auth/email/verify`, (route) => {
+        const { code } = route.request().postDataJSON();
         codes.push(code);
-        return r.fulfill(code === '482915' ? ok(employee('super_admin', { email_to_verify: null })) : fail(422, 'CODE_INVALID', { errors: { code: ['Kode salah.'] } }));
+        return route.fulfill(code === '482915' ? ok(employee('super_admin', { email_to_verify: null })) : fail(422, 'CODE_INVALID', { errors: { code: ['Kode salah.'] } }));
     });
 
     await page.goto('/admin/usaha');

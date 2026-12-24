@@ -6,7 +6,7 @@ import { dateTime, ROLE_LABEL } from '../lib/format';
 import { formErrors } from '../lib/formErrors';
 import type { DeviceSession } from '../lib/types';
 import { Field } from '../components/Field';
-import { Alert, btnGhost, btnPrimary, ErrorBox, Icon, inputCls, Loading } from '../components/ui';
+import { Alert, buttonGhost, buttonPrimary, ErrorBox, Icon, inputClass, Loading } from '../components/ui';
 
 const PIN = { min: undefined, max: 8, newMax: 6, current: 'PIN sekarang', next: 'PIN baru', repeat: 'Ulangi PIN baru', hint: '6 angka. Jangan pakai angka berurutan, berulang, atau kode karyawan.' };
 const PASSWORD = { min: 8, max: 255, newMax: 72, current: 'Password sekarang', next: 'Password baru', repeat: 'Ulangi password baru', hint: 'Minimal 8 karakter, berisi huruf dan angka.' };
@@ -18,7 +18,7 @@ function ChangeSecret() {
     const isPin = staff?.role !== 'super_admin';
     const text = isPin ? PIN : PASSWORD;
     const secret = isPin ? 'pin' : 'password';
-    const qc = useQueryClient();
+    const queryClient = useQueryClient();
     const [form, setForm] = useState(EMPTY);
 
     // Isian diambil dari state, bukan argumen mutate: argumen ikut tersimpan di cache mutasi.
@@ -29,7 +29,7 @@ function ChangeSecret() {
         },
         onSuccess: () => {
             setForm(EMPTY);
-            qc.invalidateQueries({ queryKey: ['sessions'] });
+            queryClient.invalidateQueries({ queryKey: ['sessions'] });
         },
     });
     const errors = formErrors(save.error, [`current_${secret}`, secret]);
@@ -39,17 +39,17 @@ function ChangeSecret() {
         maxLength: max,
         inputMode: isPin ? ('numeric' as const) : undefined,
         value: form[key],
-        onChange: (e: { target: { value: string } }) => {
+        onChange: (event: { target: { value: string } }) => {
             if (save.isSuccess) save.reset();
-            setForm({ ...form, [key]: isPin ? e.target.value.replace(/\D/g, '') : e.target.value });
+            setForm({ ...form, [key]: isPin ? event.target.value.replace(/\D/g, '') : event.target.value });
         },
-        className: inputCls,
+        className: inputClass,
     });
 
     return (
         <form
-            onSubmit={(e: FormEvent) => {
-                e.preventDefault();
+            onSubmit={(event: FormEvent) => {
+                event.preventDefault();
                 save.mutate();
             }}
             className="flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-5 sm:p-6"
@@ -67,7 +67,7 @@ function ChangeSecret() {
             <Field label={text.repeat}>{(props) => <input {...props} {...input('repeat', text.newMax)} autoComplete="new-password" />}</Field>
             {errors.general && <Alert>{errors.general}</Alert>}
             <div className="flex flex-wrap items-center gap-3">
-                <button type="submit" disabled={save.isPending} className={btnPrimary}>
+                <button type="submit" disabled={save.isPending} className={buttonPrimary}>
                     {save.isPending ? 'Menyimpan...' : isPin ? 'Simpan PIN' : 'Simpan password'}
                 </button>
                 <span role="status" className="text-[15px] font-semibold text-ready">
@@ -79,14 +79,14 @@ function ChangeSecret() {
 }
 
 function Devices() {
-    const qc = useQueryClient();
-    const q = useQuery({
+    const queryClient = useQueryClient();
+    const sessionsQuery = useQuery({
         queryKey: ['sessions'],
         queryFn: async () => (await api.get('/internal/auth/sessions')).data.data as DeviceSession[],
     });
     const end = useMutation({
         mutationFn: async (id: number) => api.delete(`/internal/auth/sessions/${id}`),
-        onSettled: () => qc.invalidateQueries({ queryKey: ['sessions'] }),
+        onSettled: () => queryClient.invalidateQueries({ queryKey: ['sessions'] }),
     });
     return (
         <section aria-label="Perangkat" className="rounded-2xl bg-surface-container-lowest p-5 sm:p-6">
@@ -97,23 +97,23 @@ function Devices() {
                     <Alert>{friendlyError(end.error, { NOT_FOUND: 'Perangkat ini sudah keluar.' })}</Alert>
                 </div>
             )}
-            {q.isLoading && <Loading />}
-            {q.isError && <ErrorBox onRetry={() => q.refetch()} />}
+            {sessionsQuery.isLoading && <Loading />}
+            {sessionsQuery.isError && <ErrorBox onRetry={() => sessionsQuery.refetch()} />}
             <ul className="mt-3 divide-y divide-surface-container-high">
-                {q.data?.map((s) => (
-                    <li key={s.id} data-testid="device-row" className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
+                {sessionsQuery.data?.map((session) => (
+                    <li key={session.id} data-testid="device-row" className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
                         <Icon name="devices" size={24} />
                         <div className="min-w-48 flex-1">
-                            <p className="font-bold wrap-anywhere">{s.device}</p>
+                            <p className="font-bold wrap-anywhere">{session.device}</p>
                             <p className="text-sm text-on-surface-variant">
-                                Masuk {dateTime(s.logged_in_at)}
-                                {s.last_used_at && !s.is_current && `, terakhir dipakai ${dateTime(s.last_used_at)}`}
+                                Masuk {dateTime(session.logged_in_at)}
+                                {session.last_used_at && !session.is_current && `, terakhir dipakai ${dateTime(session.last_used_at)}`}
                             </p>
                         </div>
-                        {s.is_current ? (
+                        {session.is_current ? (
                             <span className="rounded bg-ready-container px-2 py-1 text-sm font-bold text-ready">Perangkat ini</span>
                         ) : (
-                            <button onClick={() => confirm(`Keluarkan ${s.device}? Perangkat itu harus login lagi.`) && end.mutate(s.id)} disabled={end.isPending} aria-label={`Keluarkan ${s.device}`} className={btnGhost}>
+                            <button onClick={() => confirm(`Keluarkan ${session.device}? Perangkat itu harus login lagi.`) && end.mutate(session.id)} disabled={end.isPending} aria-label={`Keluarkan ${session.device}`} className={buttonGhost}>
                                 Keluarkan
                             </button>
                         )}

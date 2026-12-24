@@ -8,7 +8,7 @@ import { elapsed } from '../lib/format';
 import { TICKET_MOVE } from '../lib/motion';
 import type { CallableTable, WaitlistEntry } from '../lib/types';
 import { TableChoices } from '../components/TableChoices';
-import { Alert, btnGhost, btnPrimary, ErrorBox, Icon, Loading, Modal } from '../components/ui';
+import { Alert, buttonGhost, buttonPrimary, ErrorBox, Icon, Loading, Modal } from '../components/ui';
 
 const ERRORS = { NOT_FOUND: 'Nomor ini sudah tidak ada di antrean.' };
 
@@ -24,11 +24,11 @@ function Countdown({ until }: { until: string }) {
 }
 
 function TablePicker({ entry, taken, onClose }: { entry: WaitlistEntry; taken: string[]; onClose: () => void }) {
-    const qc = useQueryClient();
+    const queryClient = useQueryClient();
     const call = useMutation({
         mutationFn: async (table: CallableTable) => api.post(`/internal/waitlist/${entry.id}/call`, { dining_table_id: table.id }),
         onSuccess: onClose,
-        onSettled: () => qc.invalidateQueries({ queryKey: ['waitlist'] }),
+        onSettled: () => queryClient.invalidateQueries({ queryKey: ['waitlist'] }),
     });
 
     return (
@@ -71,16 +71,16 @@ function EntryCard({ entry, isBusy, onCall, onConfirm, onSkip, ref }: { entry: W
             {isCalled && <p className="text-[15px]">Ditawari <strong>Meja {entry.table_number}</strong>. Konfirmasi setelah orangnya datang.</p>}
             <div className="flex gap-2">
                 {isCalled ? (
-                    <button onClick={onConfirm} disabled={isBusy} aria-label={`Konfirmasi nomor ${entry.number}`} className={`${btnPrimary} flex-1`}>
+                    <button onClick={onConfirm} disabled={isBusy} aria-label={`Konfirmasi nomor ${entry.number}`} className={`${buttonPrimary} flex-1`}>
                         Sudah datang
                     </button>
                 ) : (
-                    <button onClick={onCall} disabled={isBusy} aria-label={`Panggil nomor ${entry.number}`} className={`${btnPrimary} flex-1`}>
+                    <button onClick={onCall} disabled={isBusy} aria-label={`Panggil nomor ${entry.number}`} className={`${buttonPrimary} flex-1`}>
                         <Icon name="campaign" />
                         Panggil
                     </button>
                 )}
-                <button onClick={onSkip} disabled={isBusy} aria-label={`Lewati nomor ${entry.number}`} className={btnGhost}>
+                <button onClick={onSkip} disabled={isBusy} aria-label={`Lewati nomor ${entry.number}`} className={buttonGhost}>
                     Lewati
                 </button>
             </div>
@@ -90,15 +90,15 @@ function EntryCard({ entry, isBusy, onCall, onConfirm, onSkip, ref }: { entry: W
 
 /** Antrean makan di tempat saat restoran penuh. */
 export default function Waitlist() {
-    const qc = useQueryClient();
+    const queryClient = useQueryClient();
     const [calling, setCalling] = useState<WaitlistEntry | null>(null);
 
-    const q = useQuery({
+    const waitlistQuery = useQuery({
         queryKey: ['waitlist'],
         queryFn: async () => (await api.get('/internal/waitlist')).data.data as WaitlistEntry[],
         refetchInterval: POLL_MS,
     });
-    const settle = { onSettled: () => qc.invalidateQueries({ queryKey: ['waitlist'] }) };
+    const settle = { onSettled: () => queryClient.invalidateQueries({ queryKey: ['waitlist'] }) };
     const confirmEntry = useMutation({ mutationFn: async (id: string) => api.post(`/internal/waitlist/${id}/confirm`), ...settle });
     const skip = useMutation({ mutationFn: async (id: string) => api.delete(`/internal/waitlist/${id}`), ...settle });
     const isBusy = confirmEntry.isPending || skip.isPending;
@@ -111,10 +111,10 @@ export default function Waitlist() {
         skip.mutate(entry.id);
     };
 
-    const list = q.data ?? [];
-    const called = list.filter((e) => e.status === 'called');
-    const waiting = list.filter((e) => e.status === 'waiting');
-    const people = waiting.reduce((sum, e) => sum + e.party_size, 0);
+    const list = waitlistQuery.data ?? [];
+    const called = list.filter((entry) => entry.status === 'called');
+    const waiting = list.filter((entry) => entry.status === 'waiting');
+    const people = waiting.reduce((sum, entry) => sum + entry.party_size, 0);
     const sections = [
         { title: 'Sedang dipanggil', entries: called, empty: 'Belum ada nomor yang dipanggil.' },
         { title: 'Menunggu', entries: waiting, empty: 'Tidak ada yang menunggu. Pelanggan bisa mengantre saat makan di tempat ditandai penuh.' },
@@ -131,35 +131,35 @@ export default function Waitlist() {
                 )}
             </div>
             {failed && <Alert>{friendlyError(failed, ERRORS)}</Alert>}
-            {q.isLoading && <Loading />}
-            {q.isError && <ErrorBox onRetry={() => q.refetch()} />}
-            {q.data &&
-                sections.map((s) => (
-                    <section key={s.title} aria-label={s.title}>
+            {waitlistQuery.isLoading && <Loading />}
+            {waitlistQuery.isError && <ErrorBox onRetry={() => waitlistQuery.refetch()} />}
+            {waitlistQuery.data &&
+                sections.map((section) => (
+                    <section key={section.title} aria-label={section.title}>
                         <h2 className="mb-3 text-lg font-bold">
-                            {s.title} <span className="digits font-semibold text-on-surface-variant">{s.entries.length}</span>
+                            {section.title} <span className="digits font-semibold text-on-surface-variant">{section.entries.length}</span>
                         </h2>
                         <ul className="relative grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
                             <AnimatePresence initial={false} mode="popLayout">
-                                {s.entries.map((e) => (
+                                {section.entries.map((entry) => (
                                     <EntryCard
-                                        key={e.id}
-                                        entry={e}
+                                        key={entry.id}
+                                        entry={entry}
                                         isBusy={isBusy}
-                                        onCall={() => setCalling(e)}
+                                        onCall={() => setCalling(entry)}
                                         onConfirm={() => {
                                             skip.reset();
-                                            confirmEntry.mutate(e.id);
+                                            confirmEntry.mutate(entry.id);
                                         }}
-                                        onSkip={() => askSkip(e)}
+                                        onSkip={() => askSkip(entry)}
                                     />
                                 ))}
                             </AnimatePresence>
                         </ul>
-                        {s.entries.length === 0 && <p className="text-[15px] text-on-surface-variant">{s.empty}</p>}
+                        {section.entries.length === 0 && <p className="text-[15px] text-on-surface-variant">{section.empty}</p>}
                     </section>
                 ))}
-            {calling && <TablePicker entry={calling} taken={called.flatMap((e) => e.table_number ?? [])} onClose={() => setCalling(null)} />}
+            {calling && <TablePicker entry={calling} taken={called.flatMap((entry) => entry.table_number ?? [])} onClose={() => setCalling(null)} />}
         </div>
     );
 }

@@ -7,20 +7,20 @@ type Point = RevenueReport['series'][number];
 
 export const MAX_DAYS = 366;
 const DAY = 86_400_000;
-const parse = (ymd: string) => new Date(`${ymd}T00:00:00Z`);
-const toYmd = (d: Date) => d.toISOString().slice(0, 10);
-const addDays = (ymd: string, n: number) => toYmd(new Date(parse(ymd).getTime() + n * DAY));
-const mondayOf = (ymd: string) => addDays(ymd, -((parse(ymd).getUTCDay() + 6) % 7));
-const format = (ymd: string, options: Intl.DateTimeFormatOptions) => parse(ymd).toLocaleDateString('id-ID', { ...options, timeZone: 'UTC' });
+const parse = (dateText: string) => new Date(`${dateText}T00:00:00Z`);
+const toDateText = (date: Date) => date.toISOString().slice(0, 10);
+const addDays = (dateText: string, days: number) => toDateText(new Date(parse(dateText).getTime() + days * DAY));
+const mondayOf = (dateText: string) => addDays(dateText, -((parse(dateText).getUTCDay() + 6) % 7));
+const format = (dateText: string, options: Intl.DateTimeFormatOptions) => parse(dateText).toLocaleDateString('id-ID', { ...options, timeZone: 'UTC' });
 
 export const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
 export const daysIn = ({ from, to }: DateRange) => Math.round((parse(to).getTime() - parse(from).getTime()) / DAY) + 1;
-export const lastDays = (n: number): DateRange => ({ from: addDays(today(), 1 - n), to: today() });
-export const lastWeeks = (n: number): DateRange => ({ from: addDays(mondayOf(today()), -7 * (n - 1)), to: today() });
-export const lastMonths = (n: number): DateRange => {
+export const lastDays = (count: number): DateRange => ({ from: addDays(today(), 1 - count), to: today() });
+export const lastWeeks = (count: number): DateRange => ({ from: addDays(mondayOf(today()), -7 * (count - 1)), to: today() });
+export const lastMonths = (count: number): DateRange => {
   const start = parse(`${today().slice(0, 7)}-01`);
-  start.setUTCMonth(start.getUTCMonth() - (n - 1));
-  return { from: toYmd(start), to: today() };
+  start.setUTCMonth(start.getUTCMonth() - (count - 1));
+  return { from: toDateText(start), to: today() };
 };
 /** Rentang sama panjang tepat sebelumnya. */
 export const previousRange = (range: DateRange): DateRange => ({ from: addDays(range.from, -daysIn(range)), to: addDays(range.from, -1) });
@@ -30,20 +30,20 @@ export const rangeLabel = ({ from, to }: DateRange) => {
   return from === to ? format(to, full) : `${format(from, from.slice(0, 4) === to.slice(0, 4) ? { day: 'numeric', month: 'short' } : full)} – ${format(to, full)}`;
 };
 
-const eachDay = (range: DateRange) => Array.from({ length: daysIn(range) }, (_, i) => addDays(range.from, i));
+const eachDay = (range: DateRange) => Array.from({ length: daysIn(range) }, (_unused, index) => addDays(range.from, index));
 
-const BUCKET: Record<RevenuePeriod, (ymd: string) => Omit<Bucket, 'revenue' | 'orders'>> = {
-  daily: (d) => ({ key: d, label: format(d, { day: 'numeric', month: 'short' }), title: format(d, { weekday: 'long', day: 'numeric', month: 'short' }) }),
-  weekly: (d) => {
-    const start = mondayOf(d);
+const BUCKET: Record<RevenuePeriod, (dateText: string) => Omit<Bucket, 'revenue' | 'orders'>> = {
+  daily: (dateText) => ({ key: dateText, label: format(dateText, { day: 'numeric', month: 'short' }), title: format(dateText, { weekday: 'long', day: 'numeric', month: 'short' }) }),
+  weekly: (dateText) => {
+    const start = mondayOf(dateText);
     return { key: start, label: format(start, { day: 'numeric', month: 'short' }), title: `Minggu ${rangeLabel({ from: start, to: addDays(start, 6) })}` };
   },
-  monthly: (d) => ({ key: d.slice(0, 7), label: format(d, { month: 'short' }), title: format(d, { month: 'long', year: 'numeric' }) }),
+  monthly: (dateText) => ({ key: dateText.slice(0, 7), label: format(dateText, { month: 'short' }), title: format(dateText, { month: 'long', year: 'numeric' }) }),
 };
 
 /** BE hanya mengirim hari yang ada penjualannya. Hari kosong diisi nol supaya tren tidak melompat. */
 export function toBuckets(range: DateRange, period: RevenuePeriod, daily: Point[]): Bucket[] {
-  const byDay = new Map(daily.map((p) => [p.label, p]));
+  const byDay = new Map(daily.map((entry) => [entry.label, entry]));
   const buckets = new Map<string, Bucket>();
   for (const day of eachDay(range)) {
     const info = BUCKET[period](day);
@@ -61,12 +61,12 @@ export function toBuckets(range: DateRange, period: RevenuePeriod, daily: Point[
 
 /** Rata-rata pendapatan per hari dalam seminggu, Senin lebih dulu. */
 export function weekdayAverages(range: DateRange, daily: Point[]) {
-  const byDay = new Map(daily.map((p) => [p.label, p.revenue]));
+  const byDay = new Map(daily.map((entry) => [entry.label, entry.revenue]));
   const totals = Array.from({ length: 7 }, () => ({ sum: 0, days: 0 }));
   for (const day of eachDay(range)) {
     const slot = totals[(parse(day).getUTCDay() + 6) % 7];
     slot.sum += byDay.get(day) ?? 0;
     slot.days++;
   }
-  return ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'].map((name, i) => ({ name, average: totals[i].days ? Math.round(totals[i].sum / totals[i].days) : 0 }));
+  return ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'].map((name, index) => ({ name, average: totals[index].days ? Math.round(totals[index].sum / totals[index].days) : 0 }));
 }

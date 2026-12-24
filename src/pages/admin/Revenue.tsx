@@ -8,7 +8,7 @@ import { daysIn, lastDays, lastMonths, lastWeeks, MAX_DAYS, previousRange, range
 import type { RevenuePeriod, RevenueReport } from '../../lib/types';
 import { CountUp } from '../../components/CountUp';
 import { RevenueChart } from '../../components/RevenueChart';
-import { Alert, btnGhost, Icon, inputCls, Loading } from '../../components/ui';
+import { Alert, buttonGhost, Icon, inputClass, Loading } from '../../components/ui';
 
 type PresetId = '7d' | '30d' | '12w' | '12m';
 const PRESETS: { id: PresetId; label: string; period: RevenuePeriod; range: () => DateRange }[] = [
@@ -19,7 +19,7 @@ const PRESETS: { id: PresetId; label: string; period: RevenuePeriod; range: () =
 ];
 const PERIOD_LABEL: Record<RevenuePeriod, string> = { daily: 'Harian', weekly: 'Mingguan', monthly: 'Bulanan' };
 const ROWS_SHOWN = 10;
-const count = (n: number) => n.toLocaleString('id-ID');
+const count = (amount: number) => amount.toLocaleString('id-ID');
 
 /** Selalu diminta per hari; minggu dan bulan dijumlahkan di sini dari data yang sama. */
 const useReport = (range: DateRange, enabled: boolean) =>
@@ -48,27 +48,27 @@ function Delta({ now, before }: { now: number; before: number | undefined }) {
 }
 
 function BusiestDays({ days }: { days: { name: string; average: number }[] }) {
-  const max = Math.max(...days.map((d) => d.average));
-  const best = days.find((d) => d.average === max);
+  const max = Math.max(...days.map((day) => day.average));
+  const best = days.find((day) => day.average === max);
   return (
     <section className="flex flex-col rounded-2xl bg-surface-container-lowest p-5 sm:p-6">
       <h2 className="text-base font-bold">Hari paling ramai</h2>
       <p className="call-name mt-2 text-4xl">{best?.name}</p>
       <p className="mt-1.5 text-sm text-on-surface-variant">Rata-rata {rupiah(max)} per hari</p>
       <ul className="mt-5 flex flex-1 flex-col justify-between gap-2.5">
-        {days.map((d, i) => (
-          <li key={d.name} className="grid grid-cols-[3.75rem_minmax(0,1fr)_6rem] items-center gap-3 text-sm">
-            <span className={d === best ? 'font-bold' : ''}>{d.name}</span>
+        {days.map((day, index) => (
+          <li key={day.name} className="grid grid-cols-[3.75rem_minmax(0,1fr)_6rem] items-center gap-3 text-sm">
+            <span className={day === best ? 'font-bold' : ''}>{day.name}</span>
             <span className="h-3 overflow-hidden rounded-full bg-surface-container">
               <motion.span
-                className={`block h-full rounded-full ${d === best ? 'bg-primary-container' : 'bg-outline-variant'}`}
-                style={{ width: `${max ? (d.average / max) * 100 : 0}%`, originX: 0 }}
+                className={`block h-full rounded-full ${day === best ? 'bg-primary-container' : 'bg-outline-variant'}`}
+                style={{ width: `${max ? (day.average / max) * 100 : 0}%`, originX: 0 }}
                 initial={{ scaleX: 0 }}
                 animate={{ scaleX: 1 }}
-                transition={{ duration: 0.5, delay: i * 0.04, ease: EASE_OUT }}
+                transition={{ duration: 0.5, delay: index * 0.04, ease: EASE_OUT }}
               />
             </span>
-            <span className="digits whitespace-nowrap text-right font-semibold">{rupiah(d.average)}</span>
+            <span className="digits whitespace-nowrap text-right font-semibold">{rupiah(day.average)}</span>
           </li>
         ))}
       </ul>
@@ -80,7 +80,7 @@ function Breakdown({ buckets, period }: { buckets: Bucket[]; period: RevenuePeri
   const [isExpanded, setIsExpanded] = useState(false);
   const newestFirst = [...buckets].reverse();
   const rows = isExpanded ? newestFirst : newestFirst.slice(0, ROWS_SHOWN);
-  const max = Math.max(...buckets.map((b) => b.revenue));
+  const max = Math.max(...buckets.map((bucket) => bucket.revenue));
   return (
     <section className="rounded-2xl bg-surface-container-lowest p-5 sm:p-6">
       <h2 className="text-base font-bold">Rincian {PERIOD_LABEL[period].toLowerCase()}</h2>
@@ -96,20 +96,20 @@ function Breakdown({ buckets, period }: { buckets: Bucket[]; period: RevenuePeri
           </tr>
         </thead>
         <tbody>
-          {rows.map((b) => (
-            <tr key={b.key} data-testid="revenue-row" className={`border-t border-surface-container-high ${b.orders ? '' : 'text-on-surface-variant'}`}>
-              <td className="py-3 pr-3 font-semibold">{b.title}</td>
+          {rows.map((bucket) => (
+            <tr key={bucket.key} data-testid="revenue-row" className={`border-t border-surface-container-high ${bucket.orders ? '' : 'text-on-surface-variant'}`}>
+              <td className="py-3 pr-3 font-semibold">{bucket.title}</td>
               <td className="hidden py-3 lg:table-cell" aria-hidden>
-                <span className="block h-2 rounded-full bg-primary-container" style={{ width: `${max ? (b.revenue / max) * 100 : 0}%` }} />
+                <span className="block h-2 rounded-full bg-primary-container" style={{ width: `${max ? (bucket.revenue / max) * 100 : 0}%` }} />
               </td>
-              <td className="px-3 py-3 text-right">{count(b.orders)}</td>
-              <td className="whitespace-nowrap py-3 pl-3 text-right font-bold">{rupiah(b.revenue)}</td>
+              <td className="px-3 py-3 text-right">{count(bucket.orders)}</td>
+              <td className="whitespace-nowrap py-3 pl-3 text-right font-bold">{rupiah(bucket.revenue)}</td>
             </tr>
           ))}
         </tbody>
       </table>
       {buckets.length > ROWS_SHOWN && (
-        <button onClick={() => setIsExpanded(!isExpanded)} className={`${btnGhost} mt-3 w-full`}>
+        <button onClick={() => setIsExpanded(!isExpanded)} className={`${buttonGhost} mt-3 w-full`}>
           {isExpanded ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${buckets.length})`}
         </button>
       )}
@@ -122,7 +122,7 @@ export default function Revenue() {
   const [custom, setCustom] = useState<DateRange>(() => lastDays(30));
   const [customPeriod, setCustomPeriod] = useState<RevenuePeriod>('daily');
 
-  const chosen = PRESETS.find((p) => p.id === preset);
+  const chosen = PRESETS.find((option) => option.id === preset);
   const range = chosen ? chosen.range() : custom;
   const period = chosen?.period ?? customPeriod;
   const isComplete = !!range.from && !!range.to && range.from <= range.to;
@@ -132,13 +132,13 @@ export default function Revenue() {
   const current = useReport(range, canLoad);
   const previous = useReport(canLoad ? previousRange(range) : range, canLoad);
 
-  const d = current.data;
+  const currentData = current.data;
   // Pembanding hanya dipakai bila memang untuk rentang yang sedang tampil.
-  const p = d && previous.data && !previous.isPlaceholderData && previous.data.range.to === previousRange(d.range).to ? previous.data : undefined;
-  const now = d?.report.summary;
-  const before = p?.report.summary;
-  const average = (s: RevenueReport['summary'] | undefined) => (s?.total_orders ? Math.round(s.total_revenue / s.total_orders) : 0);
-  const buckets = d ? toBuckets(d.range, period, d.report.series) : [];
+  const previousData = currentData && previous.data && !previous.isPlaceholderData && previous.data.range.to === previousRange(currentData.range).to ? previous.data : undefined;
+  const now = currentData?.report.summary;
+  const before = previousData?.report.summary;
+  const average = (summary: RevenueReport['summary'] | undefined) => (summary?.total_orders ? Math.round(summary.total_revenue / summary.total_orders) : 0);
+  const buckets = currentData ? toBuckets(currentData.range, period, currentData.report.series) : [];
   const hasSales = !!now && now.total_orders > 0;
 
   return (
@@ -184,15 +184,15 @@ export default function Revenue() {
         <div className="flex flex-wrap items-end gap-3 rounded-2xl bg-surface-container-lowest p-4">
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
             Dari
-            <input type="date" value={custom.from} max={custom.to || today()} onChange={(e) => setCustom({ ...custom, from: e.target.value })} className={`${inputCls} w-40`} />
+            <input type="date" value={custom.from} max={custom.to || today()} onChange={(event) => setCustom({ ...custom, from: event.target.value })} className={`${inputClass} w-40`} />
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
             Sampai
-            <input type="date" value={custom.to} min={custom.from || undefined} max={today()} onChange={(e) => setCustom({ ...custom, to: e.target.value })} className={`${inputCls} w-40`} />
+            <input type="date" value={custom.to} min={custom.from || undefined} max={today()} onChange={(event) => setCustom({ ...custom, to: event.target.value })} className={`${inputClass} w-40`} />
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
             Kelompokkan
-            <select value={customPeriod} onChange={(e) => setCustomPeriod(e.target.value as RevenuePeriod)} className={`${inputCls} w-40`}>
+            <select value={customPeriod} onChange={(event) => setCustomPeriod(event.target.value as RevenuePeriod)} className={`${inputClass} w-40`}>
               {(Object.keys(PERIOD_LABEL) as RevenuePeriod[]).map((id) => (
                 <option key={id} value={id}>
                   {PERIOD_LABEL[id]}
@@ -208,7 +208,7 @@ export default function Revenue() {
       {canLoad && current.isLoading && <Loading text="Menghitung pendapatan..." />}
       {canLoad && current.isError && <Alert>{detailedError(current.error)}</Alert>}
 
-      {canLoad && !current.isError && d && now && (
+      {canLoad && !current.isError && currentData && now && (
         <>
           <div className={`grid gap-4 ${hasSales ? 'xl:grid-cols-[minmax(0,1fr)_22rem]' : ''}`}>
             <section aria-label="Pendapatan" className={`min-w-0 overflow-hidden rounded-2xl bg-night text-white transition-opacity ${current.isPlaceholderData ? 'opacity-70' : ''}`}>
@@ -220,7 +220,7 @@ export default function Revenue() {
                   </p>
                   <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-white/75">
                     <Delta now={now.total_revenue} before={before?.total_revenue} />
-                    {before && (before.total_revenue > 0 ? `dibanding ${daysIn(d.range)} hari sebelumnya (${rupiah(before.total_revenue)})` : `Tidak ada penjualan di ${daysIn(d.range)} hari sebelumnya.`)}
+                    {before && (before.total_revenue > 0 ? `dibanding ${daysIn(currentData.range)} hari sebelumnya (${rupiah(before.total_revenue)})` : `Tidak ada penjualan di ${daysIn(currentData.range)} hari sebelumnya.`)}
                   </p>
                 </div>
                 <dl className="flex gap-8">
@@ -246,8 +246,8 @@ export default function Revenue() {
               </div>
               {hasSales ? (
                 <div className="pb-4 sm:px-3">
-                  <RevenueChart data={buckets} previous={period === 'daily' && p ? toBuckets(p.range, 'daily', p.report.series) : undefined} />
-                  {period === 'daily' && p && (
+                  <RevenueChart data={buckets} previous={period === 'daily' && previousData ? toBuckets(previousData.range, 'daily', previousData.report.series) : undefined} />
+                  {period === 'daily' && previousData && (
                     <p className="flex gap-5 px-5 pt-2 text-sm text-white/75">
                       <span className="flex items-center gap-2">
                         <span className="h-[3px] w-5 rounded-full bg-ember" /> Periode ini
@@ -265,7 +265,7 @@ export default function Revenue() {
                 </div>
               )}
             </section>
-            {hasSales && <BusiestDays days={weekdayAverages(d.range, d.report.series)} />}
+            {hasSales && <BusiestDays days={weekdayAverages(currentData.range, currentData.report.series)} />}
           </div>
           {hasSales && <Breakdown buckets={buckets} period={period} />}
         </>

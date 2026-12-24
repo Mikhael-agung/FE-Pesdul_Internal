@@ -6,9 +6,9 @@ import { rupiah, spiceLabel } from '../lib/format';
 import { estimateTotal, hasOptions, lineProblem, MAX_QTY, stockLeft, toLines, toPayload, withAgreedPrices, type Line } from '../lib/orderEdit';
 import type { CashierMenu, StaffOrder } from '../lib/types';
 import { AddonPicker } from '../components/AddonPicker';
-import { Alert, btnGhost, btnPrimary, Empty, ErrorBox, Icon, inputCls, Loading, Modal } from '../components/ui';
+import { Alert, buttonGhost, buttonPrimary, Empty, ErrorBox, Icon, inputClass, Loading, Modal } from '../components/ui';
 
-const iconBtn = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-surface-container-lowest disabled:opacity-40';
+const iconButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-surface-container-lowest disabled:opacity-40';
 
 function MenuList({ menus, lines, replacing, onPick, onBack }: { menus: CashierMenu[]; lines: Line[]; replacing: Line | null; onPick: (menu: CashierMenu) => void; onBack: () => void }) {
     const [search, setSearch] = useState('');
@@ -16,7 +16,7 @@ function MenuList({ menus, lines, replacing, onPick, onBack }: { menus: CashierM
     return (
         <div className="flex flex-col gap-3">
             <p className="text-sm font-semibold">{replacing ? `Pengganti ${replacing.name}` : 'Tambah makanan'}</p>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari menu" aria-label="Cari menu" className={inputCls} />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari menu" aria-label="Cari menu" className={inputClass} />
             {found.length === 0 && <Empty icon="search_off" text="Menu tidak ditemukan." />}
             <ul className="flex flex-col gap-2">
                 {found.map((menu) => {
@@ -36,7 +36,7 @@ function MenuList({ menus, lines, replacing, onPick, onBack }: { menus: CashierM
                     );
                 })}
             </ul>
-            <button onClick={onBack} className={btnGhost}>
+            <button onClick={onBack} className={buttonGhost}>
                 Kembali
             </button>
         </div>
@@ -72,16 +72,16 @@ function Options({ menu, line, onUse, onBack }: { menu: CashierMenu; line: Line;
             <AddonPicker groups={menu.addon_groups} selected={selected} onChange={setSelected} />
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
                 Catatan
-                <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} className={inputCls} />
+                <input value={note} onChange={(event) => setNote(event.target.value)} maxLength={200} className={inputClass} />
             </label>
             <div className="grid grid-cols-2 gap-2">
-                <button onClick={onBack} className={btnGhost}>
+                <button onClick={onBack} className={buttonGhost}>
                     Kembali
                 </button>
                 <button
                     onClick={() => onUse({ ...line, spice, note, addons: pickAddons(menu.addon_groups, selected).map(({ id, name, price }) => ({ id, name, price })) })}
                     disabled={!isReady}
-                    className={btnPrimary}
+                    className={buttonPrimary}
                 >
                     Pakai
                 </button>
@@ -96,9 +96,9 @@ type View = { name: 'lines' } | { name: 'menus'; replacing: Line | null } | { na
 export default function ReplaceItems({ order, onClose, onSaved }: { order: StaffOrder; onClose: () => void; onSaved: (order: StaffOrder) => void }) {
     const [lines, setLines] = useState(() => toLines(order.items));
     const [view, setView] = useState<View>({ name: 'lines' });
-    const [err, setErr] = useState('');
+    const [errorMessage, setErrorMessage] = useState('');
 
-    const q = useQuery({
+    const menusQuery = useQuery({
         queryKey: ['cashier-menus'],
         queryFn: async () => (await api.get('/internal/cashier/menus')).data.data as CashierMenu[],
         select: (menus) => withAgreedPrices(menus, order.items),
@@ -109,19 +109,19 @@ export default function ReplaceItems({ order, onClose, onSaved }: { order: Staff
         mutationFn: async () => (await api.put(`/internal/orders/${order.code}/items`, { items: toPayload(lines) })).data.data as StaffOrder,
         onSuccess: onSaved,
         onError: (error) => {
-            setErr(detailedError(error));
-            if (parseError(error).code === 'STOCK_INSUFFICIENT') q.refetch();
+            setErrorMessage(detailedError(error));
+            if (parseError(error).code === 'STOCK_INSUFFICIENT') menusQuery.refetch();
         },
     });
 
     const showLines = () => setView({ name: 'lines' });
     const update = (line: Line) => {
-        setErr('');
+        setErrorMessage('');
         setLines((current) => (current.some((other) => other.key === line.key) ? current.map((other) => (other.key === line.key ? line : other)) : [...current, line]));
         showLines();
     };
     const remove = (key: number) => {
-        setErr('');
+        setErrorMessage('');
         setLines((current) => current.filter((line) => line.key !== key));
     };
     const pick = (menu: CashierMenu, replacing: Line | null) => {
@@ -131,21 +131,21 @@ export default function ReplaceItems({ order, onClose, onSaved }: { order: Staff
         else update(line);
     };
 
-    const menus = new Map(q.data?.map((menu) => [menu.id, menu]));
+    const menus = new Map(menusQuery.data?.map((menu) => [menu.id, menu]));
     const problems = new Map(lines.map((line) => [line.key, lineProblem(line, menus.get(line.menuId), lines)]));
-    const canSave = !!q.data && lines.length > 0 && [...problems.values()].every((problem) => problem === null);
+    const canSave = !!menusQuery.data && lines.length > 0 && [...problems.values()].every((problem) => problem === null);
 
     return (
         <Modal title="Ganti makanan" onClose={onClose} wide>
-            {q.isLoading && <Loading />}
-            {q.isError && !q.data && <ErrorBox onRetry={() => q.refetch()} />}
+            {menusQuery.isLoading && <Loading />}
+            {menusQuery.isError && !menusQuery.data && <ErrorBox onRetry={() => menusQuery.refetch()} />}
 
-            {q.data && view.name === 'menus' && (
-                <MenuList menus={q.data} lines={lines} replacing={view.replacing} onPick={(menu) => pick(menu, view.replacing)} onBack={showLines} />
+            {menusQuery.data && view.name === 'menus' && (
+                <MenuList menus={menusQuery.data} lines={lines} replacing={view.replacing} onPick={(menu) => pick(menu, view.replacing)} onBack={showLines} />
             )}
             {view.name === 'options' && <Options menu={view.menu} line={view.line} onUse={update} onBack={showLines} />}
 
-            {q.data && view.name === 'lines' && (
+            {menusQuery.data && view.name === 'lines' && (
                 <div className="flex flex-col gap-4">
                     {lines.length === 0 && <Empty icon="restaurant_menu" text="Pesanan tidak boleh kosong. Tambah makanan dulu." />}
                     <ul className="flex flex-col gap-2">
@@ -161,7 +161,7 @@ export default function ReplaceItems({ order, onClose, onSaved }: { order: Staff
                                             {options && <p className="text-xs text-on-surface-variant">{options}</p>}
                                             {line.note && <p className="text-xs italic text-on-surface-variant">“{line.note}”</p>}
                                         </div>
-                                        <button onClick={() => update({ ...line, qty: line.qty - 1 })} disabled={line.qty <= 1} aria-label={`Kurangi jumlah ${line.name}`} className={iconBtn}>
+                                        <button onClick={() => update({ ...line, qty: line.qty - 1 })} disabled={line.qty <= 1} aria-label={`Kurangi jumlah ${line.name}`} className={iconButton}>
                                             <Icon name="remove" />
                                         </button>
                                         <span className="w-6 text-center font-bold">{line.qty}</span>
@@ -169,7 +169,7 @@ export default function ReplaceItems({ order, onClose, onSaved }: { order: Staff
                                             onClick={() => update({ ...line, qty: line.qty + 1 })}
                                             disabled={!menu || line.qty >= MAX_QTY || stockLeft(menu, lines) <= 0}
                                             aria-label={`Tambah jumlah ${line.name}`}
-                                            className={iconBtn}
+                                            className={iconButton}
                                         >
                                             <Icon name="add" />
                                         </button>
@@ -195,7 +195,7 @@ export default function ReplaceItems({ order, onClose, onSaved }: { order: Staff
                             );
                         })}
                     </ul>
-                    <button onClick={() => setView({ name: 'menus', replacing: null })} className={btnGhost}>
+                    <button onClick={() => setView({ name: 'menus', replacing: null })} className={buttonGhost}>
                         <Icon name="add" />
                         Tambah makanan
                     </button>
@@ -203,12 +203,12 @@ export default function ReplaceItems({ order, onClose, onSaved }: { order: Staff
                         <span>Perkiraan total</span>
                         <span>{rupiah(estimateTotal(lines))}</span>
                     </div>
-                    {err && <Alert>{err}</Alert>}
+                    {errorMessage && <Alert>{errorMessage}</Alert>}
                     <div className="grid grid-cols-2 gap-2">
-                        <button onClick={onClose} className={btnGhost}>
+                        <button onClick={onClose} className={buttonGhost}>
                             Batal
                         </button>
-                        <button onClick={() => save.mutate()} disabled={!canSave || save.isPending} className={btnPrimary}>
+                        <button onClick={() => save.mutate()} disabled={!canSave || save.isPending} className={buttonPrimary}>
                             {save.isPending ? 'Menyimpan...' : 'Simpan'}
                         </button>
                     </div>
