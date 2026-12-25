@@ -4,11 +4,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { Scanner } from '@yudiel/react-qr-scanner';
 import { api, friendlyError, parseError } from '../lib/api';
+import { receiptLines, receiptPayment } from '../lib/receipt';
 import type { CashierPayment, OrderItem, StaffOrder } from '../lib/types';
 import { addonText, rupiah, spiceLabel } from '../lib/format';
+import { useStaff } from '../auth/StaffAuth';
 import '../lib/scanner';
 import { Alert, buttonGhost, buttonPrimary, Icon, inputClass, TableBadge, TypeBadge } from '../components/ui';
 import { OrderTable } from '../components/OrderTable';
+import { PrintActions } from '../components/Printing';
 import { OrderCode } from '../components/Rail';
 import { useIsTableSaving } from '../hooks/useIsTableSaving';
 import { EASE_OUT } from '../lib/motion';
@@ -56,6 +59,7 @@ function PaymentChoice({ value, onChange }: { value: CashierPayment | null; onCh
 export default function Scan() {
     const [params] = useSearchParams();
     const queryClient = useQueryClient();
+    const { staff } = useStaff();
     const [ref, setRef] = useState<Ref | null>(null);
     const [preview, setPreview] = useState<StaffOrder | null>(null);
     const [errorMessage, setErrorMessage] = useState('');
@@ -140,6 +144,23 @@ export default function Scan() {
     const canEdit = preview?.payment_method === 'cashier' && !!preview.requires_payment;
     const hasUnavailable = !!preview?.items.some((item) => item.available === false);
     const isPaymentMissing = !!preview?.requires_payment && !cashierPayment;
+
+    const receiptOf = (order: StaffOrder, columns: number) =>
+        receiptLines(
+            {
+                companyName: staff!.company.name,
+                branch: staff!.branch!,
+                code: order.code,
+                paidAt: order.paid_at ?? order.scanned_at ?? new Date().toISOString(),
+                cashierName: order.cashier_name ?? staff!.name,
+                orderType: order.order_type,
+                tableNumber: order.table_number,
+                items: order.items,
+                total: order.total,
+                payment: receiptPayment(order.payment_method, order.cashier_payment),
+            },
+            columns,
+        );
 
     return (
         <div className="mx-auto flex max-w-xl flex-col gap-4">
@@ -339,7 +360,10 @@ export default function Scan() {
                     <p className="text-sm text-on-surface-variant">
                         {accepted.customer_name}, {accepted.code}
                     </p>
-                    <div className="mt-2 grid w-full grid-cols-2 gap-2">
+                    <div className="mt-2 w-full">
+                        <PrintActions jobs={[{ label: 'Cetak struk', fileName: `struk-${accepted.code}`, lines: (columns) => receiptOf(accepted, columns) }]} />
+                    </div>
+                    <div className="grid w-full grid-cols-2 gap-2">
                         <Link to="/kasir" className={buttonGhost}>
                             Ke papan
                         </Link>

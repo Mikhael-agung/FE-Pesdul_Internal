@@ -184,4 +184,13 @@ body {
     text-align: center;
     break-inside: avoid;
   }
+  /* Struk: 32 huruf selebar 48 mm atau 48 huruf selebar 72 mm. Ukuran halamannya diatur di Printing.tsx. */
+  .print-sheet.receipt-sheet {
+    display: block;
+    margin: 0 auto;
+    font: 2.4mm / 1.4 Menlo, Consolas, monospace;
+    white-space: pre;
+    word-spacing: 0;
+    color: #000000;
+  }
 }

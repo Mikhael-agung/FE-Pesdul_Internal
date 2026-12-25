@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
+import { usePrintDialog } from '../hooks/usePrintDialog';
 import { qrValue, tableLabel } from '../lib/tableQr';
 import type { Company, DiningTable } from '../lib/types';
 
@@ -10,20 +10,7 @@ export function TableQr({ company, table, size }: { company: Company; table: Din
 
 /** Lembar cetak. Hanya terlihat di kertas, lalu dilepas setelah dialog cetak ditutup. */
 export function QrSheet({ company, tables, onDone }: { company: Company; tables: DiningTable[]; onDone: () => void }) {
-    const onDoneRef = useRef(onDone);
-    useEffect(() => {
-        onDoneRef.current = onDone;
-    });
-    useEffect(() => {
-        const finish = () => onDoneRef.current();
-        window.addEventListener('afterprint', finish);
-        // Ditunda supaya lembarnya sudah tergambar, dan StrictMode tidak membuka dialog cetak dua kali.
-        const timer = setTimeout(() => window.print());
-        return () => {
-            clearTimeout(timer);
-            window.removeEventListener('afterprint', finish);
-        };
-    }, []);
+    usePrintDialog(onDone);
 
     return createPortal(
         <div className="print-sheet" data-testid="print-sheet">

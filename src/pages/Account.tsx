@@ -6,6 +6,7 @@ import { dateTime, ROLE_LABEL } from '../lib/format';
 import { formErrors } from '../lib/formErrors';
 import type { DeviceSession } from '../lib/types';
 import { Field } from '../components/Field';
+import { PrinterSettings } from '../components/Printing';
 import { Alert, buttonGhost, buttonPrimary, ErrorBox, Icon, inputClass, Loading } from '../components/ui';
 
 const PIN = { min: undefined, max: 8, newMax: 6, current: 'PIN sekarang', next: 'PIN baru', repeat: 'Ulangi PIN baru', hint: '6 angka. Jangan pakai angka berurutan, berulang, atau kode karyawan.' };
@@ -139,7 +140,17 @@ export default function Account() {
             </div>
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
                 <ChangeSecret />
-                <Devices />
+                <div className="flex min-w-0 flex-col gap-4">
+                    {/* Dapur tidak mencetak apa pun. */}
+                    {staff.role !== 'dapur' && (
+                        <section aria-label="Printer struk" className="rounded-2xl bg-surface-container-lowest p-5 sm:p-6">
+                            <h2 className="text-lg font-bold">Printer struk</h2>
+                            <p className="mb-4 mt-0.5 text-[15px] text-on-surface-variant">Hanya berlaku di perangkat ini.</p>
+                            <PrinterSettings />
+                        </section>
+                    )}
+                    <Devices />
+                </div>
             </div>
         </div>
     );

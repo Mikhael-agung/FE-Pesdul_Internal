@@ -145,6 +145,8 @@ export function Modal({
     // Escape menutup; Tab dan Shift+Tab berputar di dalam dialog.
     useEffect(() => {
         const handleKeyDown = (keyboardEvent: KeyboardEvent) => {
+            // Dialog di atas dialog, misalnya pengaturan printer: hanya yang paling atas yang menanggapi.
+            if (Array.from(document.querySelectorAll('[role="dialog"]')).at(-1) !== dialogRef.current) return;
             if (keyboardEvent.key === 'Escape') {
                 if (!persistent) onCloseRef.current();
                 return;

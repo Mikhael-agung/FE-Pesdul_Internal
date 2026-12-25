@@ -15,7 +15,8 @@ export type Employee = {
     must_change_pin: boolean;
     /** Terisi selama pemilik usaha baru belum memverifikasi emailnya. */
     email_to_verify?: string | null;
-    branch: { id: string; code: string; name: string } | null;
+    /** Alamat tidak ada di sesi yang tersimpan sebelum struk bisa dicetak. */
+    branch: { id: string; code: string; name: string; address?: string | null } | null;
     company: Company;
 };
 
