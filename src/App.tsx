@@ -12,7 +12,7 @@ import CashierBoard from './pages/CashierBoard';
 import OfflineCashier from './pages/OfflineCashier';
 import Kitchen from './pages/Kitchen';
 import { AllStocks, AllTables, AllWaitlists } from './pages/admin/AllBranches';
-import Revenue from './pages/admin/Revenue';
+import Reports from './pages/admin/Reports';
 import Stock from './pages/admin/Stock';
 import Menus from './pages/admin/Menus';
 import Addons from './pages/admin/Addons';
@@ -91,7 +91,7 @@ export default function App() {
 
       <Route element={<RequireRole roles={['admin', 'super_admin']} />}>
         <Route element={<AdminShell />}>
-          <Route path="/admin" element={<Revenue />} />
+          <Route path="/admin" element={<Reports />} />
           <Route path="/admin/stok" element={<RequireBranch all={<AllStocks />}><Stock /></RequireBranch>} />
           <Route path="/admin/menu" element={<Menus />} />
           <Route path="/admin/addon" element={<Addons />} />

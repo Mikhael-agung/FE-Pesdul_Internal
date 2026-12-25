@@ -1,6 +1,7 @@
 /** Rincian log dari server dijadikan kalimat. Isian yang tidak dikenal tetap tampil, tidak dibuang. */
-import { CASHIER_PAYMENT_LABEL, dateTime, ROLE_LABEL, rupiah, typeLabel } from './format';
-import type { CashierPayment, OrderType, StaffRole } from './types';
+import { CASHIER_PAYMENT_LABEL, dateTime, EXPORT_LABEL, ROLE_LABEL, rupiah, typeLabel } from './format';
+import { rangeLabel, type DateRange } from './report';
+import type { CashierPayment, ExportType, OrderType, StaffRole } from './types';
 
 type Item = { name: string; qty: number; addons?: string[] };
 type Contents = { total: number; items: Item[] };
@@ -65,7 +66,11 @@ const SENTENCES: Record<string, (detail: any) => string[]> = {
     update_company: (company) => [`Yang diubah: ${fieldList(company.fields)}`],
     transfer_employee: (move) => [`${move.name} pindah dari ${move.from} ke ${move.to}`, `Kode ${move.old_code} jadi ${move.new_code}`],
     call_waitlist: ({ table }) => [`Dipanggil ke meja ${table}`],
+    export_report: (range: DateRange) => [`Tanggal ${rangeLabel(range)}`],
 };
+
+/** Sasaran biasanya sudah berupa nama atau kode. Jenis laporan dikirim dalam bahasa kode. */
+export const targetText = (action: string, target: string | null) => (action === 'export_report' && EXPORT_LABEL[target as ExportType]) || target || '-';
 
 export function detailLines(action: string, detail: Record<string, unknown> | null): string[] {
     if (!detail || !Object.keys(detail).length) return [];

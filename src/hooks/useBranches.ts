@@ -12,3 +12,10 @@ export const useBranches = () => {
     queryFn: async () => (await api.get('/internal/branches')).data.data as Branch[],
   });
 };
+
+/** Super Admin yang sedang melihat gabungan beberapa cabang. */
+export const useIsAllBranches = () => {
+  const { staff, branch } = useStaff();
+  const { data: branches = [] } = useBranches();
+  return staff?.role === 'super_admin' && !branch && branches.length > 1;
+};

@@ -6,6 +6,9 @@ export type Bucket = { key: string; label: string; title: string; revenue: numbe
 type Point = RevenueReport['series'][number];
 
 export const MAX_DAYS = 366;
+/** Baris tabel sebelum tombol "Tampilkan semua". */
+export const ROWS_SHOWN = 10;
+export const PERIOD_LABEL: Record<RevenuePeriod, string> = { daily: 'Harian', weekly: 'Mingguan', monthly: 'Bulanan' };
 const DAY = 86_400_000;
 const parse = (dateText: string) => new Date(`${dateText}T00:00:00Z`);
 const toDateText = (date: Date) => date.toISOString().slice(0, 10);
@@ -22,6 +25,15 @@ export const lastMonths = (count: number): DateRange => {
   start.setUTCMonth(start.getUTCMonth() - (count - 1));
   return { from: toDateText(start), to: today() };
 };
+/** Tanggal di alamat halaman bisa ditulis siapa saja. Yang bukan tanggal dianggap kosong. */
+export const readDate = (text: string | null) => {
+  if (!text || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return '';
+  const date = parse(text);
+  return !Number.isNaN(date.getTime()) && toDateText(date) === text ? text : '';
+};
+export const isComplete = ({ from, to }: DateRange) => !!from && !!to && from <= to;
+export const isTooLong = (range: DateRange) => isComplete(range) && daysIn(range) > MAX_DAYS;
+export const canLoad = (range: DateRange) => isComplete(range) && !isTooLong(range);
 /** Rentang sama panjang tepat sebelumnya. */
 export const previousRange = (range: DateRange): DateRange => ({ from: addDays(range.from, -daysIn(range)), to: addDays(range.from, -1) });
 
@@ -70,3 +82,16 @@ export function weekdayAverages(range: DateRange, daily: Point[]) {
   }
   return ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'].map((name, index) => ({ name, average: totals[index].days ? Math.round(totals[index].sum / totals[index].days) : 0 }));
 }
+
+export const hourText = (hour: number) => `${String(hour).padStart(2, '0')}.00`;
+
+/** Jam tanpa data di antara jam pertama dan terakhir ikut tampil, supaya jam sepi terlihat. */
+export function fillHours<Entry extends { hour: number }>(entries: Entry[], empty: Omit<Entry, 'hour'>): Entry[] {
+  const byHour = new Map(entries.map((entry) => [entry.hour, entry]));
+  const hours = [...byHour.keys()];
+  const first = Math.min(...hours);
+  return hours.length ? Array.from({ length: Math.max(...hours) - first + 1 }, (_unused, index) => byHour.get(first + index) ?? ({ ...empty, hour: first + index } as Entry)) : [];
+}
+
+/** Dibulatkan ke menit, karena "12,4 menit" sulit dibayangkan. */
+export const minutesText = (minutes: number, round: (value: number) => number = Math.round) => (minutes < 1 ? 'kurang dari 1 menit' : `${round(minutes)} menit`);

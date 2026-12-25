@@ -4,7 +4,7 @@ import { useStaff } from "../../auth/StaffAuth";
 import { useBranches } from "../../hooks/useBranches";
 import { api } from "../../lib/api";
 import { ACTION_LABEL, dateTime, ROLE_LABEL } from "../../lib/format";
-import { detailLines } from "../../lib/logDetail";
+import { detailLines, targetText } from "../../lib/logDetail";
 import type { ActivityLog, PageMeta, StaffRole } from "../../lib/types";
 import { Pager } from "../../components/Pager";
 import {
@@ -175,7 +175,7 @@ export default function Logs() {
                                     <td className="px-4 py-2.5 font-semibold">
                                         {ACTION_LABEL[log.action] ?? log.action}
                                     </td>
-                                    <td className="px-4 py-2.5">{log.target ?? "-"}</td>
+                                    <td className="px-4 py-2.5">{targetText(log.action, log.target)}</td>
                                     <td className="max-w-xs break-words px-4 py-2.5 text-xs text-on-surface-variant">
                                         <DetailLines lines={detailLines(log.action, log.detail)} />
                                     </td>

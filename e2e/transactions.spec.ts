@@ -37,7 +37,7 @@ test('admin: riwayat hari ini, ringkasan, dan cara bayar yang jelas', async ({ p
     const queries = await serve(page);
     await page.route(`${API}/internal/reports/revenue**`, (route) => route.fulfill(ok({ summary: { total_revenue: 0, total_orders: 0 }, series: [] })));
     await page.goto('/admin');
-    await page.getByRole('link', { name: 'Transaksi' }).click();
+    await page.getByRole('link', { name: 'Transaksi', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Transaksi' })).toBeVisible();
     await expect(transactions(page)).toHaveCount(5);
     expect(queries[0]).toEqual({ from: todayText(), to: todayText(), status: 'paid', page: '1', per_page: '20' });
@@ -89,7 +89,7 @@ test('kasir: hanya hari ini, tanpa tanggal dan tanpa ringkasan', async ({ page }
     await page.goto('/kasir');
     const nav = page.getByRole('navigation');
     await expect(nav.getByRole('link', { name: 'Papan' })).toHaveAttribute('aria-current', 'page');
-    await nav.getByRole('link', { name: 'Transaksi' }).click();
+    await nav.getByRole('link', { name: 'Transaksi', exact: true }).click();
     await expect(page).toHaveURL(/\/kasir\/transaksi$/);
     await expect(nav.locator('[aria-current="page"]')).toHaveText('Transaksi');
     await expect(transactions(page)).toHaveCount(5);

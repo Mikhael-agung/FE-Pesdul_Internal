@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
+import { useId, useState, type PointerEvent } from 'react';
 import { motion } from 'motion/react';
+import { useWidth } from '../hooks/useWidth';
 import { rupiah } from '../lib/format';
 import { EASE_OUT } from '../lib/motion';
 import type { Bucket } from '../lib/report';
@@ -38,17 +39,8 @@ function scaleFor(max: number) {
 
 export function RevenueChart({ data, previous }: { data: Bucket[]; previous?: Bucket[] }) {
     const id = useId();
-    const boxRef = useRef<HTMLDivElement>(null);
-    const [width, setWidth] = useState(0);
+    const [boxRef, width] = useWidth<HTMLDivElement>();
     const [hovered, setHovered] = useState<number | null>(null);
-
-    useEffect(() => {
-        const box = boxRef.current;
-        if (!box) return;
-        const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-        observer.observe(box);
-        return () => observer.disconnect();
-    }, []);
 
     const plotWidth = Math.max(0, width - PAD.left - PAD.right);
     const baseline = HEIGHT - PAD.bottom;

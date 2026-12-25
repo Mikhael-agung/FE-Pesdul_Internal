@@ -1,7 +1,11 @@
-import type { CashierPayment, OrderStatus, OrderType, PaymentMethod, StaffRole } from './types';
+import type { CashierPayment, ExportType, OrderStatus, OrderType, PaymentGroup, PaymentMethod, StaffRole } from './types';
 
 const rupiahFormat = new Intl.NumberFormat('id-ID');
 export const rupiah = (amount: number) => `Rp ${rupiahFormat.format(amount)}`;
+export const count = (amount: number) => rupiahFormat.format(amount);
+
+const percentFormat = new Intl.NumberFormat('id-ID', { style: 'percent', maximumFractionDigits: 1 });
+export const percent = (part: number, total: number) => percentFormat.format(total ? part / total : 0);
 
 export const typeLabel = (type: OrderType) => (type === 'dine_in' ? 'Makan di Tempat' : 'Takeaway');
 
@@ -20,12 +24,14 @@ export const isPaid = (status: OrderStatus) => !UNPAID.includes(status);
 
 export const CASHIER_PAYMENT_LABEL: Record<CashierPayment, string> = { cash: 'Tunai', qris: 'QRIS kasir', card: 'Kartu' };
 
+export const PAYMENT_GROUP_LABEL: Record<PaymentGroup, string> = { app: 'Lewat aplikasi', ...CASHIER_PAYMENT_LABEL, unrecorded: 'Kasir, tidak tercatat' };
+
 /** Untuk layar: QRIS aplikasi dan QRIS kasir masuk ke rekening yang berbeda. */
 export const paymentLabel = (method: PaymentMethod, cashierPayment: CashierPayment | null, status: OrderStatus) => {
   if (method === 'qris') return 'QRIS aplikasi';
   if (method === 'va') return 'Virtual Account';
   if (cashierPayment) return CASHIER_PAYMENT_LABEL[cashierPayment];
-  return isPaid(status) ? 'Kasir, tidak tercatat' : 'Kasir';
+  return isPaid(status) ? PAYMENT_GROUP_LABEL.unrecorded : 'Kasir';
 };
 
 export const ROLE_LABEL: Record<StaffRole, string> = {
@@ -34,6 +40,8 @@ export const ROLE_LABEL: Record<StaffRole, string> = {
   admin: 'Admin',
   super_admin: 'Super Admin',
 };
+
+export const EXPORT_LABEL: Record<ExportType, string> = { transactions: 'Transaksi', menus: 'Menu', stocks: 'Stok' };
 
 /** Aktivitas yang tidak ada di sini ditampilkan apa adanya. */
 export const ACTION_LABEL: Record<string, string> = {
@@ -75,6 +83,7 @@ export const ACTION_LABEL: Record<string, string> = {
   update_employee: 'Ubah karyawan',
   transfer_employee: 'Pindah cabang karyawan',
   reset_pin: 'Reset PIN',
+  export_report: 'Unduh laporan',
 };
 
 export const timeZone = 'Asia/Jakarta';

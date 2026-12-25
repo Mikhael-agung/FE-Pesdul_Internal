@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { AnimatePresence } from 'motion/react';
 import { useStaff } from '../auth/StaffAuth';
-import { useBranches } from '../hooks/useBranches';
+import { useIsAllBranches } from '../hooks/useBranches';
 import { api, detailedError } from '../lib/api';
-import { dateTime, paymentLabel, rupiah, timeOnly, typeLabel } from '../lib/format';
-import { daysIn, MAX_DAYS, rangeLabel, today } from '../lib/report';
+import { dateTime, PAYMENT_GROUP_LABEL, paymentLabel, rupiah, timeOnly, typeLabel } from '../lib/format';
+import { canLoad as isLoadable, isComplete, isTooLong, MAX_DAYS, rangeLabel, readDate, today } from '../lib/report';
 import type { PageMeta, Transaction } from '../lib/types';
 import { Pager } from '../components/Pager';
 import { OrderCode } from '../components/Rail';
@@ -13,7 +14,7 @@ import { Alert, buttonGhost, Empty, ErrorBox, Icon, inputClass, Loading, StatusB
 import TransactionDetailModal from './TransactionDetailModal';
 
 const STATUSES = { '': 'Semua', paid: 'Sudah dibayar', pending: 'Menunggu pembayaran', cancelled: 'Dibatalkan', expired: 'Kedaluwarsa' };
-const PAYMENTS = { '': 'Semua', app: 'Lewat aplikasi', cash: 'Tunai', qris: 'QRIS kasir', card: 'Kartu', unrecorded: 'Kasir, tidak tercatat' };
+const PAYMENTS = { '': 'Semua', ...PAYMENT_GROUP_LABEL };
 const SEARCH_MS = 400;
 
 type TransactionsResponse = { data: Transaction[]; summary: { total_sales: number; total_orders: number } | null; meta: PageMeta };
@@ -71,10 +72,14 @@ function TransactionRow({ transaction, isOneDay, showsBranch, onOpen }: { transa
 /** Riwayat transaksi. Kasir hanya mendapat hari ini dari server, jadi tidak ada pilihan tanggalnya. */
 export default function Transactions() {
     const { staff, branch } = useStaff();
-    const { data: branches = [] } = useBranches();
     const isCashier = staff?.role === 'kasir';
-    const showsBranch = staff?.role === 'super_admin' && !branch && branches.length > 1;
-    const [filters, setFilters] = useState(() => ({ from: today(), to: today(), status: 'paid', payment: '', search: '', page: 1 }));
+    const showsBranch = useIsAllBranches();
+    const [params] = useSearchParams();
+    const [filters, setFilters] = useState(() => {
+        // Tautan dari Laporan membawa tanggalnya.
+        const linked = { from: readDate(params.get('from')), to: readDate(params.get('to')) };
+        return { ...(isLoadable(linked) ? linked : { from: today(), to: today() }), status: 'paid', payment: '', search: '', page: 1 };
+    });
     const [typed, setTyped] = useState('');
     const [open, setOpen] = useState<string | null>(null);
 
@@ -86,9 +91,7 @@ export default function Transactions() {
     }, [search]);
 
     const range = { from: filters.from, to: filters.to };
-    const isComplete = !!range.from && !!range.to && range.from <= range.to;
-    const isTooLong = isComplete && daysIn(range) > MAX_DAYS;
-    const canLoad = isCashier || (isComplete && !isTooLong);
+    const canLoad = isCashier || isLoadable(range);
 
     const transactionsQuery = useQuery({
         queryKey: ['transactions', branch, filters],
@@ -137,8 +140,8 @@ export default function Transactions() {
                 <Choice label="Cara bayar" options={PAYMENTS} value={filters.payment} onChange={(payment) => change({ payment })} />
             </div>
 
-            {!isCashier && !isComplete && <Alert>Isi tanggal awal dan akhir. Tanggal awal tidak boleh melewati tanggal akhir.</Alert>}
-            {!isCashier && isTooLong && <Alert>Rentang paling panjang {MAX_DAYS} hari.</Alert>}
+            {!isCashier && !isComplete(range) && <Alert>Isi tanggal awal dan akhir. Tanggal awal tidak boleh melewati tanggal akhir.</Alert>}
+            {!isCashier && isTooLong(range) && <Alert>Rentang paling panjang {MAX_DAYS} hari.</Alert>}
             {canLoad && transactionsQuery.isPending && <Loading />}
             {canLoad && transactionsQuery.isError && <ErrorBox text={detailedError(transactionsQuery.error)} onRetry={() => transactionsQuery.refetch()} />}
 

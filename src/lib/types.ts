@@ -157,6 +157,37 @@ export type RevenueReport = {
     series: { label: string; revenue: number; orders: number }[];
 };
 
+/** Asal uangnya: aplikasi, atau cara bayar di kasir. `unrecorded`: dibayar di kasir sebelum cara bayarnya dicatat. */
+export type PaymentGroup = 'app' | CashierPayment | 'unrecorded';
+/** Rincian hanya berisi yang ada penjualannya, jadi jam yang kosong tidak dikirim. */
+export type SalesReport = {
+    summary: { total_sales: number; total_orders: number; average_order: number; items_per_order: number };
+    closed: { created: number; cancelled: number; expired: number };
+    payments: { payment: PaymentGroup; total: number; orders: number }[];
+    order_types: { order_type: OrderType; total: number; orders: number }[];
+    hours: { hour: number; total: number; orders: number }[];
+};
+/** `sales` menu sudah termasuk add-on-nya, jadi `addons` tidak boleh ditambahkan lagi. */
+export type MenuReport = {
+    total_sales: number;
+    menus: { menu_id: number; name: string; category: string | null; qty: number; sales: number }[];
+    categories: { name: string | null; qty: number; sales: number }[];
+    addons: { group_name: string; name: string; qty: number; sales: number }[];
+};
+export type KitchenReport = {
+    orders: number;
+    median_minutes: number | null;
+    /** 90% pesanan selesai dalam waktu ini. */
+    slow_minutes: number | null;
+    hours: { hour: number; orders: number; median_minutes: number }[];
+};
+/** Hanya hari yang sudah lewat. Tanpa cabang, `days` per menu dihitung per cabang. */
+export type StockReport = {
+    days: number;
+    menus: { menu_id: number; name: string; days: number; prepared: number; sold: number; sold_out_days: number; left_over: number }[];
+};
+export type ExportType = 'transactions' | 'menus' | 'stocks';
+
 export type ActivityLog = {
     id: number;
     employee: { name: string; employee_code: string | null } | null;
