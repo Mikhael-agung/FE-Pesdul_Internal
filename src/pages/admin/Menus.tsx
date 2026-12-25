@@ -3,6 +3,7 @@ import { useStaff } from '../../auth/StaffAuth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, friendlyError, parseError } from '../../lib/api';
 import { rupiah } from '../../lib/format';
+import { showDefaultPhoto } from '../../lib/menuPhotos';
 import { matchesSearch } from '../../lib/search';
 import type { AdminMenu, Category } from '../../lib/types';
 import { MenuSearch } from '../../components/MenuSearch';
@@ -16,11 +17,6 @@ const useCategories = () =>
 
 const MAX_PHOTO = 2 * 1024 * 1024;
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-
-/** Gambar bawaan dari alamat BE bisa ditolak browser (lihat Content-Security-Policy di vite.config.ts). */
-const showDefaultPhoto = ({ currentTarget: image }: { currentTarget: HTMLImageElement }) => {
-  if (!image.src.endsWith('/default-menu.svg') || !image.src.startsWith(window.location.origin)) image.src = '/default-menu.svg';
-};
 
 /** Multipart: Laravel butuh POST + _method=PATCH untuk ubah (lihat spec). Boolean dikirim '1'/'0'. */
 function toForm(form: { name: string; price: string; category_id: string; is_active: boolean; has_spice_level: boolean, description?: string }, photo: File | null, removePhoto: boolean, edit: boolean) {

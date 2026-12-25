@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useStaff } from '../auth/StaffAuth';
 import { api, friendlyError } from '../lib/api';
+import { LOCKED_OUT_TEXT, useIsDown } from '../lib/connection';
 import { dateTime, ROLE_LABEL } from '../lib/format';
 import { formErrors } from '../lib/formErrors';
 import type { DeviceSession } from '../lib/types';
@@ -127,6 +128,7 @@ function Devices() {
 
 export default function Account() {
     const { staff } = useStaff();
+    const isDown = useIsDown();
     if (!staff) return null;
     return (
         <div className="flex flex-col gap-5">
@@ -138,6 +140,7 @@ export default function Account() {
                     {staff.employee_code && `, kode karyawan ${staff.employee_code}`}
                 </p>
             </div>
+            {isDown && staff.role === 'kasir' && <Alert>{LOCKED_OUT_TEXT}</Alert>}
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
                 <ChangeSecret />
                 <div className="flex min-w-0 flex-col gap-4">

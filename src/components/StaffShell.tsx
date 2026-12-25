@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useStaff } from '../auth/StaffAuth';
 import { useLowStock } from '../hooks/useLowStock';
+import { LOCKED_OUT_TEXT, useIsDown } from '../lib/connection';
 import { ROLE_LABEL } from '../lib/format';
 import { TICKET_MOVE } from '../lib/motion';
 import type { StaffRole } from '../lib/types';
@@ -32,6 +33,10 @@ export function StaffShell() {
     // Tiga menu tidak muat sebaris dengan tombol lain di HP, jadi turun ke barisnya sendiri.
     const hasTabs = links.length > 1;
     const [refreshing, setRefreshing] = useState(false);
+    const isDown = useIsDown();
+    const leave = () => {
+        if (!isDown || staff?.role !== 'kasir' || confirm(`${LOCKED_OUT_TEXT} Tetap keluar?`)) void logout();
+    };
 
     // Ikon hanya berputar saat ditekan. Polling tiap 5 detik tidak perlu menarik perhatian.
     const refresh = async () => {
@@ -84,7 +89,7 @@ export function StaffShell() {
                             <span className="hidden max-w-32 truncate lg:inline">{staff?.name}</span>
                         </NavLink>
                         <button
-                            onClick={logout}
+                            onClick={leave}
                             aria-label="Keluar"
                             className={iconButton}
                         >

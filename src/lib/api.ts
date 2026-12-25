@@ -3,6 +3,15 @@ import { reportFailure, reportSuccess } from './connection';
 import { waitLabel } from './format';
 import { clearSession, homeFor, loginPath, readBranch, readStaff, saveStaff, TOKEN_KEY } from './session';
 
+declare module 'axios' {
+  interface InternalAxiosRequestConfig {
+    slowTimer?: ReturnType<typeof setTimeout>;
+  }
+}
+
+/** Server yang diam saja sudah dihitung gagal di sini, tanpa menunggu batas waktu permintaannya. Jawaban yang terlambat tetap diterima. */
+const SLOW_MS = 3_000;
+
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? '/api/v1',
   headers: { Accept: 'application/json' },
@@ -14,6 +23,7 @@ api.interceptors.request.use((config) => {
   if (token) config.headers.Authorization = `Bearer ${token}`;
   const branch = readBranch();
   if (branch) config.headers['X-Branch'] = branch;
+  config.slowTimer = setTimeout(reportFailure, SLOW_MS);
   return config;
 });
 
@@ -21,10 +31,12 @@ const LOGIN_URLS = ['/internal/auth/pin', '/internal/auth/login'];
 
 api.interceptors.response.use(
   (response) => {
+    clearTimeout(response.config.slowTimer);
     reportSuccess();
     return response;
   },
   (error) => {
+    clearTimeout(error.config?.slowTimer);
     const status = error.response?.status;
     const code = error.response?.data?.code;
     // Tanpa jawaban, atau 5xx tanpa kode dari BE, berarti servernya yang bermasalah.

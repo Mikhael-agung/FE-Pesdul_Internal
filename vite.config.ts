@@ -42,7 +42,7 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
-/** Simpan seluruh file app di perangkat (sw.js), supaya bisa dibuka saat server atau internet mati. API tidak disimpan. */
+/** Simpan seluruh file app dan foto menu di perangkat (sw.js), supaya bisa dibuka saat server atau internet mati. API tidak disimpan. */
 function offlineShell(): Plugin {
   return {
     name: 'offline-shell',
@@ -56,6 +56,8 @@ function offlineShell(): Plugin {
         fileName: 'sw.js',
         source: `const CACHE = 'pesduls-shell-${version}';
 const FILES = ${JSON.stringify(files)};
+const PHOTOS = 'pesduls-photos';
+const MAX_PHOTOS = 150;
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()));
 });
@@ -64,9 +66,30 @@ self.addEventListener('activate', (event) => {
     .then((keys) => Promise.all(keys.filter((key) => key.startsWith('pesduls-shell-') && key !== CACHE).map((key) => caches.delete(key))))
     .then(() => self.clients.claim()));
 });
+// Foto yang diganti selalu mendapat alamat baru, jadi simpanannya tidak pernah basi. Yang paling lama dibuang lebih dulu.
+async function photo(event) {
+  const { request } = event;
+  const cache = await caches.open(PHOTOS);
+  const hit = await cache.match(request.url, { ignoreVary: true });
+  if (hit) return hit;
+  // Hanya foto yang pasti utuh yang disimpan. Tanpa CORS, halaman error pun tidak bisa dibedakan dari foto.
+  const response = await fetch(request.url, { credentials: 'omit' }).catch(() => null);
+  if (!response) return fetch(request);
+  if (response.ok) {
+    event.waitUntil(cache.put(request.url, response.clone())
+      .then(() => cache.keys())
+      .then((keys) => Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_PHOTOS)).map((key) => cache.delete(key))))
+      .catch(() => {}));
+  }
+  return response;
+}
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
+  if (request.method === 'GET' && request.destination === 'image' && url.origin !== self.location.origin && url.protocol.startsWith('http')) {
+    event.respondWith(photo(event));
+    return;
+  }
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   // File app sama untuk semua pengunjung. Tanpa ignoreVary, "Vary: Origin" dari server membuat simpanan tidak dikenali.
   const saved = (key) => caches.match(key, { ignoreVary: true });

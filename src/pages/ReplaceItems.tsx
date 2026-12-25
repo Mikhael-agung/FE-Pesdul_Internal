@@ -45,10 +45,11 @@ export function MenuList({ menus, lines, replacing, onPick, onBack }: { menus: C
     );
 }
 
-export function Options({ menu, line, onUse, onBack }: { menu: CashierMenu; line: Line; onUse: (line: Line) => void; onBack: () => void }) {
+export function Options({ menu, line, onUse, onBack, isNew = false }: { menu: CashierMenu; line: Line; onUse: (line: Line) => void; onBack: () => void; /** Belum ada di pesanan: tombolnya menyebut harga yang ditambahkan. */ isNew?: boolean }) {
     const [spice, setSpice] = useState(menu.has_spice_level ? line.spice : null);
     const [selected, setSelected] = useState(() => pickAddons(menu.addon_groups, line.addons.flatMap((addon) => addon.id ?? [])).map((addon) => addon.id));
     const [note, setNote] = useState(line.note);
+    const changed: Line = { ...line, spice, note, addons: pickAddons(menu.addon_groups, selected).map(({ id, name, price }) => ({ id, name, price })) };
     const isReady = (!menu.has_spice_level || spice !== null) && isSelectionValid(menu.addon_groups, selected);
 
     return (
@@ -76,16 +77,12 @@ export function Options({ menu, line, onUse, onBack }: { menu: CashierMenu; line
                 Catatan
                 <input value={note} onChange={(event) => setNote(event.target.value)} maxLength={200} className={inputClass} />
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className={`grid gap-2 ${isNew ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-2'}`}>
                 <button onClick={onBack} className={buttonGhost}>
-                    Kembali
+                    {isNew ? 'Batal' : 'Kembali'}
                 </button>
-                <button
-                    onClick={() => onUse({ ...line, spice, note, addons: pickAddons(menu.addon_groups, selected).map(({ id, name, price }) => ({ id, name, price })) })}
-                    disabled={!isReady}
-                    className={buttonPrimary}
-                >
-                    Pakai
+                <button onClick={() => onUse(changed)} disabled={!isReady} className={buttonPrimary}>
+                    {isNew ? `Tambah ${rupiah(estimateTotal([changed]))}` : 'Pakai'}
                 </button>
             </div>
         </div>

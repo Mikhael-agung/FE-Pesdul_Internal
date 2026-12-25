@@ -124,6 +124,9 @@ export type CashierMenu = {
     spice_levels: number[];
     stock_remaining: number;
     addon_groups: AddonGroup[];
+    /** Dua isian ini kosong di menu yang disimpan perangkat sebelum mode darurat memakainya. */
+    category?: Category | null;
+    image_url?: string;
 };
 
 export type AdminMenu = {

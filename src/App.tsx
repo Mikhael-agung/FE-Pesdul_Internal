@@ -26,7 +26,9 @@ import Register from './pages/Register';
 import SwitchCompany from './pages/SwitchCompany';
 import Transactions from './pages/Transactions';
 import Waitlist from './pages/Waitlist';
+import { OFFLINE_PATH } from './components/ConnectionBanner';
 import { useBrandTheme } from './hooks/useBrandTheme';
+import { useIsDown } from './lib/connection';
 import { Loading } from './components/ui';
 
 // Pemindai kamera cukup berat; dimuat hanya saat halaman scan dibuka.
@@ -39,6 +41,11 @@ function RequireRole({ roles }: { roles: StaffRole[] }) {
   if (staff.must_change_pin) return <Navigate to="/pin-baru" replace />;
   if (staff.email_to_verify) return <Navigate to="/verifikasi-email" replace />;
   return roles.includes(staff.role) ? <Outlet /> : <Navigate to={homeFor(staff.role)} replace />;
+}
+
+/** Kasir pindah sendiri ke mode darurat. Kembalinya lewat tombol, supaya pesanan yang sedang disusun tidak terpotong. */
+function UnlessDown() {
+  return useIsDown() ? <Navigate to={OFFLINE_PATH} replace /> : <Outlet />;
 }
 
 function Home() {
@@ -59,13 +66,15 @@ export default function App() {
       <Route path="/" element={<Home />} />
 
       <Route element={<RequireRole roles={['kasir']} />}>
-        <Route element={<StaffShell />}>
-          <Route path="/kasir" element={<CashierBoard />} />
-          <Route path="/kasir/scan" element={<Suspense fallback={<Loading />}><Scan /></Suspense>} />
-          <Route path="/kasir/transaksi" element={<Transactions />} />
-          <Route path="/antrean" element={<Waitlist />} />
-          <Route path="/kasir/darurat" element={<OfflineCashier />} />
+        <Route element={<UnlessDown />}>
+          <Route element={<StaffShell />}>
+            <Route path="/kasir" element={<CashierBoard />} />
+            <Route path="/kasir/scan" element={<Suspense fallback={<Loading />}><Scan /></Suspense>} />
+            <Route path="/kasir/transaksi" element={<Transactions />} />
+            <Route path="/antrean" element={<Waitlist />} />
+          </Route>
         </Route>
+        <Route path={OFFLINE_PATH} element={<OfflineCashier />} />
       </Route>
 
       <Route element={<RequireRole roles={['dapur']} />}>

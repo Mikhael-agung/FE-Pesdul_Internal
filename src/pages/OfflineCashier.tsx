@@ -1,57 +1,71 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useStaff } from '../auth/StaffAuth';
-import { Alert, buttonGhost, buttonPrimary, Empty, Icon, inputClass, Modal } from '../components/ui';
-import { DOWN_AFTER, useFailures } from '../lib/connection';
-import { rupiah, spiceLabel, typeLabel } from '../lib/format';
-import { addToQueue, menusAfter, newId, nextNumber, ownerOf, removeFromQueue, syncQueue, useQueue, useSendingId, useSnapshot, type OfflineOrder } from '../lib/offline';
-import { estimateTotal, hasOptions, MAX_QTY, stockLeft, type Line } from '../lib/orderEdit';
-import type { CashierMenu, OrderType } from '../lib/types';
-import { MenuList, Options } from './ReplaceItems';
-
-type View = { name: 'menus' } | { name: 'options'; menu: CashierMenu; line: Line } | null;
+import { BrandMark } from '../components/BrandMark';
+import { StrandedNotice } from '../components/ConnectionBanner';
+import { OfflineCart } from '../components/OfflineCart';
+import { OfflineMenu } from '../components/OfflineMenu';
+import { OfflineQueue, OfflineSlip } from '../components/OfflineOrders';
+import { PrinterDialog } from '../components/Printing';
+import { Alert, buttonGhost, Empty, Icon, Modal } from '../components/ui';
+import { useConnection } from '../hooks/useConnection';
+import { useIsConnected } from '../lib/connection';
+import { rupiah, timeOnly } from '../lib/format';
+import { addToQueue, EMPTY_DRAFT, menusAfter, newId, nextNumber, readDraft, saveDraft, useSnapshot, type Draft, type OfflineOrder, type Snapshot } from '../lib/offline';
+import { estimateTotal, hasOptions, putLine, type Line } from '../lib/orderEdit';
+import type { CashierMenu } from '../lib/types';
+import { Options } from './ReplaceItems';
 
 /** Batas server per pesanan. */
 const MAX_LINES = 50;
-const ORDER_TYPES: OrderType[] = ['takeaway', 'dine_in'];
-const stepButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-surface-container-lowest disabled:opacity-40';
-const timeLabel = (time: number | string) => new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' }).format(new Date(time));
+type PageState = { showsQueue?: boolean; isCartOpen?: boolean } | null;
 
-const describe = (item: OfflineOrder['items'][number]) =>
-    [spiceLabel(item.spice_level), ...item.addons.map((addon) => addon.name), item.note && `“${item.note}”`].filter(Boolean).join(', ');
+/** Menu yang sama tanpa catatan cukup ditambah jumlahnya, tidak perlu baris baru. */
+const isSameItem = (line: Line, other: Line) =>
+    line.menuId === other.menuId && line.spice === other.spice && !line.note && !other.note && line.addons.map((addon) => addon.id).join() === other.addons.map((addon) => addon.id).join();
 
-/** Catat penjualan tunai saat server tidak bisa dihubungi. Terkirim sendiri setelah tersambung lagi. */
-export default function OfflineCashier() {
-    const { staff } = useStaff();
-    const owner = ownerOf(staff!);
-    const snapshot = useSnapshot(owner);
-    const queue = useQueue(owner);
-    const sendingId = useSendingId();
-    const isDown = useFailures() >= DOWN_AFTER;
-    const [lines, setLines] = useState<Line[]>([]);
-    const [view, setView] = useState<View>(null);
-    const [orderType, setOrderType] = useState<OrderType>('takeaway');
-    const [table, setTable] = useState('');
-    const [slip, setSlip] = useState<OfflineOrder | null>(null);
+function OrderScreen({ owner, cashierName, snapshot, queue, onPaid }: { owner: string; cashierName: string; snapshot: Snapshot; queue: OfflineOrder[]; onPaid: (order: OfflineOrder) => void }) {
+    const navigate = useNavigate();
+    // Hanya berpengaruh di layar sempit. Disimpan di riwayat browser, supaya tombol kembali HP menutup keranjang, bukan halamannya.
+    const isCartOpen = (useLocation().state as PageState)?.isCartOpen === true;
+    const [draft, setDraft] = useState<Draft>(() => readDraft(owner));
+    const [choosing, setChoosing] = useState<{ menu: CashierMenu; line: Line } | null>(null);
     const [errorMessage, setErrorMessage] = useState('');
     const [today] = useState(() => new Date().toDateString());
+    /** Pesanan berikutnya mulai dari daftar menu yang utuh: pencarian, kategori, dan gulirannya kembali ke awal. */
+    const [turn, setTurn] = useState(0);
+    const cartHeading = useRef<HTMLHeadingElement>(null);
 
-    if (!snapshot) return <Empty icon="cloud_off" text="Data menu belum tersimpan di perangkat ini. Buka halaman kasir sekali saat server bisa dihubungi." />;
+    useEffect(() => saveDraft(owner, draft), [owner, draft]);
+    useEffect(() => {
+        if (isCartOpen) cartHeading.current?.focus();
+    }, [isCartOpen]);
 
+    const { lines, orderType, table } = draft;
     const menus = menusAfter(snapshot.menus, queue);
-    const byId = new Map(menus.map((menu) => [menu.id, menu]));
+    const menusById = new Map(menus.map((menu) => [menu.id, menu]));
     const total = estimateTotal(lines);
-    const isStockEnough = lines.every((line) => byId.has(line.menuId) && stockLeft(byId.get(line.menuId)!, lines) >= 0);
-    const isOldDay = new Date(snapshot.savedAt).toDateString() !== today;
+    const count = lines.reduce((sum, line) => sum + line.qty, 0);
+    const isFull = lines.length >= MAX_LINES;
 
-    const put = (line: Line) => {
+    const change = (changes: Partial<Draft>) => {
         setErrorMessage('');
-        setLines((current) => (current.some((other) => other.key === line.key) ? current.map((other) => (other.key === line.key ? line : other)) : [...current, line]));
-        setView(null);
+        setDraft((current) => ({ ...current, ...changes }));
     };
-    const pick = (menu: CashierMenu) => {
+    const put = (line: Line) => {
+        const same = lines.find((other) => isSameItem(line, other));
+        change({ lines: same ? putLine(lines, { ...same, qty: same.qty + 1 }) : [...lines, line] });
+        setChoosing(null);
+    };
+    const add = (menu: CashierMenu) => {
         const line: Line = { key: Math.max(-1, ...lines.map((other) => other.key)) + 1, menuId: menu.id, name: menu.name, price: menu.price, qty: 1, spice: null, note: '', addons: [] };
-        if (hasOptions(menu)) setView({ name: 'options', menu, line });
+        if (hasOptions(menu)) setChoosing({ menu, line });
         else put(line);
+    };
+    /** Pilihan menunya bisa berbeda-beda: yang terakhir ditambahkan yang dikurangi. */
+    const takeOne = (menu: CashierMenu) => {
+        const last = lines.filter((line) => line.menuId === menu.id).at(-1);
+        if (last) change({ lines: putLine(lines, { ...last, qty: last.qty - 1 }) });
     };
 
     const pay = () => {
@@ -63,6 +77,7 @@ export default function OfflineCashier() {
             order_type: orderType,
             table_number: orderType === 'dine_in' && table ? table : null,
             total,
+            cashier_name: cashierName,
             items: lines.map((line) => ({
                 menu_id: line.menuId,
                 name: line.name,
@@ -72,7 +87,7 @@ export default function OfflineCashier() {
                 note: line.note.trim() || null,
                 addons: line.addons.map((addon) => ({
                     addon_id: addon.id!,
-                    group_name: byId.get(line.menuId)?.addon_groups.find((group) => group.addons.some((other) => other.id === addon.id))?.name ?? 'Tambahan',
+                    group_name: menusById.get(line.menuId)?.addon_groups.find((group) => group.addons.some((other) => other.id === addon.id))?.name ?? 'Tambahan',
                     name: addon.name,
                     price: addon.price,
                 })),
@@ -84,141 +99,119 @@ export default function OfflineCashier() {
             setErrorMessage('Perangkat tidak bisa menyimpan pesanan ini. Catat di kertas.');
             return;
         }
-        setSlip(order);
-        setLines([]);
-        setTable('');
-    };
-
-    const discard = (order: OfflineOrder) => {
-        if (confirm(`Hapus ${order.number} (${rupiah(order.total)})? Pesanan ini tidak akan tercatat.`)) removeFromQueue(order.offline_id);
+        // Langsung, tanpa menunggu gambar ulang: kalau halaman ditutup sekarang, pesanan ini tidak boleh terjual dua kali.
+        saveDraft(owner, EMPTY_DRAFT);
+        change(EMPTY_DRAFT);
+        setTurn(turn + 1);
+        if (isCartOpen) navigate(-1);
+        onPaid(order);
     };
 
     return (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-            <section className="flex flex-col gap-3">
-                <div>
-                    <h1 className="call-name text-4xl">Mode darurat</h1>
-                    <p className="text-sm text-on-surface-variant">Hanya tunai. Menu dan stok per pukul {timeLabel(snapshot.savedAt)}.</p>
-                </div>
-                {!isDown && <Alert tone="info">Server bisa dihubungi. Pakai alur kasir biasa, kecuali memang bermasalah.</Alert>}
-                {isOldDay && <Alert>Data stok ini dari hari sebelumnya. Cek dulu stok di dapur.</Alert>}
-
-                {lines.length === 0 && <Empty icon="restaurant_menu" text="Belum ada makanan di pesanan ini." />}
-                <ul className="flex flex-col gap-2">
-                    {lines.map((line) => {
-                        // Daftar menu bisa diperbarui selagi pesanan disusun: menunya bisa sudah tidak ada.
-                        const menu = byId.get(line.menuId);
-                        const left = menu ? stockLeft(menu, lines) : 0;
-                        const problem = !menu ? 'Tidak dijual lagi. Hapus dari pesanan.' : left < 0 ? 'Stok tidak cukup. Kurangi jumlahnya.' : null;
-                        return (
-                            <li key={line.key} data-testid="offline-line" className="flex items-center gap-2 rounded-lg bg-surface-container-low p-3">
-                                <div className="min-w-0 flex-1 wrap-anywhere">
-                                    <p className="text-sm font-semibold">{line.name}</p>
-                                    <p className="text-xs text-on-surface-variant">{[spiceLabel(line.spice), ...line.addons.map((addon) => addon.name), line.note].filter(Boolean).join(', ')}</p>
-                                    {problem && <p className="text-xs font-bold text-error">{problem}</p>}
-                                </div>
-                                <button onClick={() => (line.qty === 1 ? setLines((current) => current.filter((other) => other.key !== line.key)) : put({ ...line, qty: line.qty - 1 }))} aria-label={`Kurangi ${line.name}`} className={stepButton}>
-                                    <Icon name={line.qty === 1 ? 'delete' : 'remove'} />
-                                </button>
-                                <span className="w-6 text-center font-bold">{line.qty}</span>
-                                <button onClick={() => put({ ...line, qty: line.qty + 1 })} disabled={line.qty >= MAX_QTY || left <= 0} aria-label={`Tambah ${line.name}`} className={stepButton}>
-                                    <Icon name="add" />
-                                </button>
-                            </li>
-                        );
-                    })}
-                </ul>
-                <button onClick={() => setView({ name: 'menus' })} disabled={lines.length >= MAX_LINES} className={buttonGhost}>
-                    <Icon name="add" />
-                    Tambah makanan
-                </button>
-
-                <div className="grid grid-cols-2 gap-2">
-                    {ORDER_TYPES.map((type) => (
-                        <button key={type} aria-pressed={orderType === type} onClick={() => setOrderType(type)} className={`h-11 rounded-md text-sm font-bold ${orderType === type ? 'bg-primary text-on-primary' : 'bg-surface-container-low'}`}>
-                            {typeLabel(type)}
-                        </button>
-                    ))}
-                </div>
-                {orderType === 'dine_in' && (
-                    <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                        Nomor meja
-                        <input value={table} onChange={(event) => setTable(event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10))} className={inputClass} />
-                    </label>
-                )}
-                <div className="flex items-center justify-between font-headline text-xl font-extrabold">
-                    <span>Total</span>
-                    <span data-testid="offline-total">{rupiah(total)}</span>
-                </div>
-                {errorMessage && <Alert>{errorMessage}</Alert>}
-                <button onClick={pay} disabled={!lines.length || !isStockEnough} className={`${buttonPrimary} h-14 text-lg`}>
-                    Uang diterima {rupiah(total)}
-                </button>
-            </section>
-
-            <section aria-labelledby="offline-queue" className="flex flex-col gap-2">
-                <h2 id="offline-queue" className="font-headline font-extrabold">
-                    Belum terkirim ({queue.length}) · {rupiah(queue.reduce((sum, order) => sum + order.total, 0))}
-                </h2>
-                {queue.length === 0 && <p className="text-sm text-on-surface-variant">Semua pesanan darurat sudah terkirim.</p>}
-                <ul className="flex flex-col gap-2">
-                    {queue.map((order) => (
-                        <li key={order.offline_id} data-testid="offline-order" className="flex items-center gap-3 rounded-lg bg-surface-container-low p-3">
-                            <div className="min-w-0 flex-1 wrap-anywhere">
-                                <p className="text-sm font-bold">
-                                    {order.number} · {rupiah(order.total)}
-                                </p>
-                                <p className={`text-xs ${order.error ? 'font-bold text-error' : 'text-on-surface-variant'}`}>{order.error ?? `Pukul ${timeLabel(order.ordered_at)}, menunggu server`}</p>
-                            </div>
-                            <button onClick={() => discard(order)} disabled={order.offline_id === sendingId} aria-label={`Hapus ${order.number}`} className={`${stepButton} text-error`}>
-                                <Icon name="delete" />
-                            </button>
-                        </li>
-                    ))}
-                </ul>
-                {queue.length > 0 && !isDown && (
-                    <button onClick={() => syncQueue(owner, true)} className={buttonGhost}>
-                        Kirim sekarang
-                    </button>
-                )}
-            </section>
-
-            {view && (
-                <Modal title="Tambah makanan" onClose={() => setView(null)}>
-                    {view.name === 'menus' ? (
-                        <MenuList menus={menus} lines={lines} replacing={null} onPick={pick} onBack={() => setView(null)} />
-                    ) : (
-                        <Options menu={view.menu} line={view.line} onUse={put} onBack={() => setView({ name: 'menus' })} />
-                    )}
-                </Modal>
-            )}
-
-            {slip && (
-                <Modal title={`Pesanan ${slip.number}`} onClose={() => setSlip(null)} persistent>
-                    <div className="flex flex-col gap-3 wrap-anywhere" data-testid="offline-slip">
-                        <p className="font-bold">Tulis ini di kertas untuk dapur.</p>
-                        <p className="call-name text-5xl">{slip.number}</p>
-                        <p className="text-sm font-semibold">
-                            {typeLabel(slip.order_type)}
-                            {slip.table_number && `, Meja ${slip.table_number}`}
-                        </p>
-                        <ul className="flex flex-col gap-1">
-                            {slip.items.map((item, index) => (
-                                <li key={index}>
-                                    <p className="text-lg font-bold">
-                                        {item.qty}× {item.name}
-                                    </p>
-                                    <p className="text-sm">{describe(item)}</p>
-                                </li>
-                            ))}
-                        </ul>
-                        <p className="font-headline font-extrabold">Diterima {rupiah(slip.total)}</p>
-                        <button onClick={() => setSlip(null)} className={buttonPrimary}>
-                            Sudah ditulis
+        <main className="mx-auto grid min-h-0 w-full max-w-7xl flex-1 grid-rows-[minmax(0,1fr)] px-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
+            {/* invisible, bukan hidden: posisi guliran daftar menunya tidak hilang. */}
+            <section aria-label="Menu" className={`flex min-h-0 min-w-0 flex-col max-lg:[grid-area:1/1] ${isCartOpen ? 'max-lg:invisible' : ''}`}>
+                <OfflineMenu key={turn} menus={menus} lines={lines} isFull={isFull} onAdd={add} onTakeOne={takeOne}>
+                    <p className="text-sm text-on-surface-variant">Hanya tunai. Menu dan stok per pukul {timeOnly(new Date(snapshot.savedAt).toISOString())}. Pesanan terkirim sendiri saat server tersambung lagi.</p>
+                    {new Date(snapshot.savedAt).toDateString() !== today && <Alert>Data stok ini dari hari sebelumnya. Cek dulu stok di dapur.</Alert>}
+                    {isFull && <Alert>Satu pesanan paling banyak {MAX_LINES} baris. Selesaikan pesanan ini dulu.</Alert>}
+                </OfflineMenu>
+                {count > 0 && (
+                    <div className="pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 lg:hidden">
+                        <button onClick={() => navigate('.', { state: { isCartOpen: true } satisfies PageState })} className="press flex h-14 w-full items-center justify-between gap-3 rounded-xl bg-primary-container px-4 text-left text-on-primary">
+                            <span className="leading-tight">
+                                <span className="block text-[13px] font-semibold">{count} menu</span>
+                                <span className="digits block text-lg font-extrabold">{rupiah(total)}</span>
+                            </span>
+                            <span className="flex items-center gap-2 font-bold">
+                                Lihat keranjang
+                                <Icon name="shopping_basket" />
+                            </span>
                         </button>
                     </div>
+                )}
+            </section>
+
+            <section aria-labelledby="offline-cart" className={`flex min-h-0 min-w-0 flex-col overflow-y-auto max-lg:[grid-area:1/1] ${isCartOpen ? '' : 'max-lg:hidden'}`}>
+                <div className="flex h-14 shrink-0 items-center justify-between gap-2">
+                    <h2 id="offline-cart" ref={cartHeading} tabIndex={-1} className="font-headline text-lg font-extrabold outline-none">
+                        Keranjang
+                    </h2>
+                    <button onClick={() => navigate(-1)} className={`${buttonGhost} lg:hidden`}>
+                        <Icon name="arrow_back" />
+                        Kembali ke menu
+                    </button>
+                </div>
+                <OfflineCart draft={draft} menusById={menusById} errorMessage={errorMessage} onChange={change} onPay={pay} />
+            </section>
+
+            {choosing && (
+                <Modal title="Pilihan menu" onClose={() => setChoosing(null)}>
+                    <Options menu={choosing.menu} line={choosing.line} onUse={put} onBack={() => setChoosing(null)} isNew />
                 </Modal>
             )}
+        </main>
+    );
+}
+
+/** Layar kasir saat server mati: catat penjualan tunai dari menu yang tersimpan. Terkirim sendiri setelah tersambung lagi. */
+export default function OfflineCashier() {
+    const { staff } = useStaff();
+    const state = useLocation().state as PageState;
+    const { isDown, owner, queue } = useConnection();
+    const isConnected = useIsConnected();
+    const snapshot = useSnapshot(owner);
+    const [wasDown, setWasDown] = useState(isDown);
+    const [slip, setSlip] = useState<OfflineOrder | null>(null);
+    const [showsQueue, setShowsQueue] = useState(state?.showsQueue === true);
+    const [showsPrinter, setShowsPrinter] = useState(false);
+    if (isDown && !wasDown) setWasDown(true);
+
+    return (
+        <div className="flex h-dvh flex-col">
+            {/* Gelap, supaya sekilas terlihat bahwa ini bukan layar kasir biasa. */}
+            <header className="shrink-0 bg-inverse-surface text-white">
+                <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4">
+                    <BrandMark company={staff!.company} className="max-sm:max-w-8" />
+                    <div className="min-w-0 flex-1">
+                        <h1 className="call-name truncate text-lg leading-tight sm:text-2xl">Mode darurat</h1>
+                        <p className="truncate text-[13px]">Kasir {staff!.name}</p>
+                    </div>
+                    <button onClick={() => setShowsQueue(true)} className={`digits h-11 shrink-0 rounded-md px-2.5 text-[13px] font-bold sm:px-3 sm:text-sm ${queue.length ? 'bg-late text-on-late' : 'bg-white/10'}`}>
+                        Belum terkirim: {queue.length}
+                    </button>
+                    <button onClick={() => setShowsPrinter(true)} aria-label="Printer struk" className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md bg-white/10 px-2 text-sm font-bold lg:px-3">
+                        <Icon name="print" />
+                        <span className="max-lg:hidden">Printer struk</span>
+                    </button>
+                </div>
+            </header>
+            <StrandedNotice owner={owner} />
+            {isConnected && (
+                <div role="status" className="shrink-0 bg-ready-container text-ready">
+                    <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 text-sm font-bold">
+                        <span className="flex items-center gap-2 leading-tight">
+                            <Icon name="cloud_done" />
+                            {wasDown ? 'Server sudah tersambung lagi' : 'Server bisa dihubungi. Pakai halaman kasir biasa untuk pesanan baru.'}
+                        </span>
+                        <Link to="/kasir" className="press flex h-11 shrink-0 items-center rounded-lg bg-surface-container-lowest px-4 text-on-surface">
+                            Kembali ke kasir
+                        </Link>
+                    </div>
+                </div>
+            )}
+
+            {snapshot ? (
+                <OrderScreen key={owner} owner={owner} cashierName={staff!.name} snapshot={snapshot} queue={queue} onPaid={setSlip} />
+            ) : (
+                <main className="mx-auto max-w-md px-4">
+                    <Empty icon="cloud_off" text="Data menu belum tersimpan di perangkat ini. Buka halaman kasir sekali saat server bisa dihubungi. Untuk sekarang, catat pesanan di kertas." />
+                </main>
+            )}
+
+            {showsQueue && <OfflineQueue owner={owner} queue={queue} canSend={isConnected} onClose={() => setShowsQueue(false)} />}
+            {showsPrinter && <PrinterDialog onClose={() => setShowsPrinter(false)} />}
+            {slip && <OfflineSlip order={slip} onClose={() => setSlip(null)} />}
         </div>
     );
 }

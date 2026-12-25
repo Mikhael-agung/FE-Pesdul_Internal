@@ -5,11 +5,17 @@
 import axios from 'axios';
 import { useSyncExternalStore } from 'react';
 import { api, detailedError } from './api';
+import { savePhotos } from './menuPhotos';
+import type { Line } from './orderEdit';
+import { notify, read, subscribe, write } from './storage';
 import type { CashierMenu, Employee, OrderType } from './types';
 
 const MENUS_KEY = 'pesduls_offline_menus';
 const QUEUE_KEY = 'pesduls_offline_queue';
 const NUMBER_KEY = 'pesduls_offline_number';
+const DRAFT_KEY = 'pesduls_offline_draft';
+/** Lewat dari ini pelanggannya sudah pergi. */
+const DRAFT_MS = 6 * 60 * 60_000;
 
 export type OfflineItem = {
     menu_id: number;
@@ -32,6 +38,8 @@ export type OfflineOrder = {
     table_number: string | null;
     total: number;
     items: OfflineItem[];
+    /** Untuk struk yang dicetak lagi oleh kasir lain. Kosong di antrean versi lama. */
+    cashier_name?: string;
     /** Ditolak server. Tidak dikirim ulang sendiri. */
     error?: string;
 };
@@ -39,38 +47,6 @@ export type OfflineOrder = {
 export type Snapshot = { savedAt: number; menus: CashierMenu[] };
 
 export const ownerOf = (staff: Employee) => `${staff.company.slug}/${staff.branch?.code}`;
-
-const listeners = new Set<() => void>();
-const parsed = new Map<string, { raw: string | null; value: unknown }>();
-
-/** Nilainya harus sama selama isinya sama, syarat useSyncExternalStore. */
-function read<Value>(key: string, fallback: Value): Value {
-    const raw = localStorage.getItem(key);
-    const hit = parsed.get(key);
-    if (hit && hit.raw === raw) return hit.value as Value;
-    let value = fallback;
-    try {
-        if (raw) value = JSON.parse(raw) as Value;
-    } catch {
-        /* rusak: anggap kosong */
-    }
-    parsed.set(key, { raw, value });
-    return value;
-}
-
-function write(key: string, value: unknown) {
-    localStorage.setItem(key, JSON.stringify(value));
-    for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void) {
-    listeners.add(listener);
-    window.addEventListener('storage', listener);
-    return () => {
-        listeners.delete(listener);
-        window.removeEventListener('storage', listener);
-    };
-}
 
 const NONE: OfflineOrder[] = [];
 const readQueue = () => read(QUEUE_KEY, NONE);
@@ -89,10 +65,35 @@ export function useStrandedQueue(owner: string) {
 export const useSnapshot = (owner: string) => useSyncExternalStore(subscribe, () => read<Snapshot | null>(`${MENUS_KEY}:${owner}`, null));
 
 export function saveSnapshot(owner: string, menus: CashierMenu[]) {
+    savePhotos(menus);
     try {
         write(`${MENUS_KEY}:${owner}`, { savedAt: Date.now(), menus });
     } catch {
         /* penyimpanan penuh: data lama tetap dipakai */
+    }
+}
+
+/** Pesanan yang sedang disusun, per usaha dan cabang. */
+export type Draft = { lines: Line[]; orderType: OrderType; table: string };
+export const EMPTY_DRAFT: Draft = { lines: [], orderType: 'takeaway', table: '' };
+
+export function readDraft(owner: string): Draft {
+    try {
+        const saved = JSON.parse(localStorage.getItem(`${DRAFT_KEY}:${owner}`) ?? 'null') as (Draft & { savedAt: number }) | null;
+        if (!saved || Date.now() - saved.savedAt > DRAFT_MS) return EMPTY_DRAFT;
+        return { lines: saved.lines, orderType: saved.orderType, table: saved.table };
+    } catch {
+        return EMPTY_DRAFT;
+    }
+}
+
+export function saveDraft(owner: string, draft: Draft) {
+    const key = `${DRAFT_KEY}:${owner}`;
+    try {
+        if (draft.lines.length || draft.table) localStorage.setItem(key, JSON.stringify({ ...draft, savedAt: Date.now() }));
+        else localStorage.removeItem(key);
+    } catch {
+        /* penyimpanan penuh: pesanannya tetap ada selama halaman tidak ditutup */
     }
 }
 
@@ -136,7 +137,7 @@ let sendingId: string | null = null;
 
 function setSending(id: string | null) {
     sendingId = id;
-    for (const listener of listeners) listener();
+    notify();
 }
 
 /** Pesanan yang sedang dalam perjalanan ke server, jadi tidak bisa dibatalkan lagi. */

@@ -42,6 +42,10 @@ export const toPayload = (lines: Line[]) =>
 export const stockLeft = (menu: CashierMenu, lines: Line[], exceptKey?: number) =>
   menu.stock_remaining - lines.filter((line) => line.menuId === menu.id && line.key !== exceptKey).reduce((sum, line) => sum + line.qty, 0);
 
+/** Jumlah 0 berarti dihapus. */
+export const putLine = (lines: Line[], changed: Line) =>
+  changed.qty > 0 ? lines.map((line) => (line.key === changed.key ? changed : line)) : lines.filter((line) => line.key !== changed.key);
+
 export const hasOptions = (menu: CashierMenu) => menu.has_spice_level || menu.addon_groups.length > 0;
 
 /** Alasan baris ini akan ditolak BE, atau null. */
