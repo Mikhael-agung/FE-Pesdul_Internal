@@ -4,7 +4,9 @@ import { useStaff } from '../../auth/StaffAuth';
 import { api, detailedError, friendlyError } from '../../lib/api';
 import { limitText } from '../../lib/addons';
 import { rupiah } from '../../lib/format';
+import { matchesSearch } from '../../lib/search';
 import type { Addon, AdminAddonGroup, AdminMenu } from '../../lib/types';
+import { MenuSearch } from '../../components/MenuSearch';
 import { Alert, buttonGhost, buttonPrimary, Empty, ErrorBox, Icon, inputClass, Loading, Modal, Toggle } from '../../components/ui';
 
 type Row = { key: number; id?: number; name: string; price: string };
@@ -18,6 +20,7 @@ function GroupForm({ group, onClose }: { group: AdminAddonGroup | null; onClose:
   const [max, setMax] = useState(String(group?.max_select ?? 1));
   const [rows, setRows] = useState<Row[]>(group ? group.addons.map((addon) => ({ key: addon.id, id: addon.id, name: addon.name, price: String(addon.price) })) : [{ key: 0, name: '', price: '' }]);
   const [menuIds, setMenuIds] = useState(group?.menu_ids ?? []);
+  const [search, setSearch] = useState('');
 
   const menus = useQuery({
     queryKey: ['admin-menus', '', ''],
@@ -100,8 +103,9 @@ function GroupForm({ group, onClose }: { group: AdminAddonGroup | null; onClose:
           <legend className="mb-1.5 text-sm font-semibold">Dipakai di menu</legend>
           {menus.isLoading && <Loading />}
           {menus.isError && <ErrorBox onRetry={() => menus.refetch()} />}
+          <MenuSearch value={search} onChange={setSearch} />
           <div className="grid max-h-60 gap-x-3 overflow-y-auto sm:grid-cols-2">
-            {menus.data?.map((menu) => (
+            {menus.data?.filter((menu) => matchesSearch(menu.name, search)).map((menu) => (
               <label key={menu.id} className="flex min-h-11 items-center gap-2 text-sm">
                 <input
                   type="checkbox"

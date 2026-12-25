@@ -42,6 +42,7 @@ export const ACTION_LABEL: Record<string, string> = {
   update_addon_availability: 'Ubah add-on dijual',
   update_category: 'Ubah kategori',
   update_dine_in_full: 'Ubah penanda penuh',
+  update_low_stock: 'Ubah batas stok sedikit',
   update_table_input: 'Ubah cara isi nomor meja',
   create_table: 'Tambah meja',
   update_table: 'Ubah meja',
@@ -55,6 +56,7 @@ export const ACTION_LABEL: Record<string, string> = {
   update_branch: 'Ubah cabang',
   create_employee: 'Tambah karyawan',
   update_employee: 'Ubah karyawan',
+  transfer_employee: 'Pindah cabang karyawan',
   reset_pin: 'Reset PIN',
 };
 

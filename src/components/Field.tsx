@@ -22,7 +22,7 @@ export function Field({ label, error, hint, children }: { label: string; error?:
 }
 
 /** Pesan umum dan tombol di bawah form dialog. */
-export function FormFooter({ error, isBusy, isDisabled, onCancel }: { error?: string; isBusy: boolean; isDisabled?: boolean; onCancel: () => void }) {
+export function FormFooter({ error, isBusy, isDisabled, submitLabel = 'Simpan', onCancel }: { error?: string; isBusy: boolean; isDisabled?: boolean; submitLabel?: string; onCancel: () => void }) {
     return (
         <>
             {error && <Alert>{error}</Alert>}
@@ -31,7 +31,7 @@ export function FormFooter({ error, isBusy, isDisabled, onCancel }: { error?: st
                     Batal
                 </button>
                 <button type="submit" disabled={isBusy || isDisabled} className={buttonPrimary}>
-                    {isBusy ? 'Menyimpan...' : 'Simpan'}
+                    {isBusy ? 'Menyimpan...' : submitLabel}
                 </button>
             </div>
         </>

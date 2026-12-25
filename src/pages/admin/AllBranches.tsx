@@ -1,16 +1,18 @@
 /** Tampilan "Semua cabang" untuk halaman yang datanya per cabang. Hanya untuk dilihat; mengubahnya setelah cabang dipilih. */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useStaff } from '../../auth/StaffAuth';
 import { buttonGhost, ErrorBox, Loading } from '../../components/ui';
+import { MenuSearch } from '../../components/MenuSearch';
 import { useBranches } from '../../hooks/useBranches';
 import { api } from '../../lib/api';
 import { typeLabel } from '../../lib/format';
+import { matchesSearch } from '../../lib/search';
 import type { Branch, DiningTable, OrderType, StockRow, WaitlistEntry } from '../../lib/types';
 
-type Sections<Data> = { title: string; queryKey: string; url: string; refetchInterval?: number; children: (data: Data) => ReactNode };
+type Sections<Data> = { title: string; toolbar?: ReactNode; queryKey: string; url: string; refetchInterval?: number; children: (data: Data) => ReactNode };
 
-function BranchSection<Data>({ branch, queryKey, url, refetchInterval, children }: Omit<Sections<Data>, 'title'> & { branch: Branch }) {
+function BranchSection<Data>({ branch, queryKey, url, refetchInterval, children }: Omit<Sections<Data>, 'title' | 'toolbar'> & { branch: Branch }) {
     const { setBranch } = useStaff();
     const query = useQuery({
         queryKey: [queryKey, branch.code],
@@ -35,11 +37,12 @@ function BranchSection<Data>({ branch, queryKey, url, refetchInterval, children 
     );
 }
 
-function BranchSections<Data>({ title, ...section }: Sections<Data>) {
+function BranchSections<Data>({ title, toolbar, ...section }: Sections<Data>) {
     const { data: branches = [] } = useBranches();
     return (
         <div className="flex flex-col gap-6">
             <h1 className="call-name text-4xl">{title}</h1>
+            {toolbar}
             {branches.map((branch) => (
                 <BranchSection key={branch.id} branch={branch} {...section} />
             ))}
@@ -50,11 +53,13 @@ function BranchSections<Data>({ title, ...section }: Sections<Data>) {
 const empty = (text: string) => <p className="text-[15px] text-on-surface-variant">{text}</p>;
 
 export function AllStocks() {
+    const [search, setSearch] = useState('');
     return (
-        <BranchSections<StockRow[]> title="Stok Hari Ini" queryKey="stocks" url="/internal/stocks">
-            {(rows) =>
-                rows.length === 0 ? (
-                    empty('Belum ada menu.')
+        <BranchSections<StockRow[]> title="Stok Hari Ini" toolbar={<MenuSearch value={search} onChange={setSearch} />} queryKey="stocks" url="/internal/stocks">
+            {(allRows) => {
+                const rows = allRows.filter((row) => matchesSearch(row.name, search));
+                return rows.length === 0 ? (
+                    empty(allRows.length ? 'Menu tidak ditemukan.' : 'Belum ada menu.')
                 ) : (
                     <div className="overflow-x-auto rounded-2xl bg-surface-container-lowest">
                         <table className="w-full text-left text-sm">
@@ -82,8 +87,8 @@ export function AllStocks() {
                             </tbody>
                         </table>
                     </div>
-                )
-            }
+                );
+            }}
         </BranchSections>
     );
 }

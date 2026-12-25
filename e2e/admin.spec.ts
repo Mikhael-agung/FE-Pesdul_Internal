@@ -110,6 +110,7 @@ test('rincian log tampil sebagai kalimat, bukan teks mentah', async ({ page }) =
         ['replace_items', { from: { total: 20000, items: [{ name: 'Mie Ayam', qty: 1, unit_price: 20000, addons: [] }] }, to: { total: 25000, items: [{ name: 'Soto', qty: 1, unit_price: 20000, addons: ['Kerupuk'] }] } }],
         ['update_stock', { items: [{ menu_id: 1, name: 'Bakso', from: 20, to: 15 }] }],
         ['update_employee', { role: 'dapur', is_active: false }],
+        ['transfer_employee', { name: 'Budi', from: 'Pusat', to: 'Dago', old_code: '012602', new_code: '022602' }],
         ['aksi_baru', { sesuatu: 'nilai' }],
     ] as const;
     await page.route(`${API}/internal/activity-logs**`, (route) => route.fulfill({
@@ -129,6 +130,9 @@ test('rincian log tampil sebagai kalimat, bukan teks mentah', async ({ page }) =
         'Stok Bakso: 20 jadi 15',
         'Peran: Dapur',
         'Status: nonaktif',
+        'Budi pindah dari Pusat ke Dago',
+        'Kode 012602 jadi 022602',
+        'Pindah cabang karyawan',
         'sesuatu: nilai',
     ]) await expect(table.getByText(text)).toBeVisible();
     await expect(table).not.toContainText('{');

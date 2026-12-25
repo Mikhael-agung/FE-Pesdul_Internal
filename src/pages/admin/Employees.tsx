@@ -24,7 +24,7 @@ function EmployeeForm({ employee, onClose, onCreated }: { employee: ManagedEmplo
   const branches = useBranches();
   const [name, setName] = useState(employee?.name ?? '');
   const [role, setRole] = useState<string>(employee?.role ?? '');
-  const [chosenBranch, setChosenBranch] = useState(employee?.branch?.id ?? null);
+  const [chosenBranch, setChosenBranch] = useState<string | null>(null);
   const [year, setYear] = useState('');
   const [isActive, setIsActive] = useState(employee?.is_active ?? true);
 
@@ -34,7 +34,6 @@ function EmployeeForm({ employee, onClose, onCreated }: { employee: ManagedEmplo
   const changes = employee && {
     ...(name.trim() !== employee.name && { name: name.trim() }),
     ...(role !== employee.role && { role }),
-    ...(branchId !== employee.branch?.id && { branch_id: branchId }),
     ...(isActive !== employee.is_active && { is_active: isActive }),
   };
 
@@ -60,7 +59,7 @@ function EmployeeForm({ employee, onClose, onCreated }: { employee: ManagedEmplo
       if (Object.keys(changes).length === 0) return onClose();
       if (changes.is_active === false) {
         if (!confirm(`Nonaktifkan ${employee.name}? Karyawan ini langsung dikeluarkan dari semua perangkat dan tidak bisa login lagi sampai diaktifkan.`)) return;
-      } else if ('role' in changes || 'branch_id' in changes || 'is_active' in changes) {
+      } else if ('role' in changes || 'is_active' in changes) {
         if (!confirm(`Simpan perubahan ${employee.name}? Karyawan ini akan dikeluarkan dari semua perangkat dan harus login lagi.`)) return;
       }
     }
@@ -89,22 +88,24 @@ function EmployeeForm({ employee, onClose, onCreated }: { employee: ManagedEmplo
             </select>
           )}
         </Field>
-        <Field label="Cabang" error={errors.of('branch_id')}>
-          {(props) => (
-            <select {...props} value={branchId} onChange={(event) => setChosenBranch(event.target.value)} required disabled={!branches.data} className={inputClass}>
-              <option value="" disabled>
-                {branches.isLoading ? 'Memuat cabang...' : 'Pilih cabang'}
-              </option>
-              {branches.data?.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.name}
-                  {!branch.is_active && ' (nonaktif)'}
+        {!employee && (
+          <Field label="Cabang" error={errors.of('branch_id')}>
+            {(props) => (
+              <select {...props} value={branchId} onChange={(event) => setChosenBranch(event.target.value)} required disabled={!branches.data} className={inputClass}>
+                <option value="" disabled>
+                  {branches.isLoading ? 'Memuat cabang...' : 'Pilih cabang'}
                 </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        {branches.isError && <ErrorBox text="Gagal memuat cabang." onRetry={() => branches.refetch()} />}
+                {branches.data?.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.name}
+                    {!branch.is_active && ' (nonaktif)'}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
+        {!employee && branches.isError && <ErrorBox text="Gagal memuat cabang." onRetry={() => branches.refetch()} />}
 
         {employee ? (
           <div className="flex items-center justify-between gap-4 rounded-md bg-surface-container-low p-3">
@@ -123,8 +124,113 @@ function EmployeeForm({ employee, onClose, onCreated }: { employee: ManagedEmplo
           </Field>
         )}
 
-        <FormFooter error={errors.general} isBusy={save.isPending} isDisabled={!branches.data} onCancel={onClose} />
+        <FormFooter error={errors.general} isBusy={save.isPending} isDisabled={!employee && !branches.data} onCancel={onClose} />
       </form>
+    </Modal>
+  );
+}
+
+function TransferForm({ employee, onClose, onMoved }: { employee: ManagedEmployee; onClose: () => void; onMoved: (moved: ManagedEmployee) => void }) {
+  const queryClient = useQueryClient();
+  const branches = useBranches();
+  const [branchId, setBranchId] = useState('');
+  const targets = branches.data?.filter((branch) => branch.is_active && branch.id !== employee.branch?.id) ?? [];
+  const target = targets.find((branch) => branch.id === branchId);
+
+  const move = useMutation({
+    mutationFn: async () => (await api.patch(`/internal/employees/${employee.id}`, { branch_id: branchId })).data.data as ManagedEmployee,
+    onSuccess: (moved) => {
+      queryClient.invalidateQueries({ queryKey: ['employees'] });
+      onMoved(moved);
+      onClose();
+    },
+  });
+  const errors = formErrors(move.error, ['branch_id'], ERRORS);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    move.mutate();
+  };
+
+  return (
+    <Modal title={`Pindah cabang ${employee.name}`} onClose={onClose}>
+      {branches.isLoading && <Loading />}
+      {branches.isError && <ErrorBox text="Gagal memuat cabang." onRetry={() => branches.refetch()} />}
+      {branches.isSuccess && targets.length === 0 && <Empty icon="store" text="Belum ada cabang lain yang aktif. Tambah atau aktifkan dulu di menu Cabang." />}
+      {targets.length > 0 && (
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <Field label="Cabang tujuan" error={errors.of('branch_id')}>
+            {(props) => (
+              <select {...props} value={branchId} onChange={(event) => setBranchId(event.target.value)} required className={inputClass}>
+                <option value="" disabled>
+                  Pilih cabang
+                </option>
+                {targets.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          {target && (
+            <div className="rounded-md bg-late p-3 text-sm text-on-late">
+              <p className="font-bold wrap-anywhere">
+                {employee.name}: {employee.branch?.name} → {target.name}
+              </p>
+              <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-4">
+                <li>Langsung dikeluarkan dari semua perangkat.</li>
+                <li>Kode {employee.employee_code} tidak bisa dipakai lagi. Kode baru muncul setelah ini, PIN tetap sama.</li>
+                {employee.role === 'kasir' && <li>Kalau masih ada penjualan mode offline yang belum terkirim, kirim dulu sebelum memindahkan.</li>}
+              </ul>
+            </div>
+          )}
+          <FormFooter error={errors.general} isBusy={move.isPending} isDisabled={!target} submitLabel="Pindahkan" onCancel={onClose} />
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+function CopyButton({ label, text, onFail }: { label: string; text: string; onFail: () => void }) {
+  const [isCopied, setIsCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setIsCopied(true);
+    } catch {
+      // Clipboard tidak tersedia bila aplikasi dibuka tanpa HTTPS.
+      onFail();
+    }
+  };
+  return (
+    <button type="button" onClick={copy} className={buttonPrimary}>
+      <Icon name={isCopied ? 'check' : 'content_copy'} />
+      <span aria-live="polite">{isCopied ? 'Tersalin' : label}</span>
+    </button>
+  );
+}
+
+function MovedDialog({ employee, onClose }: { employee: ManagedEmployee; onClose: () => void }) {
+  const [hasCopyFailed, setHasCopyFailed] = useState(false);
+  return (
+    <Modal title={`${employee.name} pindah ke ${employee.branch?.name}`} onClose={onClose} persistent>
+      <div className="flex flex-col gap-4">
+        <dl className="rounded-md bg-surface-container-low p-4">
+          <dt className="text-sm text-on-surface-variant">Kode karyawan baru</dt>
+          <dd data-testid="issued-code" className="call-name digits mt-1.5 select-all text-4xl">
+            {employee.employee_code}
+          </dd>
+        </dl>
+        <p className="text-sm">Beri tahu {employee.name} untuk login dengan kode ini. PIN tetap sama.</p>
+        {hasCopyFailed && <Alert>Browser menolak menyalin. Catat kode di atas secara manual.</Alert>}
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={onClose} className={buttonGhost}>
+            Selesai
+          </button>
+          <CopyButton label="Salin kode" text={`Kode karyawan: ${employee.employee_code}`} onFail={() => setHasCopyFailed(true)} />
+        </div>
+      </div>
     </Modal>
   );
 }
@@ -132,17 +238,7 @@ function EmployeeForm({ employee, onClose, onCreated }: { employee: ManagedEmplo
 /** PIN tidak bisa dibaca lagi setelah dialog ini ditutup, jadi hanya tombol yang bisa menutupnya. */
 function InitialPinDialog({ issued, onClose }: { issued: EmployeeWithPin; onClose: () => void }) {
   const { employee, initial_pin: pin } = issued;
-  const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle');
-
-  const copyBoth = async () => {
-    try {
-      await navigator.clipboard.writeText(`Kode karyawan: ${employee.employee_code}\nPIN awal: ${pin}`);
-      setCopy('done');
-    } catch {
-      // Clipboard tidak tersedia bila aplikasi dibuka tanpa HTTPS.
-      setCopy('failed');
-    }
-  };
+  const [hasCopyFailed, setHasCopyFailed] = useState(false);
 
   return (
     <Modal title={`PIN awal ${employee.name}`} onClose={onClose} persistent>
@@ -165,15 +261,12 @@ function InitialPinDialog({ issued, onClose }: { issued: EmployeeWithPin; onClos
           <p className="font-bold">PIN ini hanya muncul sekali.</p>
           <p className="mt-0.5">Salin sebelum menutup. PIN berlaku 7 hari dan wajib diganti saat {employee.name} login pertama kali.</p>
         </div>
-        {copy === 'failed' && <Alert>Browser menolak menyalin. Catat kode dan PIN di atas secara manual.</Alert>}
+        {hasCopyFailed && <Alert>Browser menolak menyalin. Catat kode dan PIN di atas secara manual.</Alert>}
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={onClose} className={buttonGhost}>
             Selesai
           </button>
-          <button type="button" onClick={copyBoth} className={buttonPrimary}>
-            <Icon name={copy === 'done' ? 'check' : 'content_copy'} />
-            <span aria-live="polite">{copy === 'done' ? 'Tersalin' : 'Salin kode & PIN'}</span>
-          </button>
+          <CopyButton label="Salin kode & PIN" text={`Kode karyawan: ${employee.employee_code}\nPIN awal: ${pin}`} onFail={() => setHasCopyFailed(true)} />
         </div>
       </div>
     </Modal>
@@ -185,6 +278,8 @@ export default function Employees() {
   const canManage = staff?.role === 'super_admin';
   const queryClient = useQueryClient();
   const [form, setForm] = useState<ManagedEmployee | 'new' | null>(null);
+  const [transferring, setTransferring] = useState<ManagedEmployee | null>(null);
+  const [moved, setMoved] = useState<ManagedEmployee | null>(null);
   // Hanya di memori halaman ini, hilang begitu dialog ditutup.
   const [issued, setIssued] = useState<EmployeeWithPin | null>(null);
 
@@ -233,10 +328,10 @@ export default function Employees() {
               <li
                 key={employee.id}
                 data-testid="employee-row"
-                className="grid items-center gap-x-4 gap-y-3 p-4 lg:grid-cols-[minmax(0,1.6fr)_6rem_5rem_minmax(0,1fr)_minmax(0,1.3fr)_15rem]"
+                className="grid items-center gap-x-4 gap-y-3 p-4 xl:grid-cols-[minmax(0,1.6fr)_6rem_5rem_minmax(0,1fr)_minmax(0,1.3fr)_17.5rem]"
               >
                 <p className={`text-base font-bold wrap-anywhere ${employee.is_active ? '' : 'text-on-surface-variant'}`}>{employee.name}</p>
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[15px] lg:contents">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[15px] xl:contents">
                   <span className="digits font-semibold">{employee.employee_code}</span>
                   <span>{ROLE_LABEL[employee.role]}</span>
                   <span className="wrap-anywhere">{employee.branch?.name ?? '-'}</span>
@@ -245,10 +340,15 @@ export default function Employees() {
                   <span className={`rounded px-2 py-1 ${employee.is_active ? 'bg-ready-container text-ready' : 'bg-surface-container-high text-on-surface'}`}>{employee.is_active ? 'Aktif' : 'Nonaktif'}</span>
                   {employee.must_change_pin && <span className="rounded bg-late px-2 py-1 text-on-late">Belum ganti PIN</span>}
                 </div>
-                <div className="flex gap-2 empty:hidden lg:justify-end">
+                <div className="flex flex-wrap gap-2 empty:hidden xl:justify-end">
                   {canReset && (
                     <button onClick={() => askReset(employee)} disabled={resetPin.isPending} aria-label={`Reset PIN ${employee.name}`} className={buttonGhost}>
                       Reset PIN
+                    </button>
+                  )}
+                  {canManage && (
+                    <button onClick={() => setTransferring(employee)} aria-label={`Pindah cabang ${employee.name}`} className={buttonGhost}>
+                      Pindah
                     </button>
                   )}
                   {canManage && (
@@ -264,6 +364,8 @@ export default function Employees() {
       )}
 
       {form && <EmployeeForm employee={form === 'new' ? null : form} onClose={() => setForm(null)} onCreated={setIssued} />}
+      {transferring && <TransferForm employee={transferring} onClose={() => setTransferring(null)} onMoved={setMoved} />}
+      {moved && <MovedDialog employee={moved} onClose={() => setMoved(null)} />}
       {issued && <InitialPinDialog issued={issued} onClose={() => setIssued(null)} />}
     </div>
   );

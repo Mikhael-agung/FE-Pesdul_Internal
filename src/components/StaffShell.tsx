@@ -3,11 +3,13 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useStaff } from '../auth/StaffAuth';
+import { useLowStock } from '../hooks/useLowStock';
 import { ROLE_LABEL } from '../lib/format';
 import { TICKET_MOVE } from '../lib/motion';
 import type { StaffRole } from '../lib/types';
 import { BrandMark } from './BrandMark';
 import { ConnectionBanner } from './ConnectionBanner';
+import { StockAlert } from './StockAlert';
 import { Icon } from './ui';
 
 const LINKS: Partial<Record<StaffRole, { to: string; label: string }[]>> = {
@@ -23,6 +25,7 @@ const iconButton = 'flex h-11 min-w-11 items-center justify-center gap-1.5 round
 export function StaffShell() {
     const { staff, logout } = useStaff();
     const queryClient = useQueryClient();
+    const lowStocks = useLowStock();
     const [refreshing, setRefreshing] = useState(false);
 
     // Ikon hanya berputar saat ditekan. Polling tiap 5 detik tidak perlu menarik perhatian.
@@ -87,6 +90,7 @@ export function StaffShell() {
             </header>
             <ConnectionBanner />
             <main className="mx-auto w-full max-w-7xl px-4 pb-10 pt-2">
+                <StockAlert stocks={lowStocks} />
                 <Outlet />
             </main>
         </div>

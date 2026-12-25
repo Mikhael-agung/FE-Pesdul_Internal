@@ -79,7 +79,7 @@ test('Super Admin: daftar mengikuti cabang yang dipilih', async ({ page }) => {
     const sent = await mockEmployees(page, [managed('02', 'Budi', 'kasir')]);
     await page.goto('/admin/karyawan');
     await expect(row(page, 'Budi')).toBeVisible();
-    await page.getByLabel('Cabang').selectOption('02');
+    await page.getByRole('combobox', { name: 'Cabang' }).selectOption('02');
     await expect.poll(() => sent.at(-1)).toBe('02');
     await page.getByRole('button', { name: 'Tambah Karyawan' }).click();
     await expect(page.getByRole('dialog').getByLabel('Cabang')).toHaveValue('02B');
@@ -152,6 +152,7 @@ test('Admin: reset PIN kasir, tanpa tombol tambah, ubah, atau reset sesama admin
     await expect(page.getByTestId('employee-row')).toHaveCount(3);
     await expect(page.getByRole('button', { name: 'Tambah Karyawan' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Ubah/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Pindah cabang/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Reset PIN Citra' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Reset PIN Dewi' })).toHaveCount(0);
 
@@ -165,4 +166,64 @@ test('Admin: reset PIN kasir, tanpa tombol tambah, ubah, atau reset sesama admin
     await expect(page.getByTestId('issued-code')).toHaveText('012602');
     await expect(page.getByTestId('issued-pin')).toHaveText('730518');
     expect(await storage(page)).not.toContain('730518');
+});
+
+test('Super Admin: pindah cabang menampilkan kode baru', async ({ page }) => {
+    await seed(page, 'super_admin');
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void ((window as never as { copied: string }).copied = text) } });
+    });
+    const list = [managed('02', 'Budi', 'kasir', { branch: { id: '01B', code: '01', name: 'Pusat' } })];
+    await mockEmployees(page, list);
+    await page.route(`${API}/internal/branches`, (route) => route.fulfill(ok([...branches, { id: '03B', code: '03', name: 'Lembang', address: null, is_active: false }])));
+    let attempts = 0;
+    await page.route(`${API}/internal/employees/02`, (route) => {
+        expect(route.request().method()).toBe('PATCH');
+        expect(route.request().postDataJSON()).toEqual({ branch_id: '02B' });
+        if (++attempts === 1) return route.fulfill(fail(422, 'VALIDATION_ERROR', { errors: { branch_id: ['Cabang tujuan sedang nonaktif.'] } }));
+        list[0] = { ...list[0], employee_code: '022602', branch: { id: '02B', code: '02', name: 'Dago' } };
+        return route.fulfill(ok(list[0]));
+    });
+    await page.goto('/admin/karyawan');
+    await page.getByRole('button', { name: 'Pindah cabang Budi' }).click();
+    const dialog = page.getByRole('dialog');
+
+    // Hanya cabang lain yang aktif.
+    await expect(dialog.getByLabel('Cabang tujuan').getByRole('option')).toHaveText(['Pilih cabang', 'Dago']);
+    await expect(dialog.getByRole('button', { name: 'Pindahkan' })).toBeDisabled();
+    await dialog.getByLabel('Cabang tujuan').selectOption({ label: 'Dago' });
+    await expect(dialog).toContainText('Budi: Pusat → Dago');
+    await expect(dialog).toContainText('dikeluarkan dari semua perangkat');
+    await expect(dialog).toContainText('012602 tidak bisa dipakai lagi');
+    await expect(dialog).toContainText('penjualan mode offline');
+
+    await dialog.getByRole('button', { name: 'Pindahkan' }).click();
+    await expect(dialog.getByLabel('Cabang tujuan')).toHaveAccessibleDescription('Cabang tujuan sedang nonaktif.');
+    await dialog.getByRole('button', { name: 'Pindahkan' }).click();
+
+    await expect(page.getByTestId('issued-code')).toHaveText('022602');
+    await expect(dialog).toContainText('PIN tetap sama');
+    await dialog.getByRole('button', { name: /Salin/ }).click();
+    await expect(dialog.getByText('Tersalin')).toBeVisible();
+    expect(await page.evaluate(() => (window as never as { copied: string }).copied)).toBe('Kode karyawan: 022602');
+    await dialog.getByRole('button', { name: 'Selesai' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row(page, 'Budi')).toContainText('022602');
+    await expect(row(page, 'Budi')).toContainText('Dago');
+});
+
+test('Super Admin: cabang hanya bisa diganti lewat Pindah cabang', async ({ page }) => {
+    await seed(page, 'super_admin');
+    await mockEmployees(page, [managed('03', 'Citra', 'dapur', { branch: { id: '01B', code: '01', name: 'Pusat' } })]);
+    await page.route(`${API}/internal/branches`, (route) => route.fulfill(ok([branches[0]])));
+    await page.goto('/admin/karyawan');
+    const dialog = page.getByRole('dialog');
+    await page.getByRole('button', { name: 'Ubah Citra' }).click();
+    await expect(dialog.getByLabel('Nama')).toHaveValue('Citra');
+    await expect(dialog.getByLabel('Cabang')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Batal' }).click();
+
+    await page.getByRole('button', { name: 'Pindah cabang Citra' }).click();
+    await expect(dialog).toContainText('Belum ada cabang lain yang aktif');
+    await expect(dialog.getByRole('button', { name: 'Pindahkan' })).toHaveCount(0);
 });

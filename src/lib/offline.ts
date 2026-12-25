@@ -80,6 +80,12 @@ export function useQueue(owner: string) {
     return all.filter((order) => order.owner === owner);
 }
 
+/** Antrean cabang atau usaha lain di perangkat ini, misalnya kasirnya dipindah sebelum sempat terkirim. */
+export function useStrandedQueue(owner: string) {
+    const all = useSyncExternalStore(subscribe, readQueue);
+    return all.filter((order) => order.owner !== owner);
+}
+
 export const useSnapshot = (owner: string) => useSyncExternalStore(subscribe, () => read<Snapshot | null>(`${MENUS_KEY}:${owner}`, null));
 
 export function saveSnapshot(owner: string, menus: CashierMenu[]) {
@@ -126,6 +132,15 @@ function deductSnapshot(owner: string, order: OfflineOrder) {
 }
 
 let isSyncing = false;
+let sendingId: string | null = null;
+
+function setSending(id: string | null) {
+    sendingId = id;
+    for (const listener of listeners) listener();
+}
+
+/** Pesanan yang sedang dalam perjalanan ke server, jadi tidak bisa dibatalkan lagi. */
+export const useSendingId = () => useSyncExternalStore(subscribe, () => sendingId);
 
 /** Kirim satu per satu. Server mengenali kiriman ulang dari offline_id, jadi tidak akan tercatat dua kali. */
 export async function syncQueue(owner: string, includeRejected = false) {
@@ -134,17 +149,28 @@ export async function syncQueue(owner: string, includeRejected = false) {
     try {
         for (const order of readQueue().filter((queued) => queued.owner === owner && (includeRejected || !queued.error))) {
             const { offline_id, ordered_at, order_type, table_number, items } = order;
+            // Bisa saja dihapus kasir selagi kiriman sebelumnya jalan.
+            if (!readQueue().some((queued) => queued.offline_id === offline_id)) continue;
+            setSending(offline_id);
             try {
-                await api.post('/internal/orders/offline', { offline_id, ordered_at, order_type, table_number, items: items.map(({ name: _name, ...item }) => item) });
+                const { status } = await api.post(
+                    '/internal/orders/offline',
+                    { offline_id, ordered_at, order_type, table_number, items: items.map(({ name: _name, ...item }) => item) },
+                    // 500 di sini soal pesanan ini, bukan tanda server mati.
+                    { validateStatus: (code) => code < 300 || code === 500 },
+                );
+                // Dicoba lagi nanti, tanpa menahan pesanan lain.
+                if (status === 500) continue;
                 deductSnapshot(owner, order);
                 removeFromQueue(offline_id);
             } catch (error) {
-                // Ditolak karena isinya: tandai dan lanjut. Selain itu (server, jaringan, sesi) dicoba lagi nanti.
+                // Ditolak karena isinya: tandai dan lanjut. Selain itu (jaringan, sesi) dicoba lagi nanti.
                 if (!axios.isAxiosError(error) || error.response?.status !== 422) break;
                 markQueued(offline_id, detailedError(error));
             }
         }
     } finally {
+        setSending(null);
         isSyncing = false;
     }
 }

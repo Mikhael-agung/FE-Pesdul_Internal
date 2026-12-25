@@ -16,6 +16,8 @@ export const employee = (role: Role, extra: object = {}) => ({
 export async function seed(page: Page, role: Role, extra: object = {}) {
     // API yang tidak ditiru tes tidak boleh tembus ke BE lokal: 401 dari sana mengeluarkan sesi di tengah tes.
     await page.route(`${API}/**`, (route) => route.abort());
+    // Ditanyakan di semua halaman setelah login.
+    await page.route(`${API}/internal/stocks/low`, (route) => route.fulfill(ok(lowStock())));
     await page.addInitScript((staff) => {
         if (sessionStorage.getItem('seeded')) return;
         sessionStorage.setItem('seeded', '1');
@@ -23,6 +25,9 @@ export async function seed(page: Page, role: Role, extra: object = {}) {
         localStorage.setItem('pesduls_staff', JSON.stringify(staff));
     }, employee(role, extra));
 }
+
+export type LowItem = { menu_id: number; name: string; stock: number; remaining: number };
+export const lowStock = (items: LowItem[] = [], extra: object = {}) => ({ date: '2026-12-26', threshold: 5, needs_stock: false, items, ...extra });
 
 export const branches = [
     { id: '01B', code: '01', name: 'Pusat', address: null, is_active: true },

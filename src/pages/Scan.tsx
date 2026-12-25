@@ -97,6 +97,7 @@ export default function Scan() {
         setPreview(null);
         setRef(null);
         setErrorMessage('');
+        setCameraMessage('');
         setAccepted(null);
         setManual('');
     };
@@ -129,6 +130,11 @@ export default function Scan() {
                             <div className="flex aspect-square flex-col items-center justify-center gap-2 p-6 text-center text-sm text-white">
                                 <Icon name="no_photography" size={40} />
                                 {cameraMessage}
+                                {/* Pesannya dihapus = pemindai dipasang ulang dan kamera dibuka lagi. */}
+                                <button onClick={() => setCameraMessage('')} className={`${buttonGhost} mt-2`}>
+                                    <Icon name="refresh" />
+                                    Coba lagi
+                                </button>
                             </div>
                         ) : (
                             <div className="relative aspect-square">
@@ -149,8 +155,8 @@ export default function Scan() {
                                     onError={(cameraError) => {
                                         setCameraMessage(
                                             cameraError.kind === 'permission-denied'
-                                                ? 'Akses kamera ditolak. Izinkan kamera di browser, atau pakai kode manual di bawah.'
-                                                : 'Kamera tidak bisa dibuka. Pakai kode manual di bawah.',
+                                                ? 'Akses kamera ditolak. Izinkan kamera di browser lalu coba lagi, atau pakai kode manual di bawah.'
+                                                : 'Kamera tidak bisa dibuka. Coba lagi, atau pakai kode manual di bawah.',
                                         );
                                     }}
                                 />

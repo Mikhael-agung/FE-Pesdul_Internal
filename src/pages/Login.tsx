@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useStaff } from '../auth/StaffAuth';
@@ -55,7 +55,8 @@ function EmployeeForm({ locked, onSubmit, onEdit }: FormProps) {
         if (!(await onSubmit({ employee_code: code, pin }))) setPin('');
     }, [canContinue, isCode, code, pin, onSubmit]);
 
-    useEffect(() => {
+    // Layout effect: siap sebelum keypad tampil, supaya angka pertama tidak terlewat.
+    useLayoutEffect(() => {
         const handleKeyDown = (keyboardEvent: KeyboardEvent) => {
             if (/^[0-9]$/.test(keyboardEvent.key)) press(keyboardEvent.key);
             else if (keyboardEvent.key === 'Backspace') deleteDigit();

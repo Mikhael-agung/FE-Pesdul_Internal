@@ -3,7 +3,7 @@ import { useStaff } from '../auth/StaffAuth';
 import { Alert, buttonGhost, buttonPrimary, Empty, Icon, inputClass, Modal } from '../components/ui';
 import { DOWN_AFTER, useFailures } from '../lib/connection';
 import { rupiah, spiceLabel, typeLabel } from '../lib/format';
-import { addToQueue, menusAfter, newId, nextNumber, ownerOf, removeFromQueue, syncQueue, useQueue, useSnapshot, type OfflineOrder } from '../lib/offline';
+import { addToQueue, menusAfter, newId, nextNumber, ownerOf, removeFromQueue, syncQueue, useQueue, useSendingId, useSnapshot, type OfflineOrder } from '../lib/offline';
 import { estimateTotal, hasOptions, MAX_QTY, stockLeft, type Line } from '../lib/orderEdit';
 import type { CashierMenu, OrderType } from '../lib/types';
 import { MenuList, Options } from './ReplaceItems';
@@ -25,6 +25,7 @@ export default function OfflineCashier() {
     const owner = ownerOf(staff!);
     const snapshot = useSnapshot(owner);
     const queue = useQueue(owner);
+    const sendingId = useSendingId();
     const isDown = useFailures() >= DOWN_AFTER;
     const [lines, setLines] = useState<Line[]>([]);
     const [view, setView] = useState<View>(null);
@@ -104,21 +105,28 @@ export default function OfflineCashier() {
 
                 {lines.length === 0 && <Empty icon="restaurant_menu" text="Belum ada makanan di pesanan ini." />}
                 <ul className="flex flex-col gap-2">
-                    {lines.map((line) => (
-                        <li key={line.key} data-testid="offline-line" className="flex items-center gap-2 rounded-lg bg-surface-container-low p-3">
-                            <div className="min-w-0 flex-1 wrap-anywhere">
-                                <p className="text-sm font-semibold">{line.name}</p>
-                                <p className="text-xs text-on-surface-variant">{[spiceLabel(line.spice), ...line.addons.map((addon) => addon.name), line.note].filter(Boolean).join(', ')}</p>
-                            </div>
-                            <button onClick={() => (line.qty === 1 ? setLines((current) => current.filter((other) => other.key !== line.key)) : put({ ...line, qty: line.qty - 1 }))} aria-label={`Kurangi ${line.name}`} className={stepButton}>
-                                <Icon name={line.qty === 1 ? 'delete' : 'remove'} />
-                            </button>
-                            <span className="w-6 text-center font-bold">{line.qty}</span>
-                            <button onClick={() => put({ ...line, qty: line.qty + 1 })} disabled={line.qty >= MAX_QTY || stockLeft(byId.get(line.menuId)!, lines) <= 0} aria-label={`Tambah ${line.name}`} className={stepButton}>
-                                <Icon name="add" />
-                            </button>
-                        </li>
-                    ))}
+                    {lines.map((line) => {
+                        // Daftar menu bisa diperbarui selagi pesanan disusun: menunya bisa sudah tidak ada.
+                        const menu = byId.get(line.menuId);
+                        const left = menu ? stockLeft(menu, lines) : 0;
+                        const problem = !menu ? 'Tidak dijual lagi. Hapus dari pesanan.' : left < 0 ? 'Stok tidak cukup. Kurangi jumlahnya.' : null;
+                        return (
+                            <li key={line.key} data-testid="offline-line" className="flex items-center gap-2 rounded-lg bg-surface-container-low p-3">
+                                <div className="min-w-0 flex-1 wrap-anywhere">
+                                    <p className="text-sm font-semibold">{line.name}</p>
+                                    <p className="text-xs text-on-surface-variant">{[spiceLabel(line.spice), ...line.addons.map((addon) => addon.name), line.note].filter(Boolean).join(', ')}</p>
+                                    {problem && <p className="text-xs font-bold text-error">{problem}</p>}
+                                </div>
+                                <button onClick={() => (line.qty === 1 ? setLines((current) => current.filter((other) => other.key !== line.key)) : put({ ...line, qty: line.qty - 1 }))} aria-label={`Kurangi ${line.name}`} className={stepButton}>
+                                    <Icon name={line.qty === 1 ? 'delete' : 'remove'} />
+                                </button>
+                                <span className="w-6 text-center font-bold">{line.qty}</span>
+                                <button onClick={() => put({ ...line, qty: line.qty + 1 })} disabled={line.qty >= MAX_QTY || left <= 0} aria-label={`Tambah ${line.name}`} className={stepButton}>
+                                    <Icon name="add" />
+                                </button>
+                            </li>
+                        );
+                    })}
                 </ul>
                 <button onClick={() => setView({ name: 'menus' })} disabled={lines.length >= MAX_LINES} className={buttonGhost}>
                     <Icon name="add" />
@@ -162,7 +170,7 @@ export default function OfflineCashier() {
                                 </p>
                                 <p className={`text-xs ${order.error ? 'font-bold text-error' : 'text-on-surface-variant'}`}>{order.error ?? `Pukul ${timeLabel(order.ordered_at)}, menunggu server`}</p>
                             </div>
-                            <button onClick={() => discard(order)} aria-label={`Hapus ${order.number}`} className={`${stepButton} text-error`}>
+                            <button onClick={() => discard(order)} disabled={order.offline_id === sendingId} aria-label={`Hapus ${order.number}`} className={`${stepButton} text-error`}>
                                 <Icon name="delete" />
                             </button>
                         </li>

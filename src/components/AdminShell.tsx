@@ -4,9 +4,11 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useStaff } from '../auth/StaffAuth';
 import { useBranches } from '../hooks/useBranches';
 import { useIdleLogout } from '../hooks/useIdleLogout';
+import { useLowStock } from '../hooks/useLowStock';
 import { ROLE_LABEL } from '../lib/format';
 import { TICKET_MOVE } from '../lib/motion';
 import { BrandMark } from './BrandMark';
+import { StockAlert } from './StockAlert';
 import { ErrorBox, Icon, inputClass, Loading } from './ui';
 
 type NavItem = { to: string; icon: string; label: string; end?: boolean };
@@ -86,6 +88,8 @@ export function RequireBranch({ children, all }: { children: ReactNode; all: Rea
 export function AdminShell() {
     const { staff, branch, logout } = useStaff();
     const isEnding = useIdleLogout(logout);
+    const lowStocks = useLowStock();
+    const lowCount = lowStocks.reduce((total, stock) => total + stock.items.length, 0);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const menuButton = useRef<HTMLButtonElement>(null);
     const navRef = useRef<HTMLElement>(null);
@@ -157,6 +161,12 @@ export function AdminShell() {
                                                     <Icon name={item.icon} />
                                                 </span>
                                                 <span className="relative">{item.label}</span>
+                                                {item.to === '/admin/stok' && lowCount > 0 && (
+                                                    <span className="relative ml-auto rounded-full bg-late px-2 py-0.5 text-sm font-bold text-on-late">
+                                                        {lowCount}
+                                                        <span className="sr-only"> menu tinggal sedikit</span>
+                                                    </span>
+                                                )}
                                             </>
                                         )}
                                     </NavLink>
@@ -185,6 +195,7 @@ export function AdminShell() {
             </aside>
             <main className="min-w-0 flex-1 px-4 pb-10 pt-5 md:px-8 md:pt-7">
                 <div className="mx-auto max-w-7xl">
+                    <StockAlert stocks={lowStocks} />
                     {/* key: ganti cabang memuat ulang halaman, isian cabang sebelumnya tidak boleh ikut tersimpan */}
                     <Outlet key={branch ?? 'semua'} />
                 </div>

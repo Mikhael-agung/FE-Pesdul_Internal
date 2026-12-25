@@ -9,7 +9,7 @@ const FIELD_LABEL: Record<string, string> = {
     name: 'Nama', tagline: 'Tagline', slug: 'Alamat usaha', logo_path: 'Logo', primary_color: 'Warna',
     price: 'Harga', description: 'Deskripsi', category_id: 'Kategori', photo: 'Foto', has_spice_level: 'Level pedas',
     address: 'Alamat', code: 'Kode', number: 'Nomor meja', order_type: 'Jenis pesanan', is_active: 'Status', role: 'Peran',
-    device: 'Perangkat', enabled: 'Penanda penuh', mode: 'Nomor meja',
+    device: 'Perangkat', enabled: 'Penanda penuh', mode: 'Nomor meja', threshold: 'Batas',
 };
 const CHANGE: Record<string, string> = { create: 'dibuat', update: 'diubah', delete: 'dihapus' };
 
@@ -58,6 +58,7 @@ const SENTENCES: Record<string, (detail: any) => string[]> = {
     update_addon_group: (group) => [`Grup ${group.name} ${CHANGE[group.change]}`],
     update_category: (category) => [category.change === 'rename' ? `Kategori ${category.from} jadi ${category.to}` : `Kategori ${category.name} ${CHANGE[category.change]}`],
     update_company: (company) => [`Yang diubah: ${fieldList(company.fields)}`],
+    transfer_employee: (move) => [`${move.name} pindah dari ${move.from} ke ${move.to}`, `Kode ${move.old_code} jadi ${move.new_code}`],
     call_waitlist: ({ table }) => [`Dipanggil ke meja ${table}`],
 };
 

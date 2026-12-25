@@ -1,7 +1,5 @@
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, type Page } from '@playwright/test';
-import { QRCodeSVG } from 'qrcode.react';
+import { fakeCamera } from './camera';
 import { API, branches, fail, ok, seed } from './helpers';
 
 const token = (page: Page) => page.evaluate(() => localStorage.getItem('pesduls_staff_token'));
@@ -119,23 +117,19 @@ test('kamera membaca QR tanpa mengunduh apa pun dari luar', async ({ page, baseU
         lookup = route.request().postDataJSON();
         return route.fulfill(fail(404, 'QR_INVALID'));
     });
-    // Kamera tiruan: kanvas yang menampilkan QR.
-    await page.addInitScript((svg) => {
-        const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 480 });
-        const qr = Object.assign(new Image(), { src: `data:image/svg+xml,${encodeURIComponent(svg)}` });
-        setInterval(() => {
-            const context = canvas.getContext('2d')!;
-            context.fillStyle = '#fff';
-            context.fillRect(0, 0, 640, 480);
-            if (qr.complete) context.drawImage(qr, 170, 90, 300, 300);
-        }, 100);
-        navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(10);
-    }, renderToStaticMarkup(createElement(QRCodeSVG, { value: 'token-pesanan-123', size: 300, xmlns: 'http://www.w3.org/2000/svg' })));
+    await fakeCamera(page, 'token-pesanan-123');
+    await page.addInitScript(() => {
+        const blocked: string[] = [];
+        document.addEventListener('securitypolicyviolation', (event) => blocked.push(event.effectiveDirective));
+        Object.assign(window, { blocked });
+    });
 
     await page.goto('/kasir/scan');
     await expect(page.getByText('QR sudah tidak berlaku atau tidak dikenal.')).toBeVisible({ timeout: 15_000 });
     expect(lookup).toEqual({ qr_token: 'token-pesanan-123' });
     expect(outside).toEqual([]);
+    // Termasuk bunyi beep bawaan pemindai (data:audio).
+    expect(await page.evaluate(() => (window as unknown as { blocked: string[] }).blocked)).toEqual([]);
 });
 
 test('formulir menu tanpa foto: gambar bawaan dari BE diganti yang ada di app', async ({ page }) => {

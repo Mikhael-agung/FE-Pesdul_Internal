@@ -4,19 +4,21 @@ import { api, detailedError, parseError } from '../lib/api';
 import { isSelectionValid, pickAddons } from '../lib/addons';
 import { rupiah, spiceLabel } from '../lib/format';
 import { estimateTotal, hasOptions, lineProblem, MAX_QTY, stockLeft, toLines, toPayload, withAgreedPrices, type Line } from '../lib/orderEdit';
+import { matchesSearch } from '../lib/search';
 import type { CashierMenu, StaffOrder } from '../lib/types';
 import { AddonPicker } from '../components/AddonPicker';
+import { MenuSearch } from '../components/MenuSearch';
 import { Alert, buttonGhost, buttonPrimary, Empty, ErrorBox, Icon, inputClass, Loading, Modal } from '../components/ui';
 
 const iconButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-surface-container-lowest disabled:opacity-40';
 
 export function MenuList({ menus, lines, replacing, onPick, onBack }: { menus: CashierMenu[]; lines: Line[]; replacing: Line | null; onPick: (menu: CashierMenu) => void; onBack: () => void }) {
     const [search, setSearch] = useState('');
-    const found = menus.filter((menu) => menu.name.toLowerCase().includes(search.trim().toLowerCase()));
+    const found = menus.filter((menu) => matchesSearch(menu.name, search));
     return (
         <div className="flex flex-col gap-3">
             <p className="text-sm font-semibold">{replacing ? `Pengganti ${replacing.name}` : 'Tambah makanan'}</p>
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari menu" aria-label="Cari menu" className={inputClass} />
+            <MenuSearch value={search} onChange={setSearch} />
             {found.length === 0 && <Empty icon="search_off" text="Menu tidak ditemukan." />}
             <ul className="flex flex-col gap-2">
                 {found.map((menu) => {

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { API, employee, fail, ok, seed } from './helpers';
+import { API, employee, fail, lowStock, ok, seed } from './helpers';
 
 const menus = [
     { id: 1, name: 'Nasi Goreng', price: 20000, has_spice_level: false, spice_levels: [], stock_remaining: 2, addon_groups: [] },
@@ -11,15 +11,18 @@ const menus = [
 
 /** Server tiruan yang bisa dimatikan. `send` menentukan jawaban untuk pesanan darurat. */
 async function server(page: Page) {
-    const state = { isUp: true, send: () => ok({ code: 'PSD-1', total: 0, shortages: [] }, 201) as { status: number; json: unknown }, sent: [] as Record<string, unknown>[] };
+    type Reply = { status: number; json: unknown };
+    const state = { isUp: true, send: (_order: Record<string, unknown>): Reply | Promise<Reply> => ok({ code: 'PSD-1', total: 0, shortages: [] }, 201), sent: [] as Record<string, unknown>[] };
     await page.route(`${API}/**`, (route) => {
         if (!state.isUp) return route.abort();
         const url = route.request().url();
         if (url.endsWith('/internal/auth/me')) return route.fulfill(ok(employee('kasir')));
         if (url.endsWith('/internal/cashier/menus')) return route.fulfill(ok(menus));
+        if (url.endsWith('/internal/stocks/low')) return route.fulfill(ok(lowStock()));
         if (url.endsWith('/internal/orders/offline')) {
-            state.sent.push(route.request().postDataJSON());
-            return route.fulfill(state.send());
+            const order = route.request().postDataJSON();
+            state.sent.push(order);
+            return Promise.resolve(state.send(order)).then((reply) => route.fulfill(reply));
         }
         return route.fulfill(ok([]));
     });
@@ -141,6 +144,65 @@ test('server masih error saat mengirim: antrean disimpan dan dicoba lagi', async
     await page.getByRole('button', { name: 'Kirim sekarang' }).click();
     await expect(queued(page)).toHaveCount(0, { timeout: 15_000 });
     expect(new Set(state.sent.map((order) => order.offline_id)).size).toBe(1);
+});
+
+test('satu pesanan yang membuat server error tidak menahan pesanan lain', async ({ page }) => {
+    const state = await goDown(page);
+    await sellRice(page);
+    await sellRice(page);
+    let poison: unknown;
+    state.send = (order) => {
+        poison ??= order.offline_id;
+        return order.offline_id === poison ? { status: 500, json: { message: 'Server Error' } } : ok({ code: 'PSD-2' }, 201);
+    };
+    state.isUp = true;
+    await expect(queued(page)).toHaveCount(1, { timeout: 15_000 });
+    await expect(queued(page)).toContainText('D-01');
+    // Error dari satu pesanan bukan tanda server mati.
+    await expect(banner(page)).toHaveCount(0);
+});
+
+test('pesanan yang dihapus saat antrean sedang dikirim tidak ikut terkirim', async ({ page }) => {
+    const state = await goDown(page);
+    await sellRice(page);
+    await sellRice(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    state.send = () => held.then(() => ok({ code: 'PSD-1' }, 201));
+    state.isUp = true;
+    await expect.poll(() => state.sent.length, { timeout: 15_000 }).toBe(1);
+    await expect(page.getByRole('button', { name: 'Hapus D-01' })).toBeDisabled();
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: 'Hapus D-02' }).click();
+    release();
+    await expect(queued(page)).toHaveCount(0);
+    expect(state.sent).toHaveLength(1);
+});
+
+test('menu di pesanan yang sudah tidak dijual tidak membuat halaman kosong', async ({ page }) => {
+    await goDown(page);
+    await addMenu(page, 'Nasi Goreng');
+    // Daftar menu diperbarui: nasi goreng sudah dinonaktifkan admin.
+    await page.evaluate(() => {
+        const key = 'pesduls_offline_menus:pesdul/01';
+        const snapshot = JSON.parse(localStorage.getItem(key)!);
+        localStorage.setItem(key, JSON.stringify({ ...snapshot, menus: snapshot.menus.filter((menu: { id: number }) => menu.id !== 1) }));
+        window.dispatchEvent(new StorageEvent('storage'));
+    });
+    await expect(page.getByTestId('offline-line')).toContainText('Tidak dijual lagi');
+    await expect(page.getByRole('button', { name: /Uang diterima/ })).toBeDisabled();
+    await page.getByRole('button', { name: 'Kurangi Nasi Goreng' }).click();
+    await expect(page.getByTestId('offline-line')).toHaveCount(0);
+});
+
+test('antrean cabang lain di perangkat ini diberitahukan dan tidak ikut dikirim', async ({ page }) => {
+    await seed(page, 'kasir');
+    const state = await server(page);
+    const stranded = { offline_id: 'x', owner: 'pesdul/02', number: 'D-01', ordered_at: '2026-12-26T03:00:00.000Z', order_type: 'takeaway', table_number: null, total: 20000, items: [] };
+    await page.addInitScript((order) => localStorage.setItem('pesduls_offline_queue', JSON.stringify([order])), stranded);
+    await page.goto('/kasir');
+    await expect(page.getByRole('status').filter({ hasText: 'cabang 02' })).toContainText('1 pesanan darurat');
+    expect(state.sent).toHaveLength(0);
 });
 
 test('dapur diberi tahu pesanan baru tidak muncul', async ({ page }) => {

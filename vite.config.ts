@@ -30,7 +30,8 @@ function contentSecurityPolicy(): Plugin {
             "style-src 'self' 'unsafe-inline'",
             `img-src 'self' blob: data: https://*.supabase.co${apiOrigin}`,
             `connect-src 'self'${apiOrigin}`,
-            "media-src 'self' blob:",
+            // data: untuk bunyi beep bawaan pemindai QR.
+            "media-src 'self' blob: data:",
             "object-src 'none'",
             "base-uri 'none'",
             "form-action 'self'",

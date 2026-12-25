@@ -108,6 +108,9 @@ export type AdminMenu = {
     has_photo: boolean;
 };
 
+/** `date` null bila belum pernah diisi sebelum hari ini. */
+export type LastStock = { date: string | null; items: { menu_id: number; stock: number }[] };
+export type LowStock = { date: string; threshold: number; needs_stock: boolean; items: { menu_id: number; name: string; stock: number; remaining: number }[] };
 export type StockRow = { menu_id: number; name: string; stock: number; sold: number; held: number; remaining: number };
 
 export type RevenuePeriod = 'daily' | 'weekly' | 'monthly';

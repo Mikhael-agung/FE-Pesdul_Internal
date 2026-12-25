@@ -15,6 +15,23 @@ import {
     Loading,
 } from "../../components/ui";
 
+const VISIBLE_LINES = 5;
+
+/** Isi stok sekaligus bisa mencatat puluhan menu dalam satu baris log. */
+function DetailLines({ lines }: { lines: string[] }) {
+    const paragraphs = lines.map((line, index) => <p key={index}>{line}</p>);
+    if (lines.length <= VISIBLE_LINES) return paragraphs;
+    return (
+        <>
+            {paragraphs.slice(0, VISIBLE_LINES)}
+            <details>
+                <summary className="cursor-pointer py-1 font-semibold text-on-surface">{lines.length - VISIBLE_LINES} lainnya</summary>
+                {paragraphs.slice(VISIBLE_LINES)}
+            </details>
+        </>
+    );
+}
+
 type LogsResponse = { data: ActivityLog[]; meta: PageMeta };
 
 export default function Logs() {
@@ -159,9 +176,7 @@ export default function Logs() {
                                     </td>
                                     <td className="px-4 py-2.5">{log.target ?? "-"}</td>
                                     <td className="max-w-xs break-words px-4 py-2.5 text-xs text-on-surface-variant">
-                                        {detailLines(log.action, log.detail).map((line, index) => (
-                                            <p key={index}>{line}</p>
-                                        ))}
+                                        <DetailLines lines={detailLines(log.action, log.detail)} />
                                     </td>
                                 </tr>
                             ))}

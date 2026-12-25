@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useStaff } from '../auth/StaffAuth';
 import { api } from '../lib/api';
 import { DOWN_AFTER, useFailures } from '../lib/connection';
-import { ownerOf, saveSnapshot, syncQueue, useQueue } from '../lib/offline';
+import { ownerOf, saveSnapshot, syncQueue, useQueue, useStrandedQueue } from '../lib/offline';
 import type { CashierMenu } from '../lib/types';
 import { Icon } from './ui';
 
@@ -23,6 +23,7 @@ export function ConnectionBanner() {
     const owner = staff ? ownerOf(staff) : '';
     const queue = useQueue(owner);
     const waiting = queue.filter((order) => !order.error).length;
+    const stranded = useStrandedQueue(owner);
 
     useQuery({
         queryKey: ['offline-menus', owner],
@@ -57,20 +58,35 @@ export function ConnectionBanner() {
     }, [isCashier, isDown, waiting, owner, queryClient]);
 
     const isOnOfflinePage = pathname === OFFLINE_PATH;
-    if (!isDown && (!isCashier || !queue.length || isOnOfflinePage)) return null;
+    const showsStatus = isDown || (isCashier && queue.length > 0 && !isOnOfflinePage);
+    // Antrean itu tidak bisa dikirim dengan akun ini, jadi jangan sampai terlupa.
+    const places = [...new Set(stranded.map((order) => {
+        const [slug, code] = order.owner.split('/');
+        return slug === staff?.company.slug ? `cabang ${code}` : `usaha ${slug}`;
+    }))].join(', ');
 
     return (
-        <div role="status" className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-2 text-sm font-bold ${isDown ? 'bg-error-container text-on-error-container' : 'bg-surface-container text-on-surface'}`}>
-            <span className="flex items-center gap-2">
-                <Icon name={isDown ? 'cloud_off' : 'cloud_upload'} />
-                {!isDown && `${queue.length} pesanan darurat belum terkirim.`}
-                {isDown && (isCashier ? 'Server tidak bisa dihubungi.' : 'Koneksi ke server terputus. Pesanan baru tidak muncul di sini, minta catatan kertas dari kasir.')}
-            </span>
-            {isCashier && !isOnOfflinePage && (
-                <Link to={OFFLINE_PATH} className="flex min-h-11 items-center underline">
-                    {isDown ? 'Masuk mode darurat' : 'Lihat'}
-                </Link>
+        <>
+            {isCashier && places && (
+                <p role="status" className="flex items-center justify-center gap-2 bg-error-container px-4 py-2 text-center text-sm font-bold text-on-error-container">
+                    <Icon name="cloud_upload" />
+                    {stranded.length} pesanan darurat {places} di perangkat ini belum terkirim. Minta kasir {places} masuk di sini.
+                </p>
             )}
-        </div>
+            {showsStatus && (
+                <div role="status" className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-2 text-sm font-bold ${isDown ? 'bg-error-container text-on-error-container' : 'bg-surface-container text-on-surface'}`}>
+                    <span className="flex items-center gap-2">
+                        <Icon name={isDown ? 'cloud_off' : 'cloud_upload'} />
+                        {!isDown && `${queue.length} pesanan darurat belum terkirim.`}
+                        {isDown && (isCashier ? 'Server tidak bisa dihubungi.' : 'Koneksi ke server terputus. Pesanan baru tidak muncul di sini, minta catatan kertas dari kasir.')}
+                    </span>
+                    {isCashier && !isOnOfflinePage && (
+                        <Link to={OFFLINE_PATH} className="flex min-h-11 items-center underline">
+                            {isDown ? 'Masuk mode darurat' : 'Lihat'}
+                        </Link>
+                    )}
+                </div>
+            )}
+        </>
     );
 }

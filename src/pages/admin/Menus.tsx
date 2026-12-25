@@ -3,7 +3,9 @@ import { useStaff } from '../../auth/StaffAuth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, friendlyError, parseError } from '../../lib/api';
 import { rupiah } from '../../lib/format';
+import { matchesSearch } from '../../lib/search';
 import type { AdminMenu, Category } from '../../lib/types';
+import { MenuSearch } from '../../components/MenuSearch';
 import { Alert, buttonGhost, buttonPrimary, Empty, ErrorBox, Icon, inputClass, Loading, Modal, Toggle } from '../../components/ui';
 
 const useCategories = () =>
@@ -267,6 +269,7 @@ export default function Menus() {
   const categories = useCategories();
   const [categoryId, setCategoryId] = useState('');
   const [active, setActive] = useState('');
+  const [search, setSearch] = useState('');
   const [form, setForm] = useState<AdminMenu | 'new' | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -304,7 +307,7 @@ export default function Menus() {
     onError: (error) => setErrorMessage(friendlyError(error)),
   });
 
-  const list = menusQuery.data ?? [];
+  const list = menusQuery.data?.filter((menu) => matchesSearch(menu.name, search)) ?? [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -320,7 +323,10 @@ export default function Menus() {
 
       <div className={canManage ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]' : ''}>
         <section className="flex min-w-0 flex-col gap-3">
-          <div className="grid grid-cols-2 gap-2 sm:max-w-sm">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_11rem_9rem]">
+            <div className="col-span-2 sm:col-span-1">
+              <MenuSearch value={search} onChange={setSearch} />
+            </div>
             <select aria-label="Filter kategori" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} className={inputClass}>
               <option value="">Semua kategori</option>
               {categories.data?.map((category) => (
@@ -339,7 +345,7 @@ export default function Menus() {
           {errorMessage && <Alert>{errorMessage}</Alert>}
           {menusQuery.isLoading && <Loading />}
           {menusQuery.isError && <ErrorBox onRetry={() => menusQuery.refetch()} />}
-          {menusQuery.isSuccess && list.length === 0 && <Empty icon="restaurant_menu" text="Belum ada menu." />}
+          {menusQuery.isSuccess && list.length === 0 && (menusQuery.data.length ? <Empty icon="search_off" text="Menu tidak ditemukan." /> : <Empty icon="restaurant_menu" text="Belum ada menu." />)}
 
           <ul className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             {list.map((menu) => (
