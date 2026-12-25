@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { reportFailure, reportSuccess } from './connection';
 import { waitLabel } from './format';
 import { clearSession, homeFor, loginPath, readBranch, readStaff, saveStaff, TOKEN_KEY } from './session';
 
@@ -19,10 +20,15 @@ api.interceptors.request.use((config) => {
 const LOGIN_URLS = ['/internal/auth/pin', '/internal/auth/login'];
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    reportSuccess();
+    return response;
+  },
   (error) => {
     const status = error.response?.status;
     const code = error.response?.data?.code;
+    // Tanpa jawaban, atau 5xx tanpa kode dari BE, berarti servernya yang bermasalah.
+    if (!axios.isCancel(error)) (!status || (status >= 500 && !code) ? reportFailure : reportSuccess)();
     const isLogin = error.config?.method === 'post' && LOGIN_URLS.includes(error.config?.url);
     if (status === 401 && !isLogin) {
       const authorizationHeader = error.config?.headers?.Authorization;

@@ -6,6 +6,8 @@ export default defineConfig({
     use: {
         baseURL: 'http://localhost:5175',
         trace: 'on-first-retry',
+        // Service worker melewati page.route. Tes mode darurat menyalakannya sendiri.
+        serviceWorkers: 'block',
         launchOptions: { executablePath: process.env.PW_CHROMIUM || undefined },
     },
     projects: [

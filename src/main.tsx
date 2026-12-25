@@ -13,6 +13,15 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true, staleTime: 5_000 } },
 });
 
+// Supaya app tetap bisa dibuka saat server mati. Hanya di hasil build: server dev tidak menyediakan sw.js.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    // Minta browser tidak membuang antrean darurat saat ruang penyimpanan menipis.
+    navigator.storage?.persist?.().catch(() => {});
+  });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

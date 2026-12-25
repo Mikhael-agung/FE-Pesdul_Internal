@@ -7,6 +7,7 @@ import { ROLE_LABEL } from '../lib/format';
 import { TICKET_MOVE } from '../lib/motion';
 import type { StaffRole } from '../lib/types';
 import { BrandMark } from './BrandMark';
+import { ConnectionBanner } from './ConnectionBanner';
 import { Icon } from './ui';
 
 const LINKS: Partial<Record<StaffRole, { to: string; label: string }[]>> = {
@@ -84,6 +85,7 @@ export function StaffShell() {
                     </div>
                 </div>
             </header>
+            <ConnectionBanner />
             <main className="mx-auto w-full max-w-7xl px-4 pb-10 pt-2">
                 <Outlet />
             </main>

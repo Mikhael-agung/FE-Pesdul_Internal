@@ -9,6 +9,7 @@ import Login from './pages/Login';
 import NewPin from './pages/NewPin';
 import VerifyEmail from './pages/VerifyEmail';
 import CashierBoard from './pages/CashierBoard';
+import OfflineCashier from './pages/OfflineCashier';
 import Kitchen from './pages/Kitchen';
 import Revenue from './pages/admin/Revenue';
 import Stock from './pages/admin/Stock';
@@ -60,6 +61,7 @@ export default function App() {
           <Route path="/kasir" element={<CashierBoard />} />
           <Route path="/kasir/scan" element={<Suspense fallback={<Loading />}><Scan /></Suspense>} />
           <Route path="/antrean" element={<Waitlist />} />
+          <Route path="/kasir/darurat" element={<OfflineCashier />} />
         </Route>
       </Route>
 

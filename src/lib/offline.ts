@@ -1,0 +1,150 @@
+/**
+ * Mode darurat kasir: menu dan stok terakhir serta penjualan yang belum terkirim disimpan di browser.
+ * Antreannya sengaja tidak ikut dihapus saat keluar.
+ */
+import axios from 'axios';
+import { useSyncExternalStore } from 'react';
+import { api, detailedError } from './api';
+import type { CashierMenu, Employee, OrderType } from './types';
+
+const MENUS_KEY = 'pesduls_offline_menus';
+const QUEUE_KEY = 'pesduls_offline_queue';
+const NUMBER_KEY = 'pesduls_offline_number';
+
+export type OfflineItem = {
+    menu_id: number;
+    name: string;
+    qty: number;
+    unit_price: number;
+    spice_level: number | null;
+    note: string | null;
+    addons: { addon_id: number; group_name: string; name: string; price: number }[];
+};
+
+export type OfflineOrder = {
+    offline_id: string;
+    /** Usaha dan cabang tempat dijual, supaya tidak terkirim ke tempat lain. */
+    owner: string;
+    /** Nomor yang ditulis di kertas dapur. */
+    number: string;
+    ordered_at: string;
+    order_type: OrderType;
+    table_number: string | null;
+    total: number;
+    items: OfflineItem[];
+    /** Ditolak server. Tidak dikirim ulang sendiri. */
+    error?: string;
+};
+
+export type Snapshot = { savedAt: number; menus: CashierMenu[] };
+
+export const ownerOf = (staff: Employee) => `${staff.company.slug}/${staff.branch?.code}`;
+
+const listeners = new Set<() => void>();
+const parsed = new Map<string, { raw: string | null; value: unknown }>();
+
+/** Nilainya harus sama selama isinya sama, syarat useSyncExternalStore. */
+function read<Value>(key: string, fallback: Value): Value {
+    const raw = localStorage.getItem(key);
+    const hit = parsed.get(key);
+    if (hit && hit.raw === raw) return hit.value as Value;
+    let value = fallback;
+    try {
+        if (raw) value = JSON.parse(raw) as Value;
+    } catch {
+        /* rusak: anggap kosong */
+    }
+    parsed.set(key, { raw, value });
+    return value;
+}
+
+function write(key: string, value: unknown) {
+    localStorage.setItem(key, JSON.stringify(value));
+    for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+    listeners.add(listener);
+    window.addEventListener('storage', listener);
+    return () => {
+        listeners.delete(listener);
+        window.removeEventListener('storage', listener);
+    };
+}
+
+const NONE: OfflineOrder[] = [];
+const readQueue = () => read(QUEUE_KEY, NONE);
+
+export function useQueue(owner: string) {
+    const all = useSyncExternalStore(subscribe, readQueue);
+    return all.filter((order) => order.owner === owner);
+}
+
+export const useSnapshot = (owner: string) => useSyncExternalStore(subscribe, () => read<Snapshot | null>(`${MENUS_KEY}:${owner}`, null));
+
+export function saveSnapshot(owner: string, menus: CashierMenu[]) {
+    try {
+        write(`${MENUS_KEY}:${owner}`, { savedAt: Date.now(), menus });
+    } catch {
+        /* penyimpanan penuh: data lama tetap dipakai */
+    }
+}
+
+/** Melempar error kalau perangkat tidak bisa menyimpan, supaya kasir tahu harus mencatat di kertas. */
+export const addToQueue = (order: OfflineOrder) => write(QUEUE_KEY, [...readQueue(), order]);
+export const removeFromQueue = (id: string) => write(QUEUE_KEY, readQueue().filter((order) => order.offline_id !== id));
+const markQueued = (id: string, error: string | undefined) => write(QUEUE_KEY, readQueue().map((order) => (order.offline_id === id ? { ...order, error } : order)));
+
+/** D-01, D-02, ... mulai lagi tiap hari. */
+export function nextNumber() {
+    const day = new Date().toDateString();
+    const last = read(NUMBER_KEY, { day: '', count: 0 });
+    const count = last.day === day ? last.count + 1 : 1;
+    write(NUMBER_KEY, { day, count });
+    return `D-${String(count).padStart(2, '0')}`;
+}
+
+/** crypto.randomUUID tidak ada di alamat http biasa (mis. dibuka lewat IP di Wi-Fi). */
+export const newId = () =>
+    '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (digit) => (Number(digit) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(digit) / 4)))).toString(16));
+
+/** Stok terakhir dikurangi penjualan yang belum sampai ke server. */
+export const menusAfter = (menus: CashierMenu[], queue: OfflineOrder[]) => {
+    const sold = queue.flatMap((order) => order.items);
+    return menus.map((menu) => ({ ...menu, stock_remaining: menu.stock_remaining - sold.filter((item) => item.menu_id === menu.id).reduce((sum, item) => sum + item.qty, 0) }));
+};
+
+/** Sudah tercatat di server: kurangi juga stok tersimpan, kalau-kalau putus lagi sebelum sempat diperbarui. */
+function deductSnapshot(owner: string, order: OfflineOrder) {
+    const snapshot = read<Snapshot | null>(`${MENUS_KEY}:${owner}`, null);
+    if (!snapshot) return;
+    try {
+        write(`${MENUS_KEY}:${owner}`, { ...snapshot, menus: menusAfter(snapshot.menus, [order]) });
+    } catch {
+        /* diperbarui lagi dari server */
+    }
+}
+
+let isSyncing = false;
+
+/** Kirim satu per satu. Server mengenali kiriman ulang dari offline_id, jadi tidak akan tercatat dua kali. */
+export async function syncQueue(owner: string, includeRejected = false) {
+    if (isSyncing) return;
+    isSyncing = true;
+    try {
+        for (const order of readQueue().filter((queued) => queued.owner === owner && (includeRejected || !queued.error))) {
+            const { offline_id, ordered_at, order_type, table_number, items } = order;
+            try {
+                await api.post('/internal/orders/offline', { offline_id, ordered_at, order_type, table_number, items: items.map(({ name: _name, ...item }) => item) });
+                deductSnapshot(owner, order);
+                removeFromQueue(offline_id);
+            } catch (error) {
+                // Ditolak karena isinya: tandai dan lanjut. Selain itu (server, jaringan, sesi) dicoba lagi nanti.
+                if (!axios.isAxiosError(error) || error.response?.status !== 422) break;
+                markQueued(offline_id, detailedError(error));
+            }
+        }
+    } finally {
+        isSyncing = false;
+    }
+}

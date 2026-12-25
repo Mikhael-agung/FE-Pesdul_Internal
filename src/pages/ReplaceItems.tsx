@@ -10,7 +10,7 @@ import { Alert, buttonGhost, buttonPrimary, Empty, ErrorBox, Icon, inputClass, L
 
 const iconButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-surface-container-lowest disabled:opacity-40';
 
-function MenuList({ menus, lines, replacing, onPick, onBack }: { menus: CashierMenu[]; lines: Line[]; replacing: Line | null; onPick: (menu: CashierMenu) => void; onBack: () => void }) {
+export function MenuList({ menus, lines, replacing, onPick, onBack }: { menus: CashierMenu[]; lines: Line[]; replacing: Line | null; onPick: (menu: CashierMenu) => void; onBack: () => void }) {
     const [search, setSearch] = useState('');
     const found = menus.filter((menu) => menu.name.toLowerCase().includes(search.trim().toLowerCase()));
     return (
@@ -43,7 +43,7 @@ function MenuList({ menus, lines, replacing, onPick, onBack }: { menus: CashierM
     );
 }
 
-function Options({ menu, line, onUse, onBack }: { menu: CashierMenu; line: Line; onUse: (line: Line) => void; onBack: () => void }) {
+export function Options({ menu, line, onUse, onBack }: { menu: CashierMenu; line: Line; onUse: (line: Line) => void; onBack: () => void }) {
     const [spice, setSpice] = useState(menu.has_spice_level ? line.spice : null);
     const [selected, setSelected] = useState(() => pickAddons(menu.addon_groups, line.addons.flatMap((addon) => addon.id ?? [])).map((addon) => addon.id));
     const [note, setNote] = useState(line.note);

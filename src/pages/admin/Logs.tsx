@@ -2,6 +2,7 @@ import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { ACTION_LABEL, dateTime, ROLE_LABEL } from "../../lib/format";
+import { detailLines } from "../../lib/logDetail";
 import type { ActivityLog, PageMeta, StaffRole } from "../../lib/types";
 import {
     buttonGhost,
@@ -13,9 +14,6 @@ import {
 } from "../../components/ui";
 
 type LogsResponse = { data: ActivityLog[]; meta: PageMeta };
-
-const detailText = (detail: ActivityLog["detail"]) =>
-    detail && Object.keys(detail).length ? JSON.stringify(detail) : "";
 
 export default function Logs() {
     const [from, setFrom] = useState("");
@@ -133,7 +131,9 @@ export default function Logs() {
                                     </td>
                                     <td className="px-4 py-2.5">{log.target ?? "-"}</td>
                                     <td className="max-w-xs break-words px-4 py-2.5 text-xs text-on-surface-variant">
-                                        {detailText(log.detail)}
+                                        {detailLines(log.action, log.detail).map((line, index) => (
+                                            <p key={index}>{line}</p>
+                                        ))}
                                     </td>
                                 </tr>
                             ))}

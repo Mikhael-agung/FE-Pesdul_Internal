@@ -97,3 +97,34 @@ test('log menampilkan nama karyawan dan aktivitas baru', async ({ page }) => {
     await expect(row).toContainText('Ganti isi pesanan');
     await expect(page.getByRole('row').filter({ hasText: 'aksi_baru' })).toBeVisible();
 });
+
+test('rincian log tampil sebagai kalimat, bukan teks mentah', async ({ page }) => {
+    await seed(page, 'admin');
+    const rows = [
+        ['offline_order', { total: 30000, sold_at: '2026-12-25 02:59:47', shortages: [{ name: 'Nasi Goreng', qty: 1 }], price_differences: [{ name: 'Es Teh', charged: 6000, current: 7000 }] }],
+        ['replace_items', { from: { total: 20000, items: [{ name: 'Mie Ayam', qty: 1, unit_price: 20000, addons: [] }] }, to: { total: 25000, items: [{ name: 'Soto', qty: 1, unit_price: 20000, addons: ['Kerupuk'] }] } }],
+        ['update_stock', { items: [{ menu_id: 1, name: 'Bakso', from: 20, to: 15 }] }],
+        ['update_employee', { role: 'dapur', is_active: false }],
+        ['aksi_baru', { sesuatu: 'nilai' }],
+    ] as const;
+    await page.route(`${API}/internal/activity-logs**`, (route) => route.fulfill({
+        json: {
+            data: rows.map(([action, detail], index) => ({ id: index, employee: null, role: 'kasir', action, target: null, detail, created_at: new Date().toISOString() })),
+            meta: { current_page: 1, per_page: 20, total: rows.length, last_page: 1 },
+        },
+    }));
+    await page.goto('/admin/log');
+    const table = page.getByRole('table');
+    for (const text of [
+        /Rp 30\.000, dijual 25 Des.*02\.59/,
+        'Stok Nasi Goreng kurang 1',
+        'Harga Es Teh: diterima Rp 6.000, sekarang Rp 7.000',
+        'Sebelumnya: 1× Mie Ayam. Total Rp 20.000',
+        'Menjadi: 1× Soto (Kerupuk). Total Rp 25.000',
+        'Stok Bakso: 20 jadi 15',
+        'Peran: Dapur',
+        'Status: nonaktif',
+        'sesuatu: nilai',
+    ]) await expect(table.getByText(text)).toBeVisible();
+    await expect(table).not.toContainText('{');
+});

@@ -32,6 +32,7 @@ export const ACTION_LABEL: Record<string, string> = {
   scan: 'Scan pesanan',
   replace_items: 'Ganti isi pesanan',
   change_table: 'Ganti meja pesanan',
+  offline_order: 'Pesanan mode darurat',
   complete: 'Pesanan selesai',
   pickup: 'Pesanan diambil',
   update_stock: 'Ubah stok',
