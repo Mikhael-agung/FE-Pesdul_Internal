@@ -151,3 +151,12 @@ export type WaitlistEntry = {
 };
 
 export type DeviceSession = { id: number; device: string; is_current: boolean; logged_in_at: string; last_used_at: string | null };
+
+/** reason `hours`: di luar jam buka. `manual`: ditutup lewat tombol. */
+export type Ordering = {
+  open: boolean;
+  reason: 'hours' | 'manual' | null;
+  reopens: string | null;
+  open_time: string | null;
+  close_time: string | null;
+};

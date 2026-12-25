@@ -13,11 +13,15 @@ export const employee = (role: Role, extra: object = {}) => ({
     ...extra,
 });
 
+export const ordering = (extra: object = {}) => ({ open: true, reason: null, reopens: null, open_time: null, close_time: null, ...extra });
+
 export async function seed(page: Page, role: Role, extra: object = {}) {
     // API yang tidak ditiru tes tidak boleh tembus ke BE lokal: 401 dari sana mengeluarkan sesi di tengah tes.
     await page.route(`${API}/**`, (route) => route.abort());
     // Ditanyakan di semua halaman setelah login.
     await page.route(`${API}/internal/stocks/low`, (route) => route.fulfill(ok(lowStock())));
+    // Ditanyakan di papan kasir dan halaman stok.
+    await page.route(`${API}/internal/settings/ordering`, (route) => route.fulfill(ok(ordering())));
     await page.addInitScript((staff) => {
         if (sessionStorage.getItem('seeded')) return;
         sessionStorage.setItem('seeded', '1');

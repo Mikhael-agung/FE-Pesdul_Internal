@@ -6,6 +6,7 @@ import { rangeLabel } from '../../lib/report';
 import { matchesSearch } from '../../lib/search';
 import type { LastStock, StockRow } from '../../lib/types';
 import { MenuSearch } from '../../components/MenuSearch';
+import { OrderingControl } from '../../components/OrderingControl';
 import { Alert, buttonGhost, buttonPrimary, Empty, ErrorBox, Icon, inputClass, Loading, Toggle } from '../../components/ui';
 
 function DineInFull() {
@@ -200,6 +201,7 @@ export default function Stock() {
         </button>
       </div>
 
+      <OrderingControl editHours />
       <DineInFull />
       {threshold !== undefined && <LowStockLimit threshold={threshold} />}
 

@@ -12,6 +12,7 @@ import type { CashierBoard as Board, StaffOrderSummary } from '../lib/types';
 import { Alert, buttonGhost, buttonPrimary, Empty, ErrorBox, Icon, inputClass, Loading, TableBadge, TypeBadge } from '../components/ui';
 import { OrderCode, Rail } from '../components/Rail';
 import OrderDetailModal from './OrderDetailModal';
+import { OrderingControl } from '../components/OrderingControl';
 
 const WAIT_CLASS: Record<WaitTone, string> = {
     fresh: 'bg-surface-container-low text-on-surface',
@@ -152,6 +153,8 @@ export default function CashierBoard({ readOnly = false }: { readOnly?: boolean 
                     </form>
                 </div>
             )}
+
+            <OrderingControl />
 
             {errorMessage && <Alert>{errorMessage}</Alert>}
             {boardQuery.isLoading && <Loading />}
