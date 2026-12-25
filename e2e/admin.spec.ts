@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { API, branches, ok, seed } from './helpers';
 
 const stock = (stockCount: number) => [{ menu_id: 1, name: 'Nasi Goreng', stock: stockCount, sold: 0, held: 0, remaining: stockCount }];
@@ -19,19 +19,24 @@ async function mockStock(page: Page, list: object[]) {
     return sentBranches;
 }
 
-test('Super Admin: stok menunggu cabang dipilih, lalu mengikuti cabang', async ({ page }) => {
+test('Super Admin: semua cabang tampil berpisah, lalu satu cabang bisa dikelola', async ({ page }) => {
     await seed(page, 'super_admin');
     const sent = await mockStock(page, branches);
     await page.goto('/admin/stok');
-    await expect(page.getByText('Pilih cabang dulu')).toBeVisible();
-    expect(sent).toEqual([]);
+    for (const [name, value] of [['Pusat', '20'], ['Dago', '7']]) await expect(page.getByRole('region', { name }).getByRole('row', { name: /Nasi Goreng/ })).toContainText(value);
+    await expect(page.getByLabel('Stok Nasi Goreng')).toHaveCount(0);
+    expect([...new Set(sent)].sort()).toEqual(['01', '02']);
+    sent.length = 0;
 
+    await page.getByRole('region', { name: 'Dago' }).getByRole('button', { name: 'Kelola cabang ini' }).click();
+    await expect(page.getByLabel('Cabang')).toHaveValue('02');
+    await expect(page.getByLabel('Stok Nasi Goreng')).toHaveValue('7');
     await page.getByLabel('Cabang').selectOption('01');
     await expect(page.getByLabel('Stok Nasi Goreng')).toHaveValue('20');
     await page.getByLabel('Stok Nasi Goreng').fill('99');
     await page.getByLabel('Cabang').selectOption('02');
     await expect(page.getByLabel('Stok Nasi Goreng')).toHaveValue('7');
-    expect([...new Set(sent)]).toEqual(['01', '02']);
+    expect([...new Set(sent)]).toEqual(['02', '01']);
 
     await page.reload();
     await expect(page.getByLabel('Cabang')).toHaveValue('02');
@@ -127,4 +132,59 @@ test('rincian log tampil sebagai kalimat, bukan teks mentah', async ({ page }) =
         'sesuatu: nilai',
     ]) await expect(table.getByText(text)).toBeVisible();
     await expect(table).not.toContainText('{');
+});
+
+test('Super Admin: meja, antrean, dan pendapatan dipecah per cabang', async ({ page }) => {
+    await seed(page, 'super_admin');
+    await page.route(`${API}/internal/branches`, (route) => route.fulfill(ok(branches)));
+    const code = (route: Route) => route.request().headers()['x-branch'];
+    await page.route(`${API}/internal/tables`, (route) => route.fulfill(ok([{ id: code(route), number: code(route) === '02' ? 'B7' : 'A1', order_type: 'dine_in', is_active: true, qr_token: 't' }])));
+    await page.route(`${API}/internal/waitlist`, (route) => route.fulfill(ok(code(route) === '02' ? [{ id: 'w', number: 4, party_size: 2, status: 'waiting', table_number: null, call_expires_at: null, customer_name: 'Sari', created_at: new Date().toISOString() }] : [])));
+    await page.route(`${API}/internal/reports/revenue**`, (route) => {
+        const total = { '01': 30000, '02': 50000 }[code(route) ?? ''] ?? 80000;
+        return route.fulfill(ok({ summary: { total_revenue: total, total_orders: 1 }, series: [] }));
+    });
+
+    await page.goto('/admin/meja');
+    await expect(page.getByRole('region', { name: 'Pusat' })).toContainText('A1');
+    await expect(page.getByRole('region', { name: 'Dago' })).toContainText('B7');
+    await page.goto('/admin/antrean');
+    await expect(page.getByRole('region', { name: 'Pusat' })).toContainText('Tidak ada antrean.');
+    await expect(page.getByRole('region', { name: 'Dago' })).toContainText('Sari');
+
+    await page.goto('/admin');
+    const rows = page.getByTestId('branch-revenue');
+    await expect(rows).toHaveText([/Dago.*Rp 50\.000/, /Pusat.*Rp 30\.000/]);
+    await expect(page.getByRole('region', { name: 'Pendapatan per cabang' }).getByRole('row', { name: /Semua cabang/ })).toContainText('Rp 80.000');
+    await page.getByRole('combobox', { name: 'Cabang' }).selectOption('01');
+    await expect(page.getByRole('region', { name: 'Pendapatan per cabang' })).toHaveCount(0);
+});
+
+test('log: Super Admin bisa menyaring per cabang', async ({ page }) => {
+    await seed(page, 'super_admin');
+    await page.route(`${API}/internal/branches`, (route) => route.fulfill(ok(branches)));
+    const sent: (string | undefined)[] = [];
+    const log = (id: number, branch: string | null) => ({ id, employee: null, role: 'kasir', action: 'pickup', target: `PES-${id}`, detail: null, branch, created_at: new Date().toISOString() });
+    await page.route(`${API}/internal/activity-logs**`, (route) => {
+        const code = route.request().headers()['x-branch'];
+        sent.push(code);
+        const data = code === '02' ? [log(2, 'Dago')] : [log(1, 'Pusat'), log(2, 'Dago'), log(3, null)];
+        return route.fulfill({ json: { data, meta: { current_page: 1, per_page: 20, total: data.length, last_page: 1 } } });
+    });
+    await page.goto('/admin/log');
+    await expect(page.getByRole('row', { name: /PES-1/ })).toContainText('Pusat');
+    await expect(page.getByRole('row', { name: /PES-3/ })).toContainText('Umum');
+
+    await page.getByRole('combobox', { name: 'Filter cabang' }).selectOption('02');
+    await expect(page.getByRole('row', { name: /PES-1/ })).toHaveCount(0);
+    await expect(page.getByRole('columnheader', { name: 'Cabang' })).toHaveCount(0);
+    expect(sent.at(-1)).toBe('02');
+});
+
+test('log: admin cabang tidak punya filter cabang', async ({ page }) => {
+    await seed(page, 'admin');
+    await page.route(`${API}/internal/activity-logs**`, (route) => route.fulfill({ json: { data: [], meta: { current_page: 1, per_page: 20, total: 0, last_page: 1 } } }));
+    await page.goto('/admin/log');
+    await expect(page.getByText('Belum ada aktivitas.')).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Filter cabang' })).toHaveCount(0);
 });

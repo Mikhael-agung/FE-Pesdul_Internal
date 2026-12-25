@@ -120,6 +120,8 @@ export type ActivityLog = {
     id: number;
     employee: { name: string; employee_code: string | null } | null;
     role: StaffRole;
+    /** Nama cabang. null: aksi tingkat usaha. */
+    branch?: string | null;
     action: string;
     target: string | null;
     detail: Record<string, unknown> | null;

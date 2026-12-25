@@ -7,7 +7,7 @@ import { useIdleLogout } from '../hooks/useIdleLogout';
 import { ROLE_LABEL } from '../lib/format';
 import { TICKET_MOVE } from '../lib/motion';
 import { BrandMark } from './BrandMark';
-import { Empty, ErrorBox, Icon, inputClass, Loading } from './ui';
+import { ErrorBox, Icon, inputClass, Loading } from './ui';
 
 type NavItem = { to: string; icon: string; label: string; end?: boolean };
 const groups: { title: string; ownerOnly?: boolean; items: NavItem[] }[] = [
@@ -73,14 +73,14 @@ function BranchPicker() {
     );
 }
 
-/** Untuk halaman yang datanya per cabang, misalnya stok. */
-export function RequireBranch({ children }: { children: ReactNode }) {
+/** Untuk halaman yang datanya per cabang, misalnya stok. Saat Super Admin memilih "Semua cabang", yang tampil `all`. */
+export function RequireBranch({ children, all }: { children: ReactNode; all: ReactNode }) {
     const { staff, branch } = useStaff();
     const { data: list, isError, refetch } = useBranches();
     if (staff?.role !== 'super_admin' || branch) return children;
     if (isError) return <ErrorBox onRetry={() => refetch()} />;
     if (!list || list.length === 1) return <Loading />;
-    return <Empty icon="storefront" text="Pilih cabang dulu untuk membuka halaman ini." />;
+    return all;
 }
 
 export function AdminShell() {

@@ -11,6 +11,7 @@ import VerifyEmail from './pages/VerifyEmail';
 import CashierBoard from './pages/CashierBoard';
 import OfflineCashier from './pages/OfflineCashier';
 import Kitchen from './pages/Kitchen';
+import { AllStocks, AllTables, AllWaitlists } from './pages/admin/AllBranches';
 import Revenue from './pages/admin/Revenue';
 import Stock from './pages/admin/Stock';
 import Menus from './pages/admin/Menus';
@@ -80,14 +81,14 @@ export default function App() {
       <Route element={<RequireRole roles={['admin', 'super_admin']} />}>
         <Route element={<AdminShell />}>
           <Route path="/admin" element={<Revenue />} />
-          <Route path="/admin/stok" element={<RequireBranch><Stock /></RequireBranch>} />
+          <Route path="/admin/stok" element={<RequireBranch all={<AllStocks />}><Stock /></RequireBranch>} />
           <Route path="/admin/menu" element={<Menus />} />
           <Route path="/admin/addon" element={<Addons />} />
           <Route path="/admin/karyawan" element={<Employees />} />
           <Route path="/admin/log" element={<Logs />} />
           <Route path="/admin/kasir" element={<CashierBoard readOnly />} />
-          <Route path="/admin/antrean" element={<RequireBranch><Waitlist /></RequireBranch>} />
-          <Route path="/admin/meja" element={<RequireBranch><Tables /></RequireBranch>} />
+          <Route path="/admin/antrean" element={<RequireBranch all={<AllWaitlists />}><Waitlist /></RequireBranch>} />
+          <Route path="/admin/meja" element={<RequireBranch all={<AllTables />}><Tables /></RequireBranch>} />
           <Route path="/admin/akun" element={<Account />} />
           <Route element={<RequireRole roles={['super_admin']} />}>
             <Route path="/admin/cabang" element={<Branches />} />

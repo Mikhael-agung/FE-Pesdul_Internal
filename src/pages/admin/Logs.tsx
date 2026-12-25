@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useStaff } from "../../auth/StaffAuth";
+import { useBranches } from "../../hooks/useBranches";
 import { api } from "../../lib/api";
 import { ACTION_LABEL, dateTime, ROLE_LABEL } from "../../lib/format";
 import { detailLines } from "../../lib/logDetail";
@@ -20,9 +22,19 @@ export default function Logs() {
     const [to, setTo] = useState("");
     const [role, setRole] = useState<"" | StaffRole>("");
     const [page, setPage] = useState(1);
+    // Admin cabang selalu hanya menerima log cabangnya sendiri. Filter ini untuk Super Admin, sama dengan pemilih cabang di menu.
+    const { staff, branch, setBranch } = useStaff();
+    const { data: branches = [] } = useBranches();
+    const canFilterBranch = staff?.role === "super_admin" && branches.length > 1;
+    const showsBranch = canFilterBranch && !branch;
+    const [pageBranch, setPageBranch] = useState(branch);
+    if (pageBranch !== branch) {
+        setPageBranch(branch);
+        setPage(1);
+    }
 
     const logsQuery = useQuery({
-        queryKey: ["activity-logs", from, to, role, page],
+        queryKey: ["activity-logs", branch, from, to, role, page],
         placeholderData: keepPreviousData,
         queryFn: async () =>
             (
@@ -58,6 +70,20 @@ export default function Logs() {
             </div>
 
             <div className="flex flex-wrap items-end gap-3">
+                {canFilterBranch && (
+                    <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                        Filter cabang
+                        <select value={branch ?? ""} onChange={(event) => setBranch(event.target.value || null)} className={`${inputClass} w-48`}>
+                            <option value="">Semua cabang</option>
+                            {branches.map((option) => (
+                                <option key={option.id} value={option.code}>
+                                    {option.name}
+                                    {!option.is_active && " (nonaktif)"}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                )}
                 <label className="flex flex-col gap-1.5 text-sm font-semibold">
                     Dari
                     <input
@@ -107,6 +133,7 @@ export default function Logs() {
                         <thead className="text-sm text-on-surface-variant">
                             <tr>
                                 <th className="px-4 py-3">Waktu</th>
+                                {showsBranch && <th className="px-4 py-3">Cabang</th>}
                                 <th className="px-4 py-3">Karyawan</th>
                                 <th className="px-4 py-3">Aksi</th>
                                 <th className="px-4 py-3">Target</th>
@@ -122,6 +149,7 @@ export default function Logs() {
                                     <td className="whitespace-nowrap px-4 py-2.5">
                                         {dateTime(log.created_at)}
                                     </td>
+                                    {showsBranch && <td className="px-4 py-2.5">{log.branch ?? "Umum"}</td>}
                                     <td className="px-4 py-2.5">
                                         {log.employee && <p className="font-semibold">{log.employee.name}</p>}
                                         <p className={log.employee ? "text-xs text-on-surface-variant" : ""}>{ROLE_LABEL[log.role]}</p>

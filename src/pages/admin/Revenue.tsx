@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
+import { useStaff } from '../../auth/StaffAuth';
+import { useBranches } from '../../hooks/useBranches';
 import { api, detailedError } from '../../lib/api';
 import { rupiah } from '../../lib/format';
 import { EASE_OUT, TICKET_MOVE } from '../../lib/motion';
 import { daysIn, lastDays, lastMonths, lastWeeks, MAX_DAYS, previousRange, rangeLabel, toBuckets, today, weekdayAverages, type Bucket, type DateRange } from '../../lib/report';
-import type { RevenuePeriod, RevenueReport } from '../../lib/types';
+import type { Branch, RevenuePeriod, RevenueReport } from '../../lib/types';
 import { CountUp } from '../../components/CountUp';
 import { RevenueChart } from '../../components/RevenueChart';
 import { Alert, buttonGhost, Icon, inputClass, Loading } from '../../components/ui';
@@ -76,6 +78,63 @@ function BusiestDays({ days }: { days: { name: string; average: number }[] }) {
   );
 }
 
+/** Saat Super Admin melihat semua cabang: pendapatan yang sama dipecah per cabang. */
+function PerBranch({ range, branches }: { range: DateRange; branches: Branch[] }) {
+  const queries = useQueries({
+    queries: branches.map((branch) => ({
+      queryKey: ['revenue', range.from, range.to, branch.code],
+      queryFn: async () =>
+        (await api.get('/internal/reports/revenue', { params: { period: 'daily', from: range.from, to: range.to }, headers: { 'X-Branch': branch.code } })).data.data as RevenueReport,
+    })),
+  });
+  const failed = queries.find((query) => query.isError);
+  const rows = branches
+    .map((branch, index) => ({ branch, summary: queries[index].data?.summary }))
+    .sort((a, b) => (b.summary?.total_revenue ?? 0) - (a.summary?.total_revenue ?? 0));
+  const revenue = rows.reduce((sum, row) => sum + (row.summary?.total_revenue ?? 0), 0);
+  const orders = rows.reduce((sum, row) => sum + (row.summary?.total_orders ?? 0), 0);
+  const isReady = rows.every((row) => row.summary);
+
+  return (
+    <section aria-label="Pendapatan per cabang" className="rounded-2xl bg-surface-container-lowest p-5 sm:p-6">
+      <h2 className="text-base font-bold">Pendapatan per cabang</h2>
+      {failed && <Alert>{detailedError(failed.error)}</Alert>}
+      {!failed && !isReady && <Loading />}
+      {isReady && (
+        <table className="digits mt-3 w-full text-left text-[15px]">
+          <thead className="text-sm text-on-surface-variant">
+            <tr>
+              <th className="py-2 pr-3 font-semibold">Cabang</th>
+              <th className="px-3 py-2 text-right font-semibold">Pesanan</th>
+              <th className="py-2 pl-3 text-right font-semibold">Pendapatan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ branch, summary }) => (
+              <tr key={branch.id} data-testid="branch-revenue" className="border-t border-surface-container-high">
+                <td className="py-3 pr-3 font-semibold wrap-anywhere">
+                  {branch.name}
+                  {!branch.is_active && ' (nonaktif)'}
+                  <span className="mt-1.5 block h-2 rounded-full bg-primary-container" style={{ width: `${revenue ? (summary!.total_revenue / revenue) * 100 : 0}%` }} aria-hidden />
+                </td>
+                <td className="px-3 py-3 text-right">{count(summary!.total_orders)}</td>
+                <td className="whitespace-nowrap py-3 pl-3 text-right font-bold">{rupiah(summary!.total_revenue)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-outline-variant font-extrabold">
+              <td className="py-3 pr-3">Semua cabang</td>
+              <td className="px-3 py-3 text-right">{count(orders)}</td>
+              <td className="whitespace-nowrap py-3 pl-3 text-right">{rupiah(revenue)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      )}
+    </section>
+  );
+}
+
 function Breakdown({ buckets, period }: { buckets: Bucket[]; period: RevenuePeriod }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const newestFirst = [...buckets].reverse();
@@ -121,6 +180,10 @@ export default function Revenue() {
   const [preset, setPreset] = useState<PresetId | 'custom'>('30d');
   const [custom, setCustom] = useState<DateRange>(() => lastDays(30));
   const [customPeriod, setCustomPeriod] = useState<RevenuePeriod>('daily');
+  const { staff, branch } = useStaff();
+  const { data: branches = [] } = useBranches();
+  const queryClient = useQueryClient();
+  const isAllBranches = staff?.role === 'super_admin' && !branch && branches.length > 1;
 
   const chosen = PRESETS.find((option) => option.id === preset);
   const range = chosen ? chosen.range() : custom;
@@ -167,10 +230,7 @@ export default function Revenue() {
             ))}
           </div>
           <button
-            onClick={() => {
-              current.refetch();
-              previous.refetch();
-            }}
+            onClick={() => queryClient.invalidateQueries({ queryKey: ['revenue'] })}
             disabled={!canLoad}
             aria-label="Perbarui laporan"
             className="press flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-container hover:bg-surface-container-high disabled:opacity-50"
@@ -267,6 +327,7 @@ export default function Revenue() {
             </section>
             {hasSales && <BusiestDays days={weekdayAverages(currentData.range, currentData.report.series)} />}
           </div>
+          {isAllBranches && <PerBranch range={currentData.range} branches={branches} />}
           {hasSales && <Breakdown buckets={buckets} period={period} />}
         </>
       )}
