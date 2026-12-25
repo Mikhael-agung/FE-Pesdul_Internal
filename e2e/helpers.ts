@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 export const API = '**/api/v1';
 export const ok = (data: unknown, status = 200) => ({ status, json: { data } });
@@ -29,6 +29,9 @@ export async function seed(page: Page, role: Role, extra: object = {}) {
         localStorage.setItem('pesduls_staff', JSON.stringify(staff));
     }, employee(role, extra));
 }
+
+/** Teks tombol atau judul tidak terpotong dan tidak keluar dari kotaknya. */
+export const fits = (target: Locator) => target.evaluate((element) => element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight + 1);
 
 export type LowItem = { menu_id: number; name: string; stock: number; remaining: number };
 export const lowStock = (items: LowItem[] = [], extra: object = {}) => ({ date: '2026-12-26', threshold: 5, needs_stock: false, items, ...extra });

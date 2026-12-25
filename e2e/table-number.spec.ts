@@ -35,6 +35,7 @@ test('Kasir: isi dan betulkan nomor meja saat scan', async ({ page }) => {
     await expect(preview.getByRole('button', { name: 'Meja A3, ditawarkan' })).toBeDisabled();
     await preview.getByRole('button', { name: 'Meja A2' }).click();
     await expect(preview.getByText('Meja A2')).toBeVisible();
+    await preview.getByRole('radio', { name: 'Tunai' }).check();
     await expect(page.getByRole('button', { name: /Uang diterima/ })).toBeEnabled();
 });
 
@@ -58,6 +59,7 @@ test('Kasir: meja yang masih disimpan tidak mengganggu Batal dan Uang diterima',
     };
 
     // Uang baru bisa diterima setelah mejanya tersimpan.
+    await preview.getByRole('radio', { name: 'Tunai' }).check();
     await pickTable();
     await expect(accept).toBeDisabled();
     finishSaving();
@@ -78,6 +80,7 @@ test('Kasir: meja yang masih disimpan tidak mengganggu Batal dan Uang diterima',
     // Pesanan berikutnya tetap bisa dibuka.
     await page.getByLabel('Kode manual (cadangan)').fill(CODE);
     await page.getByRole('button', { name: 'Cari' }).click();
+    await preview.getByRole('radio', { name: 'Tunai' }).check();
     await expect(accept).toBeEnabled();
     expect(errors).toEqual([]);
 });

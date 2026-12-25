@@ -27,6 +27,7 @@ const STATUS_COLOR: Record<OrderStatus, string> = {
     done: 'bg-ready-container text-ready',
     picked_up: 'bg-surface-container-high text-on-surface',
     expired: 'bg-error-container text-on-error-container',
+    cancelled: 'bg-error-container text-on-error-container',
 };
 
 export function StatusBadge({ status }: { status: OrderStatus }) {

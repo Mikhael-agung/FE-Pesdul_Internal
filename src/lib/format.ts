@@ -1,4 +1,4 @@
-import type { OrderStatus, OrderType, StaffRole } from './types';
+import type { CashierPayment, OrderStatus, OrderType, PaymentMethod, StaffRole } from './types';
 
 const rupiahFormat = new Intl.NumberFormat('id-ID');
 export const rupiah = (amount: number) => `Rp ${rupiahFormat.format(amount)}`;
@@ -12,6 +12,20 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   done: 'Selesai',
   picked_up: 'Diambil',
   expired: 'Kedaluwarsa',
+  cancelled: 'Dibatalkan',
+};
+
+const UNPAID: OrderStatus[] = ['pending_payment', 'expired', 'cancelled'];
+export const isPaid = (status: OrderStatus) => !UNPAID.includes(status);
+
+export const CASHIER_PAYMENT_LABEL: Record<CashierPayment, string> = { cash: 'Tunai', qris: 'QRIS kasir', card: 'Kartu' };
+
+/** Untuk layar: QRIS aplikasi dan QRIS kasir masuk ke rekening yang berbeda. */
+export const paymentLabel = (method: PaymentMethod, cashierPayment: CashierPayment | null, status: OrderStatus) => {
+  if (method === 'qris') return 'QRIS aplikasi';
+  if (method === 'va') return 'Virtual Account';
+  if (cashierPayment) return CASHIER_PAYMENT_LABEL[cashierPayment];
+  return isPaid(status) ? 'Kasir, tidak tercatat' : 'Kasir';
 };
 
 export const ROLE_LABEL: Record<StaffRole, string> = {
@@ -63,7 +77,7 @@ export const ACTION_LABEL: Record<string, string> = {
   reset_pin: 'Reset PIN',
 };
 
-const timeZone = 'Asia/Jakarta';
+export const timeZone = 'Asia/Jakarta';
 
 export const dateTime = (iso: string) =>
   new Date(iso).toLocaleString('id-ID', {

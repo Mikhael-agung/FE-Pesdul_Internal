@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { Scanner } from '@yudiel/react-qr-scanner';
 import { api, friendlyError, parseError } from '../lib/api';
-import type { OrderItem, StaffOrder } from '../lib/types';
+import type { CashierPayment, OrderItem, StaffOrder } from '../lib/types';
 import { addonText, rupiah, spiceLabel } from '../lib/format';
 import '../lib/scanner';
 import { Alert, buttonGhost, buttonPrimary, Icon, inputClass, TableBadge, TypeBadge } from '../components/ui';
@@ -27,6 +27,31 @@ function stockLabel(item: OrderItem, items: OrderItem[]) {
     return ordered > remaining ? `Tidak cukup, sisa ${remaining}` : 'Tidak dijual lagi';
 }
 
+const CASHIER_PAYMENTS: { id: CashierPayment; label: string }[] = [
+    { id: 'cash', label: 'Tunai' },
+    { id: 'qris', label: 'QRIS' },
+    { id: 'card', label: 'Kartu' },
+];
+
+/** Tidak ada yang terpilih dari awal: pilihan bawaan membuat kasir lupa menggantinya. */
+function PaymentChoice({ value, onChange }: { value: CashierPayment | null; onChange: (payment: CashierPayment) => void }) {
+    return (
+        <div className="flex flex-col gap-2">
+            <p id="cashier-payment" className="font-bold">
+                Uang diterima lewat apa?
+            </p>
+            <div role="radiogroup" aria-labelledby="cashier-payment" className="grid grid-cols-3 gap-2">
+                {CASHIER_PAYMENTS.map(({ id, label }) => (
+                    <label key={id} className={`flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-lg px-1 font-bold ${value === id ? 'bg-secondary-fixed ring-2 ring-primary' : 'bg-surface-container-low'}`}>
+                        <input type="radio" name="cashier-payment" checked={value === id} onChange={() => onChange(id)} className="h-5 w-5 shrink-0 accent-primary" />
+                        {label}
+                    </label>
+                ))}
+            </div>
+        </div>
+    );
+}
+
 /** I-03: lookup (pratinjau) -> konfirmasi scan. Lookup tidak mengubah status. */
 export default function Scan() {
     const [params] = useSearchParams();
@@ -38,6 +63,7 @@ export default function Scan() {
     const [manual, setManual] = useState(params.get('code') ?? '');
     const [accepted, setAccepted] = useState<StaffOrder | null>(null);
     const [editing, setEditing] = useState(false);
+    const [cashierPayment, setCashierPayment] = useState<CashierPayment | null>(null);
     const busyLookup = useRef(false);
     const lastScan = useRef({ value: '', timestamp: 0 });
     const isTableSaving = useIsTableSaving(preview?.code);
@@ -50,6 +76,7 @@ export default function Scan() {
         onSuccess: (foundOrder, orderRef) => {
             setPreview(foundOrder);
             setRef(orderRef);
+            setCashierPayment(null);
             setErrorMessage('');
         },
         onError: (error) => {
@@ -65,10 +92,11 @@ export default function Scan() {
     const refreshStock = useMutation({ mutationFn: lookupOrder, onSuccess: updatePreview, onError: (error) => setErrorMessage(friendlyError(error)) });
 
     const confirm = useMutation({
-        mutationFn: async ({ orderRef, isPaymentReceived }: { orderRef: Ref; isPaymentReceived: boolean }) =>
-            (await api.post('/internal/orders/scan', isPaymentReceived ? { ...orderRef, payment_received: true } : orderRef)).data.data as StaffOrder,
-        onSuccess: (acceptedOrder) => {
-            setAccepted(acceptedOrder);
+        mutationFn: async ({ orderRef, payment }: { orderRef: Ref; payment: CashierPayment | null }) =>
+            (await api.post('/internal/orders/scan', payment ? { ...orderRef, payment_received: true, cashier_payment: payment } : orderRef)).data.data as StaffOrder,
+        onSuccess: (acceptedOrder, { payment }) => {
+            // Server versi lama belum mengirim balik cara bayarnya.
+            setAccepted({ ...acceptedOrder, cashier_payment: acceptedOrder.cashier_payment ?? payment });
             setPreview(null);
             setErrorMessage('');
             queryClient.invalidateQueries({ queryKey: ['cashier-board'] });
@@ -111,6 +139,7 @@ export default function Scan() {
     const scanning = !preview && !accepted;
     const canEdit = preview?.payment_method === 'cashier' && !!preview.requires_payment;
     const hasUnavailable = !!preview?.items.some((item) => item.available === false);
+    const isPaymentMissing = !!preview?.requires_payment && !cashierPayment;
 
     return (
         <div className="mx-auto flex max-w-xl flex-col gap-4">
@@ -240,21 +269,31 @@ export default function Scan() {
                         </div>
                     )}
                     {preview.requires_payment ? (
-                        <div className="rounded-lg bg-secondary-fixed p-4 text-center" data-testid="scan-amount-due">
-                            <p className="text-xs text-on-surface-variant">Bayar di kasir. Terima pembayaran:</p>
-                            <p className="font-headline text-2xl font-extrabold">{rupiah(preview.amount_due ?? preview.total)}</p>
-                        </div>
+                        <>
+                            <div className="rounded-lg bg-secondary-fixed p-4 text-center" data-testid="scan-amount-due">
+                                <p className="text-xs text-on-surface-variant">Bayar di kasir. Terima pembayaran:</p>
+                                <p className="font-headline text-2xl font-extrabold">{rupiah(preview.amount_due ?? preview.total)}</p>
+                            </div>
+                            <PaymentChoice value={cashierPayment} onChange={setCashierPayment} />
+                            {isPaymentMissing && (
+                                <p id="payment-hint" className="text-sm text-on-surface-variant">
+                                    Pilih Tunai, QRIS, atau Kartu dulu, baru pesanan bisa dikirim ke dapur.
+                                </p>
+                            )}
+                        </>
                     ) : (
                         <p className="text-right font-headline font-extrabold">{rupiah(preview.total)}</p>
                     )}
-                    <div className="grid grid-cols-2 gap-2">
+                    {/* Tulisan tombolnya panjang, jadi di HP masing-masing selebar layar. */}
+                    <div className="flex flex-col-reverse gap-2 sm:grid sm:grid-cols-2">
                         <button onClick={reset} className={buttonGhost} disabled={confirm.isPending}>
                             Batal
                         </button>
                         <button
-                            onClick={() => confirm.mutate({ orderRef: ref, isPaymentReceived: !!preview.requires_payment })}
+                            onClick={() => confirm.mutate({ orderRef: ref, payment: preview.requires_payment ? cashierPayment : null })}
                             className={buttonPrimary}
-                            disabled={confirm.isPending || refreshStock.isPending || isTableSaving || hasUnavailable}
+                            disabled={confirm.isPending || refreshStock.isPending || isTableSaving || hasUnavailable || isPaymentMissing}
+                            aria-describedby={isPaymentMissing ? 'payment-hint' : undefined}
                         >
                             {confirm.isPending ? 'Memproses...' : preview.requires_payment ? 'Uang diterima, kirim ke dapur' : 'Konfirmasi, kirim ke dapur'}
                         </button>

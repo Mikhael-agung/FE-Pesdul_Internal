@@ -111,6 +111,9 @@ test('rincian log tampil sebagai kalimat, bukan teks mentah', async ({ page }) =
         ['update_stock', { items: [{ menu_id: 1, name: 'Bakso', from: 20, to: 15 }] }],
         ['update_employee', { role: 'dapur', is_active: false }],
         ['transfer_employee', { name: 'Budi', from: 'Pusat', to: 'Dago', old_code: '012602', new_code: '022602' }],
+        ['scan', { cashier_payment: 'qris' }],
+        ['scan', { cashier_payment: 'cash' }],
+        ['scan', { cashier_payment: null }],
         ['aksi_baru', { sesuatu: 'nilai' }],
     ] as const;
     await page.route(`${API}/internal/activity-logs**`, (route) => route.fulfill({
@@ -133,9 +136,13 @@ test('rincian log tampil sebagai kalimat, bukan teks mentah', async ({ page }) =
         'Budi pindah dari Pusat ke Dago',
         'Kode 012602 jadi 022602',
         'Pindah cabang karyawan',
+        'Cara bayar: QRIS kasir',
+        'Cara bayar: Tunai',
         'sesuatu: nilai',
     ]) await expect(table.getByText(text)).toBeVisible();
     await expect(table).not.toContainText('{');
+    await expect(table).not.toContainText('cashier_payment');
+    await expect(table.getByText('Cara bayar:')).toHaveCount(2);
 });
 
 test('Super Admin: meja, antrean, dan pendapatan dipecah per cabang', async ({ page }) => {

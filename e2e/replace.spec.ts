@@ -35,6 +35,7 @@ async function open(page: Page, found: object, menuList: object[] = menus()) {
 const dialog = (page: Page) => page.getByRole('dialog');
 const line = (page: Page, name: string) => dialog(page).getByTestId('edit-line').filter({ hasText: name });
 const payButton = (page: Page) => page.getByRole('button', { name: /Uang diterima/ });
+const payCash = (page: Page) => page.getByRole('radio', { name: 'Tunai' }).check();
 
 test('pratinjau: sisa stok dan add-on tampil, makanan habis menahan pembayaran', async ({ page }) => {
     await open(page, order([rice, coffee], 63000));
@@ -42,6 +43,7 @@ test('pratinjau: sisa stok dan add-on tampil, makanan habis menahan pembayaran',
     await expect(preview.getByRole('listitem').filter({ hasText: 'Nasi Goreng' })).toContainText('Habis');
     await expect(preview.getByRole('listitem').filter({ hasText: 'Kopi Susu' })).toContainText('Sisa 5');
     await expect(preview).toContainText('Ukuran: Regular · Topping: Boba');
+    await payCash(page);
     await expect(payButton(page)).toBeDisabled();
 
     // Admin menambah stok, kasir cukup mengecek ulang.
@@ -96,6 +98,7 @@ test('ganti makanan habis: seluruh isi dikirim, tagihan mengikuti BE', async ({ 
         ],
     });
     await expect(page.getByTestId('scan-amount-due')).toContainText('Rp 56.001');
+    await payCash(page);
     await expect(payButton(page)).toBeEnabled();
 });
 
@@ -179,6 +182,7 @@ test('stok habis saat uang diterima: tetap di pratinjau dengan stok terbaru', as
         route.fulfill(ok(order([++lookups === 1 ? coffee : { ...coffee, stock_remaining: 0, available: false }], 38000))));
     await page.route(`${API}/internal/orders/scan`, (route) => route.fulfill({ status: 409, json: { message: 'Stok Kopi Susu tidak cukup.', code: 'STOCK_INSUFFICIENT' } }));
     await page.goto(`/kasir/scan?code=${CODE}`);
+    await payCash(page);
     await payButton(page).click();
     await expect(page.getByText('Stok Kopi Susu tidak cukup.')).toBeVisible();
     await expect(page.getByTestId('scan-preview')).toContainText('Habis');

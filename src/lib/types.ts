@@ -1,5 +1,8 @@
 export type OrderType = 'dine_in' | 'takeaway';
-export type OrderStatus = 'pending_payment' | 'paid' | 'cooking' | 'done' | 'picked_up' | 'expired';
+export type OrderStatus = 'pending_payment' | 'paid' | 'cooking' | 'done' | 'picked_up' | 'expired' | 'cancelled';
+export type PaymentMethod = 'cashier' | 'qris' | 'va';
+/** Cara uang diterima di kasir. `qris` di sini QRIS milik toko, bukan QRIS aplikasi. */
+export type CashierPayment = 'cash' | 'qris' | 'card';
 export type StaffRole = 'kasir' | 'dapur' | 'admin' | 'super_admin';
 
 export type Company = { name: string; tagline?: string | null; slug: string; logo_url: string | null; primary_color: string | null };
@@ -65,9 +68,12 @@ export type StaffOrder = StaffOrderSummary &
 {
     total: number;
     items: OrderItem[]
-    payment_method?: 'cashier' | 'qris' | 'va';
+    payment_method?: PaymentMethod;
     requires_payment?: boolean; 
     amount_due?: number;
+    cashier_payment?: CashierPayment | null;
+    cashier_name?: string | null;
+    paid_at?: string | null;
 };
 
 export type KitchenCard = {

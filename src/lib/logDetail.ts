@@ -1,6 +1,6 @@
 /** Rincian log dari server dijadikan kalimat. Isian yang tidak dikenal tetap tampil, tidak dibuang. */
-import { dateTime, ROLE_LABEL, rupiah, typeLabel } from './format';
-import type { OrderType, StaffRole } from './types';
+import { CASHIER_PAYMENT_LABEL, dateTime, ROLE_LABEL, rupiah, typeLabel } from './format';
+import type { CashierPayment, OrderType, StaffRole } from './types';
 
 type Item = { name: string; qty: number; addons?: string[] };
 type Contents = { total: number; items: Item[] };
@@ -44,6 +44,11 @@ type OfflineSale = {
 // Bentuk `detail` mengikuti ActivityLogger di BE.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const SENTENCES: Record<string, (detail: any) => string[]> = {
+    // null: dibayar lewat aplikasi, jadi tidak ada uang yang diterima kasir.
+    scan: ({ cashier_payment, ...others }: { cashier_payment?: CashierPayment | null }) => [
+        ...(cashier_payment ? [`Cara bayar: ${CASHIER_PAYMENT_LABEL[cashier_payment] ?? cashier_payment}`] : []),
+        ...fields(others),
+    ],
     offline_order: (sale: OfflineSale) => [
         `${rupiah(sale.total)}, dijual ${dateTime(`${sale.sold_at.replace(' ', 'T')}+07:00`)}`,
         ...(sale.shortages ?? []).map((item) => `Stok ${item.name} kurang ${item.qty}`),
