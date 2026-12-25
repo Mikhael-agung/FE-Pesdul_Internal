@@ -9,7 +9,7 @@ import { BrandMark } from './BrandMark';
 export function Rail({ title, count, tone = 'steel', as: Heading = 'h2', hasHeader = true }: { title: string; count: number; tone?: 'steel' | 'ready'; as?: 'h1' | 'h2'; /** Ada header lengket di atasnya. */ hasHeader?: boolean }) {
     return (
         <Heading
-            className={`sticky ${hasHeader ? 'top-14' : 'top-0'} z-20 flex h-13 items-center justify-between gap-3 rounded-sm border-b-[5px] border-black/30 px-4 text-lg font-bold text-white ${tone === 'ready' ? 'bg-ready' : 'bg-inverse-surface'}`}
+            className={`sticky ${hasHeader ? 'top-(--staff-header,3.5rem)' : 'top-0'} z-20 flex h-13 items-center justify-between gap-3 rounded-sm border-b-[5px] border-black/30 px-4 text-lg font-bold text-white ${tone === 'ready' ? 'bg-ready' : 'bg-inverse-surface'}`}
         >
             {title}
             <span className="digits overflow-hidden text-2xl font-extrabold">

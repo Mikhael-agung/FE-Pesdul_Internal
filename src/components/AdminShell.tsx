@@ -17,6 +17,7 @@ const groups: { title: string; ownerOnly?: boolean; items: NavItem[] }[] = [
         title: 'Penjualan',
         items: [
             { to: '/admin', icon: 'monitoring', label: 'Laporan', end: true },
+            { to: '/admin/transaksi', icon: 'receipt_long', label: 'Transaksi' },
             { to: '/admin/kasir', icon: 'point_of_sale', label: 'Papan Kasir' },
             { to: '/admin/antrean', icon: 'hourglass_top', label: 'Antrean Meja' },
         ],

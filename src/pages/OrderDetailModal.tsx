@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useStaff } from '../auth/StaffAuth';
 import { useStaffOrder } from '../hooks/useStaffOrders';
-import { addonText, dateTime, rupiah, spiceLabel } from '../lib/format';
+import { dateTime, rupiah } from '../lib/format';
+import { OrderItems } from '../components/OrderItems';
 import { OrderTable } from '../components/OrderTable';
 import { ErrorBox, Loading, Modal, StatusBadge, TableBadge, TypeBadge } from '../components/ui';
 
@@ -28,23 +29,7 @@ export default function OrderDetailModal({ code, onClose }: { code: string; onCl
                         <StatusBadge status={order.status} />
                     </div>
                     {staff?.role === 'kasir' && <OrderTable order={order} onChanged={(updated) => queryClient.setQueryData(['staff-order', code], updated)} />}
-                    <ul className="divide-y divide-surface-container-high rounded-lg bg-surface-container-low px-4">
-                        {order.items.map((item, itemIndex) => (
-                            <li key={itemIndex} className="flex items-start justify-between gap-3 py-3 text-sm">
-                                <div className="min-w-0 wrap-anywhere">
-                                    <p className="font-semibold">
-                                        {item.qty}× {item.name}
-                                        {spiceLabel(item.spice_level) && (
-                                            <span className="ml-2 rounded bg-secondary-fixed px-1.5 py-0.5 text-[11px] font-bold text-primary">{spiceLabel(item.spice_level)}</span>
-                                        )}
-                                    </p>
-                                    {item.addons.length > 0 && <p className="mt-0.5 text-xs text-on-surface-variant">{addonText(item.addons)}</p>}
-                                    {item.note && <p className="mt-0.5 text-xs italic text-on-surface-variant">“{item.note}”</p>}
-                                </div>
-                                <span className="shrink-0 text-on-surface-variant">{rupiah(item.subtotal)}</span>
-                            </li>
-                        ))}
-                    </ul>
+                    <OrderItems items={order.items} />
                     <div className="flex items-center justify-between font-headline font-extrabold">
                         <span>Total</span>
                         <span>{rupiah(order.total)}</span>

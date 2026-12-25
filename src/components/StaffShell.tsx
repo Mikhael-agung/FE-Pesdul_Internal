@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useStaff } from '../auth/StaffAuth';
@@ -16,6 +16,7 @@ const LINKS: Partial<Record<StaffRole, { to: string; label: string }[]>> = {
     kasir: [
         { to: '/kasir', label: 'Papan' },
         { to: '/antrean', label: 'Antrean' },
+        { to: '/kasir/transaksi', label: 'Transaksi' },
     ],
     dapur: [{ to: '/dapur', label: 'Dapur' }],
 };
@@ -26,6 +27,10 @@ export function StaffShell() {
     const { staff, logout } = useStaff();
     const queryClient = useQueryClient();
     const lowStocks = useLowStock();
+    const { pathname } = useLocation();
+    const links = (staff && LINKS[staff.role]) ?? [];
+    // Tiga menu tidak muat sebaris dengan tombol lain di HP, jadi turun ke barisnya sendiri.
+    const hasTabs = links.length > 1;
     const [refreshing, setRefreshing] = useState(false);
 
     // Ikon hanya berputar saat ditekan. Polling tiap 5 detik tidak perlu menarik perhatian.
@@ -39,19 +44,20 @@ export function StaffShell() {
     };
 
     return (
-        <div className="min-h-dvh">
+        <div className={`min-h-dvh ${hasTabs ? 'max-sm:[--staff-header:6.25rem]' : ''}`}>
             <header className="sticky top-0 z-30 bg-surface">
-                <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4">
-                    <div className="flex min-w-0 items-center gap-2 md:gap-5">
-                        <div className="flex min-w-0 items-center gap-2">
+                <div className={`mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 ${hasTabs ? 'max-sm:h-auto max-sm:flex-wrap max-sm:gap-y-0' : ''}`}>
+                    <div className={`flex min-w-0 items-center gap-2 md:gap-5 ${hasTabs ? 'max-sm:contents' : ''}`}>
+                        <div className={`flex min-w-0 items-center gap-2 ${hasTabs ? 'max-sm:h-14 max-sm:flex-1' : ''}`}>
                             {/* Di HP, logo lebar akan menutupi navigasi. */}
                             {staff && <BrandMark company={staff.company} className="max-md:max-w-8" />}
-                            <span className="hidden max-w-60 truncate font-extrabold tracking-tight md:block">{staff?.company.name}</span>
+                            <span className={`max-w-60 truncate font-extrabold tracking-tight ${hasTabs ? 'max-md:hidden max-sm:block' : 'max-md:hidden'}`}>{staff?.company.name}</span>
                             <span className="sr-only">{staff && ROLE_LABEL[staff.role]}</span>
                         </div>
-                        <nav className="flex">
-                            {(staff && LINKS[staff.role])?.map((link) => (
-                                <NavLink key={link.to} to={link.to} className="relative flex h-14 items-center px-3 text-[15px] font-bold">
+                        <nav className={`flex ${hasTabs ? 'max-sm:order-last max-sm:w-full' : ''}`}>
+                            {links.map((link) => (
+                                // end: di /kasir/transaksi, menu Papan (/kasir) tidak ikut aktif.
+                                <NavLink key={link.to} to={link.to} end={pathname === '/kasir/transaksi'} className={`relative flex h-14 items-center px-3 text-[15px] font-bold ${hasTabs ? 'max-sm:h-11 max-sm:flex-1 max-sm:justify-center' : ''}`}>
                                     {({ isActive }) => (
                                         <>
                                             <span className={isActive ? '' : 'text-on-surface-variant'}>{link.label}</span>

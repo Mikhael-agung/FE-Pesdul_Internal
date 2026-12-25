@@ -24,6 +24,7 @@ import Tables from './pages/admin/Tables';
 import Account from './pages/Account';
 import Register from './pages/Register';
 import SwitchCompany from './pages/SwitchCompany';
+import Transactions from './pages/Transactions';
 import Waitlist from './pages/Waitlist';
 import { useBrandTheme } from './hooks/useBrandTheme';
 import { Loading } from './components/ui';
@@ -61,6 +62,7 @@ export default function App() {
         <Route element={<StaffShell />}>
           <Route path="/kasir" element={<CashierBoard />} />
           <Route path="/kasir/scan" element={<Suspense fallback={<Loading />}><Scan /></Suspense>} />
+          <Route path="/kasir/transaksi" element={<Transactions />} />
           <Route path="/antrean" element={<Waitlist />} />
           <Route path="/kasir/darurat" element={<OfflineCashier />} />
         </Route>
@@ -86,6 +88,7 @@ export default function App() {
           <Route path="/admin/addon" element={<Addons />} />
           <Route path="/admin/karyawan" element={<Employees />} />
           <Route path="/admin/log" element={<Logs />} />
+          <Route path="/admin/transaksi" element={<Transactions />} />
           <Route path="/admin/kasir" element={<CashierBoard readOnly />} />
           <Route path="/admin/antrean" element={<RequireBranch all={<AllWaitlists />}><Waitlist /></RequireBranch>} />
           <Route path="/admin/meja" element={<RequireBranch all={<AllTables />}><Tables /></RequireBranch>} />

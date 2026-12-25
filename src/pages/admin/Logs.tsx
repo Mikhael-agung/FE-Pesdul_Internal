@@ -6,6 +6,7 @@ import { api } from "../../lib/api";
 import { ACTION_LABEL, dateTime, ROLE_LABEL } from "../../lib/format";
 import { detailLines } from "../../lib/logDetail";
 import type { ActivityLog, PageMeta, StaffRole } from "../../lib/types";
+import { Pager } from "../../components/Pager";
 import {
     buttonGhost,
     Empty,
@@ -185,27 +186,7 @@ export default function Logs() {
                 </div>
             )}
 
-            {meta && meta.last_page > 1 && (
-                <div className="flex items-center justify-between">
-                    <button
-                        onClick={() => setPage((current) => current - 1)}
-                        disabled={page <= 1}
-                        className={buttonGhost}
-                    >
-                        Sebelumnya
-                    </button>
-                    <span className="text-sm text-on-surface-variant">
-                        Halaman {meta.current_page} dari {meta.last_page}
-                    </span>
-                    <button
-                        onClick={() => setPage((current) => current + 1)}
-                        disabled={page >= meta.last_page}
-                        className={buttonGhost}
-                    >
-                        Berikutnya
-                    </button>
-                </div>
-            )}
+            <Pager meta={meta} page={page} onChange={setPage} />
         </div>
     );
 }

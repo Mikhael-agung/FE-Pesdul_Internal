@@ -77,6 +77,34 @@ export type StaffOrder = StaffOrderSummary &
     paid_at?: string | null;
 };
 
+/** Satu baris riwayat transaksi. customer_name null untuk pesanan darurat. */
+export type Transaction = {
+    code: string;
+    transacted_at: string;
+    customer_name: string | null;
+    branch: { code: string; name: string };
+    order_type: OrderType;
+    table_number: string | null;
+    status: OrderStatus;
+    payment_method: PaymentMethod;
+    /** null: dibayar lewat aplikasi, belum dibayar, atau tidak tercatat. */
+    cashier_payment: CashierPayment | null;
+    cashier_name: string | null;
+    is_offline: boolean;
+    total: number;
+};
+
+export type TransactionDetail = Transaction & {
+    company_name: string;
+    branch: { address: string | null };
+    created_at: string;
+    paid_at: string | null;
+    scanned_at: string | null;
+    done_at: string | null;
+    picked_up_at: string | null;
+    items: (Pick<OrderItem, 'name' | 'qty' | 'unit_price' | 'spice_level' | 'note' | 'subtotal'> & { addons: Omit<OrderAddon, 'addon_id'>[] })[];
+};
+
 export type KitchenCard = {
     code: string;
     order_type: OrderType;
