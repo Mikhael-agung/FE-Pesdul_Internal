@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, friendlyError, parseError } from '../../lib/api';
 import { rupiah } from '../../lib/format';
 import { showDefaultPhoto } from '../../lib/menuPhotos';
+import { MAX_PHOTO_SIZE, shrinkPhoto } from '../../lib/shrinkPhoto';
 import { matchesSearch } from '../../lib/search';
 import type { AdminMenu, Category } from '../../lib/types';
 import { MenuSearch } from '../../components/MenuSearch';
@@ -15,7 +16,8 @@ const useCategories = () =>
     queryFn: async () => (await api.get('/internal/categories')).data.data as Category[],
   });
 
-const MAX_PHOTO = 2 * 1024 * 1024;
+/** Sama dengan batas di BE. */
+const PHOTO_MAX_WIDTH = 800;
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** Multipart: Laravel butuh POST + _method=PATCH untuk ubah (lihat spec). Boolean dikirim '1'/'0'. */
@@ -52,7 +54,7 @@ function MenuForm({ menu, categories, onClose }: { menu: AdminMenu | null; categ
 
   const save = useMutation({
     mutationFn: async () => {
-      const formData = toForm(form, photo, removePhoto, !!menu);
+      const formData = toForm(form, photo && (await shrinkPhoto(photo, PHOTO_MAX_WIDTH)), removePhoto, !!menu);
       return (menu ? await api.post(`/internal/menus/${menu.id}`, formData) : await api.post('/internal/menus', formData)).data.data;
     },
     onSuccess: () => {
@@ -69,9 +71,11 @@ function MenuForm({ menu, categories, onClose }: { menu: AdminMenu | null; categ
   const pickPhoto = (file: File | null) => {
     setErrorMessage('');
     if (file && !PHOTO_TYPES.includes(file.type)) return setErrorMessage('Foto harus jpg, png, atau webp.');
-    if (file && file.size > MAX_PHOTO) return setErrorMessage('Ukuran foto maksimal 2 MB.');
+    if (file && file.size > MAX_PHOTO_SIZE) return setErrorMessage('Ukuran foto maksimal 20 MB.');
     setPhoto(file);
-    if (file) setRemovePhoto(false);
+    if (!file) return;
+    setRemovePhoto(false);
+    void shrinkPhoto(file, PHOTO_MAX_WIDTH);
   };
 
   const submit = (event: FormEvent) => {

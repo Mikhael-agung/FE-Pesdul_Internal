@@ -4,11 +4,14 @@ import { useStaff } from '../../auth/StaffAuth';
 import { api } from '../../lib/api';
 import { brandVars, DEFAULT_COLOR, isHexColor } from '../../lib/branding';
 import { formErrors } from '../../lib/formErrors';
+import { shrinkPhoto } from '../../lib/shrinkPhoto';
 import type { Company } from '../../lib/types';
 import { BrandMark } from '../../components/BrandMark';
 import { Field } from '../../components/Field';
 import { Alert, buttonGhost, buttonPrimary, inputClass } from '../../components/ui';
 
+/** Sama dengan batas di BE. */
+const LOGO_MAX_WIDTH = 512;
 const FIELDS = ['name', 'tagline', 'primary_color', 'logo'];
 /** Sama dengan slogan bawaan di aplikasi pelanggan. */
 const DEFAULT_TAGLINE = 'Pesan Dulu Bebas Antre';
@@ -47,7 +50,7 @@ export default function CompanyProfile() {
       form.append('name', name.trim());
       if (tagline.trim() !== (company.tagline ?? '')) form.append('tagline', tagline.trim());
       form.append('primary_color', color);
-      if (logo) form.append('logo', logo);
+      if (logo) form.append('logo', await shrinkPhoto(logo, LOGO_MAX_WIDTH));
       else if (isLogoRemoved) form.append('remove_logo', 'true');
       return (await api.post('/internal/company', form)).data.data as Company;
     },
@@ -104,7 +107,7 @@ export default function CompanyProfile() {
               </div>
             )}
           </Field>
-          <Field label="Logo (opsional)" error={errors.of('logo')} hint="JPG, PNG, atau WebP. Paling besar 2 MB.">
+          <Field label="Logo (opsional)" error={errors.of('logo')} hint="JPG, PNG, atau WebP.">
             {(props) => (
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -114,7 +117,9 @@ export default function CompanyProfile() {
                   accept="image/jpeg,image/png,image/webp"
                   onChange={(event) => {
                     const file = event.target.files?.[0];
-                    if (file) setLogo(file);
+                    if (!file) return;
+                    setLogo(file);
+                    void shrinkPhoto(file, LOGO_MAX_WIDTH);
                   }}
                   className={logo ? 'sr-only' : 'max-w-full text-sm file:mr-3 file:h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-surface-container-high file:px-4 file:font-semibold'}
                 />

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { API, branches, fail, ok, seed } from './helpers';
 
 type Promo = { id: number; title: string; image_url: string; menu_id: number | null; starts_on: string | null; ends_on: string | null; is_active: boolean };
@@ -11,7 +11,9 @@ const field = (body: string, name: string) => new RegExp(`name="${name}"\\r\\n\\
 
 async function openPromos(page: Page, list: Promo[]) {
     await seed(page, 'super_admin');
-    await page.route('https://foto.supabase.co/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480"/>' }));
+    await page.route('https://foto.supabase.co/**', (route) =>
+        route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="${route.request().url().includes('pas') ? 480 : 675}"/>` }),
+    );
     await page.route(`${API}/internal/branches`, (route) => route.fulfill(ok(branches)));
     await page.route(`${API}/internal/menus**`, (route) => route.fulfill(ok(menus)));
     await page.route(`${API}/internal/promos`, (route) => route.fulfill(ok(list)));
@@ -42,6 +44,26 @@ test('promo: pemilik membuat promo', async ({ page }) => {
     expect(['title', 'menu_id', 'starts_on', 'ends_on', 'is_active', '_method'].map((name) => field(body, name))).toEqual(['Paket Hemat', '1', '2026-12-28', '2026-12-31', '1', undefined]);
     expect(body).toContain('name="image"; filename="promo.png"');
     await expect(page.getByRole('listitem').filter({ hasText: 'Paket Hemat' })).toContainText('Membuka Nasi Goreng');
+});
+
+test('promo: ukuran yang disarankan sama dengan bentuk banner di pratinjau dan daftar', async ({ page }) => {
+    await openPromos(page, [promo(1, 'Paket Hemat'), promo(2, 'Sudah Pas', { image_url: 'https://foto.supabase.co/pas.svg' })]);
+    const fitting = page.getByRole('listitem').filter({ hasText: 'Sudah Pas' }).locator('img');
+    await expect(fitting).toHaveCSS('object-fit', 'cover');
+    await expect(fitting).toHaveCount(1);
+    const expectWholeImage = async (image: Locator) => {
+        const box = await image.boundingBox();
+        expect(box!.width / box!.height).toBeCloseTo(1200 / 480, 1);
+        await expect(image).toHaveCSS('object-fit', 'contain');
+    };
+    const taller = page.getByRole('listitem').filter({ hasText: 'Paket Hemat' }).locator('img');
+    await expect(taller).toHaveCount(2);
+    await expectWholeImage(taller.last());
+    await page.getByRole('button', { name: 'Tambah Promo' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('1200 × 480 piksel')).toBeVisible();
+    await dialog.getByLabel('Gambar').setInputFiles(image);
+    await expectWholeImage(dialog.getByRole('img', { name: 'Pratinjau banner' }));
 });
 
 test('promo: mengubah tanpa mengganti gambar', async ({ page }) => {
@@ -75,8 +97,8 @@ test('promo: gambar yang salah ditolak sebelum dikirim, pesan server tampil di i
     await dialog.getByLabel('Gambar').setInputFiles({ ...image, name: 'promo.gif', mimeType: 'image/gif' });
     await expect(dialog.getByText('Gambar harus JPG, PNG, atau WebP.')).toBeVisible();
     await expect(save).toBeDisabled();
-    await dialog.getByLabel('Gambar').setInputFiles({ ...image, buffer: Buffer.alloc(2 * 1024 * 1024 + 1) });
-    await expect(dialog.getByText('Ukuran gambar maksimal 2 MB.')).toBeVisible();
+    await dialog.getByLabel('Gambar').setInputFiles({ ...image, buffer: Buffer.alloc(20 * 1024 * 1024 + 1) });
+    await expect(dialog.getByText('Ukuran gambar maksimal 20 MB.')).toBeVisible();
     await dialog.getByLabel('Gambar').setInputFiles(image);
     await save.click();
     await expect(dialog.getByText('Tanggal selesai tidak boleh sebelum tanggal mulai.')).toBeVisible();

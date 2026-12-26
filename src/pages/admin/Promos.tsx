@@ -3,17 +3,35 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, friendlyError } from '../../lib/api';
 import { formErrors } from '../../lib/formErrors';
 import { rangeLabel, today } from '../../lib/report';
+import { MAX_PHOTO_SIZE, shrinkPhoto } from '../../lib/shrinkPhoto';
 import type { AdminMenu, Promo } from '../../lib/types';
 import { Field, FormFooter } from '../../components/Field';
 import { Alert, buttonPrimary, Empty, ErrorBox, Icon, inputClass, Loading, Modal, Toggle } from '../../components/ui';
 
 /** Sama dengan batas di BE. */
 const MAX_PROMOS = 5;
-const MAX_IMAGE_SIZE = 2 * 1024 * 1024;
+const IMAGE_MAX_WIDTH = 1200;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const FIELDS = ['title', 'image', 'menu_id', 'starts_on', 'ends_on'];
 const iconButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-container-high disabled:opacity-40 disabled:hover:bg-transparent';
-const imageClass = 'aspect-5/2 rounded-lg bg-surface-container-low object-cover';
+
+const BANNER_RATIO = 1200 / 480;
+
+/** Sama dengan banner di aplikasi pelanggan: yang pas mengisi penuh, yang lain tampil utuh dengan sisi buram. */
+function BannerImage({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
+  const [fit, setFit] = useState<'cover' | 'contain' | null>(null);
+  return (
+    <div className={`relative aspect-5/2 w-full overflow-hidden rounded-lg bg-surface-container-low ${className}`}>
+      {fit === 'contain' && <img src={src} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover blur-lg" />}
+      <img
+        src={src}
+        alt={alt}
+        onLoad={({ currentTarget: image }) => setFit(Math.abs(image.naturalWidth / image.naturalHeight / BANNER_RATIO - 1) <= 0.1 ? 'cover' : 'contain')}
+        className={`relative h-full w-full ${fit === 'cover' ? 'object-cover' : 'object-contain'}`}
+      />
+    </div>
+  );
+}
 
 const useMenus = () =>
   useQuery({
@@ -24,7 +42,7 @@ const useMenus = () =>
 const imageProblem = (file: File | null) => {
   if (!file) return undefined;
   if (!IMAGE_TYPES.includes(file.type)) return 'Gambar harus JPG, PNG, atau WebP.';
-  return file.size > MAX_IMAGE_SIZE ? 'Ukuran gambar maksimal 2 MB.' : undefined;
+  return file.size > MAX_PHOTO_SIZE ? 'Ukuran gambar maksimal 20 MB.' : undefined;
 };
 
 /** Tanggal selesai masih tampil sampai hari itu habis. */
@@ -56,13 +74,18 @@ function PromoForm({ promo, onClose }: { promo: Promo | null; onClose: () => voi
   useEffect(() => () => void (pickedUrl && URL.revokeObjectURL(pickedUrl)), [pickedUrl]);
   const previewUrl = pickedUrl ?? promo?.image_url;
 
+  const pickImage = (file: File | null) => {
+    setImage(file);
+    if (file && !imageProblem(file)) void shrinkPhoto(file, IMAGE_MAX_WIDTH);
+  };
+
   const save = useMutation({
     mutationFn: async () => {
       const form = new FormData();
       // Laravel hanya membaca file dari POST, jadi PATCH dititipkan di _method.
       if (promo) form.append('_method', 'PATCH');
       form.append('title', title.trim());
-      if (image) form.append('image', image);
+      if (image) form.append('image', await shrinkPhoto(image, IMAGE_MAX_WIDTH));
       form.append('menu_id', menuId);
       form.append('starts_on', startsOn);
       form.append('ends_on', endsOn);
@@ -86,16 +109,16 @@ function PromoForm({ promo, onClose }: { promo: Promo | null; onClose: () => voi
         <Field label="Judul" error={errors.of('title')} hint="Dibacakan untuk pelanggan tunanetra, dan tampil kalau gambarnya gagal dimuat.">
           {(props) => <input {...props} value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={60} placeholder="mis. Paket Hemat 25rb" className={inputClass} />}
         </Field>
-        <Field label="Gambar" error={problem ?? errors.of('image')} hint="Paling pas 1200 × 480 piksel, bagian yang lebih akan terpotong. JPG, PNG, atau WebP, paling besar 2 MB.">
+        <Field label="Gambar" error={problem ?? errors.of('image')} hint="Pakai 1200 × 480 piksel supaya banner terisi penuh. Bentuk lain dikecilkan otomatis dan sisinya buram. JPG, PNG, atau WebP.">
           {(props) => (
             <>
-              {previewUrl && <img src={previewUrl} alt="Pratinjau banner" className={`w-full ${imageClass}`} />}
+              {previewUrl && <BannerImage src={previewUrl} alt="Pratinjau banner" />}
               <input
                 {...props}
                 type="file"
                 accept={IMAGE_TYPES.join(',')}
                 required={!promo}
-                onChange={(event) => setImage(event.target.files?.[0] ?? null)}
+                onChange={(event) => pickImage(event.target.files?.[0] ?? null)}
                 className="max-w-full text-sm file:mr-3 file:h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-surface-container-high file:px-4 file:font-semibold"
               />
             </>
@@ -204,7 +227,7 @@ export default function Promos() {
           const menu = menus.data?.find((entry) => entry.id === promo.menu_id);
           return (
             <li key={promo.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-surface-container-lowest p-4">
-              <img src={promo.image_url} alt="" className={`w-full shrink-0 sm:w-50 ${imageClass}`} />
+              <BannerImage src={promo.image_url} alt="" className="shrink-0 sm:w-50" />
               <div className="w-full sm:w-0 sm:flex-1">
                 <h2 className="font-headline font-bold wrap-anywhere">{promo.title}</h2>
                 <p className="mt-1 text-sm text-on-surface-variant wrap-anywhere">
