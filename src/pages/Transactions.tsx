@@ -13,7 +13,7 @@ import { OrderCode } from '../components/Rail';
 import { Alert, buttonGhost, Empty, ErrorBox, Icon, inputClass, Loading, StatusBadge } from '../components/ui';
 import TransactionDetailModal from './TransactionDetailModal';
 
-const STATUSES = { '': 'Semua', paid: 'Sudah dibayar', pending: 'Menunggu pembayaran', cancelled: 'Dibatalkan', expired: 'Kedaluwarsa' };
+const STATUSES = { '': 'Semua', paid: 'Sudah dibayar', refunded: 'Direfund', pending: 'Menunggu pembayaran', cancelled: 'Dibatalkan', expired: 'Kedaluwarsa' };
 const PAYMENTS = { '': 'Semua', ...PAYMENT_GROUP_LABEL };
 const SEARCH_MS = 400;
 
@@ -36,7 +36,7 @@ function Choice({ label, options, value, onChange }: { label: string; options: R
 
 /** Kartu di HP, satu baris rapat kalau wadahnya lebar. */
 function TransactionRow({ transaction, isOneDay, showsBranch, onOpen }: { transaction: Transaction; isOneDay: boolean; showsBranch: boolean; onOpen: () => void }) {
-    const { code, transacted_at, customer_name, branch, order_type, table_number, status, payment_method, cashier_payment, cashier_name, total } = transaction;
+    const { code, transacted_at, customer_name, branch, order_type, table_number, status, payment_method, cashier_payment, cashier_name, total, refunded_total } = transaction;
     return (
         <li>
             <button
@@ -45,7 +45,11 @@ function TransactionRow({ transaction, isOneDay, showsBranch, onOpen }: { transa
                 className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 p-4 text-left hover:bg-surface-container-low @3xl:grid-cols-[6.5rem_minmax(0,3fr)_minmax(0,4fr)_8rem_8.5rem] @3xl:py-3"
             >
                 <span className="digits text-sm font-semibold">{isOneDay ? timeOnly(transacted_at) : dateTime(transacted_at)}</span>
-                <span className="digits text-right font-bold @3xl:order-last">{rupiah(total)}</span>
+                <span className="digits text-right font-bold @3xl:order-last">
+                    {rupiah(total)}
+                    {/* Yang direfund semua sudah terlihat dari statusnya. */}
+                    {refunded_total > 0 && status !== 'refunded' && <span className="block text-sm font-semibold text-error">Direfund {rupiah(refunded_total)}</span>}
+                </span>
                 <span className="min-w-0 @max-3xl:order-1">
                     <span className="block font-bold wrap-anywhere">{customer_name ?? 'Pesanan darurat'}</span>
                     <OrderCode code={code} />

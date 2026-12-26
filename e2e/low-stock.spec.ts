@@ -60,7 +60,7 @@ test('stok belum diisi: kasir diminta menghubungi admin', async ({ page }) => {
 
 test('stok sedikit: admin membuka halaman Stok, mengisi, dan peringatannya hilang', async ({ page }) => {
     const state = await mockLowStock(page, 'admin', lowStock([low(1, 'Soto', 0, 8), low(2, 'Es Teh', 3)]));
-    await page.route(`${API}/internal/reports/revenue**`, (route) => route.fulfill(ok({ summary: { total_revenue: 0, total_orders: 0 }, series: [] })));
+    await page.route(`${API}/internal/reports/revenue**`, (route) => route.fulfill(ok({ summary: { total_revenue: 0, total_refund: 0, total_orders: 0 }, series: [] })));
     await page.route(`${API}/internal/settings/dine-in-full`, (route) => route.fulfill(ok({ enabled: false })));
     await page.route(`${API}/internal/stocks`, (route) => {
         if (route.request().method() === 'PUT') state.data = lowStock();
@@ -101,7 +101,7 @@ test('stok sedikit: Super Admin melihat semua cabang, lalu satu cabang', async (
     await mockLowStock(page, 'super_admin', lowStock());
     const asked = new Set<string | undefined>();
     await page.route(`${API}/internal/branches`, (route) => route.fulfill(ok([...branches, { id: '03B', code: '03', name: 'Lembang', address: null, is_active: false }])));
-    await page.route(`${API}/internal/reports/revenue**`, (route) => route.fulfill(ok({ summary: { total_revenue: 0, total_orders: 0 }, series: [] })));
+    await page.route(`${API}/internal/reports/revenue**`, (route) => route.fulfill(ok({ summary: { total_revenue: 0, total_refund: 0, total_orders: 0 }, series: [] })));
     await page.route(`${API}/internal/stocks/low`, (route) => {
         const code = route.request().headers()['x-branch'];
         asked.add(code);

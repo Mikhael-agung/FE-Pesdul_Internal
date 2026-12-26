@@ -17,6 +17,7 @@ export type Receipt = {
     items: { name: string; qty: number; unit_price: number; spice_level: number | null; note: string | null; addons: { name: string; price: number }[] }[];
     total: number;
     payment: string;
+    refundedTotal?: number;
     isReprint?: boolean;
 };
 
@@ -110,6 +111,7 @@ export function receiptLines(receipt: Receipt, columns: number): PrintLine[] {
         ...summary('Total belanja', money(total), columns).map((row) => line(row, { isBold: true })),
         line(shortRule),
         ...plain(summary(`${receipt.payment} (lunas)`, money(total), columns)),
+        ...(receipt.refundedTotal ? summary('Direfund', `-${money(receipt.refundedTotal)}`, columns).map((row) => line(row, { isBold: true })) : []),
         line(''),
         ...plain(center('Terima kasih!', columns)),
     ];

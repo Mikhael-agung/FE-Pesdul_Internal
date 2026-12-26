@@ -1,7 +1,7 @@
 /** Rincian log dari server dijadikan kalimat. Isian yang tidak dikenal tetap tampil, tidak dibuang. */
-import { CASHIER_PAYMENT_LABEL, dateTime, EXPORT_LABEL, ROLE_LABEL, rupiah, typeLabel } from './format';
+import { CASHIER_PAYMENT_LABEL, dateTime, EXPORT_LABEL, REFUND_METHOD_LABEL, ROLE_LABEL, rupiah, typeLabel } from './format';
 import { rangeLabel, type DateRange } from './report';
-import type { CashierPayment, ExportType, OrderType, StaffRole } from './types';
+import type { CashierPayment, ExportType, OrderType, RefundMethod, StaffRole } from './types';
 
 type Item = { name: string; qty: number; addons?: string[] };
 type Contents = { total: number; items: Item[] };
@@ -42,6 +42,8 @@ type OfflineSale = {
     price_differences?: { name: string; charged: number; current: number }[];
 };
 
+type RefundLog = Contents & { method: RefundMethod; reason: string; restocked?: true; approved_by?: string };
+
 // Bentuk `detail` mengikuti ActivityLogger di BE.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const SENTENCES: Record<string, (detail: any) => string[]> = {
@@ -56,6 +58,12 @@ const SENTENCES: Record<string, (detail: any) => string[]> = {
         ...(sale.price_differences ?? []).map((item) => `Harga ${item.name}: diterima ${rupiah(item.charged)}, sekarang ${rupiah(item.current)}`),
     ],
     replace_items: (change: { from: Contents; to: Contents }) => [`Sebelumnya: ${contents(change.from)}`, `Menjadi: ${contents(change.to)}`],
+    refund: ({ total, method, items, reason, restocked, approved_by }: RefundLog) => [
+        `${rupiah(total)} lewat ${(REFUND_METHOD_LABEL[method] ?? method).toLowerCase()}: ${items.map((item) => `${item.qty}× ${item.name}`).join(', ')}`,
+        `Alasan: ${reason}`,
+        ...(restocked ? ['Stok dikembalikan'] : []),
+        ...(approved_by ? [`Disetujui ${approved_by}`] : []),
+    ],
     change_table: ({ from, to }) => [from ? `Pindah dari meja ${from} ke meja ${to}` : `Diberi meja ${to}`],
     update_stock: ({ items }: { items: { name: string; from: number; to: number }[] }) => items.map((item) => `Stok ${item.name}: ${item.from} jadi ${item.to}`),
     update_menu: (menu) => [menu.fields ? `${menu.name}: ubah ${fieldList(menu.fields)}` : `Menu ${menu.name} ${CHANGE[menu.change]}`],

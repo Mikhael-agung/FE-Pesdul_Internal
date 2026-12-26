@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { useBranches, useIsAllBranches } from '../../hooks/useBranches';
 import { fetchReport, useReport } from '../../hooks/useReport';
 import { detailedError } from '../../lib/api';
-import { count, PAYMENT_GROUP_LABEL, percent, rupiah, typeLabel } from '../../lib/format';
+import { count, PAYMENT_GROUP_LABEL, percent, REFUND_METHOD_LABEL, rupiah, typeLabel } from '../../lib/format';
 import { EASE_OUT } from '../../lib/motion';
 import { daysIn, fillHours, PERIOD_LABEL, previousRange, ROWS_SHOWN, toBuckets, weekdayAverages, type Bucket, type DateRange } from '../../lib/report';
 import type { Branch, RevenuePeriod, RevenueReport, SalesReport } from '../../lib/types';
@@ -16,6 +16,8 @@ import { RevenueChart } from '../../components/RevenueChart';
 import { Alert, Icon, Loading } from '../../components/ui';
 
 const average = (summary: RevenueReport['summary'] | undefined) => (summary?.total_orders ? Math.round(summary.total_revenue / summary.total_orders) : 0);
+/** Uang yang benar-benar masuk: penjualan dikurangi refund. */
+const netOf = (summary: RevenueReport['summary'] | undefined) => (summary ? summary.total_revenue - summary.total_refund : 0);
 const itemCount = (amount: number) => amount.toLocaleString('id-ID', { maximumFractionDigits: 1 });
 
 function Delta({ now, before }: { now: number; before: number | undefined }) {
@@ -28,6 +30,16 @@ function Delta({ now, before }: { now: number; before: number | undefined }) {
       <span className="sr-only">{change > 0 ? 'Naik' : change < 0 ? 'Turun' : 'Tetap'} </span>
       {count(Math.abs(change))}%
     </span>
+  );
+}
+
+/** Jumlah bersih. Refundnya hanya disebut kalau memang ada. */
+function NetAmount({ net, refund }: { net: number; refund: number }) {
+  return (
+    <>
+      {rupiah(net)}
+      {refund > 0 && <span className="block text-sm font-normal text-on-surface-variant">Refund {rupiah(refund)}</span>}
+    </>
   );
 }
 
@@ -71,8 +83,9 @@ function PerBranch({ range, branches }: { range: DateRange; branches: Branch[] }
   const failed = queries.find((query) => query.isError);
   const rows = branches
     .map((branch, index) => ({ branch, summary: queries[index].data?.summary }))
-    .sort((first, second) => (second.summary?.total_revenue ?? 0) - (first.summary?.total_revenue ?? 0));
-  const revenue = rows.reduce((sum, row) => sum + (row.summary?.total_revenue ?? 0), 0);
+    .sort((first, second) => netOf(second.summary) - netOf(first.summary));
+  const revenue = rows.reduce((sum, row) => sum + netOf(row.summary), 0);
+  const refund = rows.reduce((sum, row) => sum + (row.summary?.total_refund ?? 0), 0);
   const orders = rows.reduce((sum, row) => sum + (row.summary?.total_orders ?? 0), 0);
   const isReady = rows.every((row) => row.summary);
 
@@ -96,10 +109,12 @@ function PerBranch({ range, branches }: { range: DateRange; branches: Branch[] }
                 <td className="py-3 pr-3 font-semibold wrap-anywhere">
                   {branch.name}
                   {!branch.is_active && ' (nonaktif)'}
-                  <span className="mt-1.5 block h-2 rounded-full bg-primary-container" style={{ width: `${revenue ? (summary!.total_revenue / revenue) * 100 : 0}%` }} aria-hidden />
+                  <span className="mt-1.5 block h-2 rounded-full bg-primary-container" style={{ width: `${revenue > 0 ? Math.min(100, Math.max(0, (netOf(summary) / revenue) * 100)) : 0}%` }} aria-hidden />
                 </td>
                 <td className="px-3 py-3 text-right">{count(summary!.total_orders)}</td>
-                <td className="whitespace-nowrap py-3 pl-3 text-right font-bold">{rupiah(summary!.total_revenue)}</td>
+                <td className="whitespace-nowrap py-3 pl-3 text-right font-bold">
+                  <NetAmount net={netOf(summary)} refund={summary!.total_refund} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -107,7 +122,9 @@ function PerBranch({ range, branches }: { range: DateRange; branches: Branch[] }
             <tr className="border-t-2 border-outline-variant font-extrabold">
               <td className="py-3 pr-3">Semua cabang</td>
               <td className="px-3 py-3 text-right">{count(orders)}</td>
-              <td className="whitespace-nowrap py-3 pl-3 text-right">{rupiah(revenue)}</td>
+              <td className="whitespace-nowrap py-3 pl-3 text-right">
+                <NetAmount net={revenue} refund={refund} />
+              </td>
             </tr>
           </tfoot>
         </table>
@@ -138,18 +155,32 @@ function Breakdown({ buckets, period }: { buckets: Bucket[]; period: RevenuePeri
         </thead>
         <tbody>
           {rows.map((bucket) => (
-            <tr key={bucket.key} data-testid="revenue-row" className={`border-t border-surface-container-high ${bucket.orders ? '' : 'text-on-surface-variant'}`}>
+            <tr key={bucket.key} data-testid="revenue-row" className={`border-t border-surface-container-high ${bucket.orders || bucket.refund ? '' : 'text-on-surface-variant'}`}>
               <td className="py-3 pr-3 font-semibold">{bucket.title}</td>
               <td className="hidden py-3 lg:table-cell" aria-hidden>
                 <span className="block h-2 rounded-full bg-primary-container" style={{ width: `${max ? (bucket.revenue / max) * 100 : 0}%` }} />
               </td>
               <td className="px-3 py-3 text-right">{count(bucket.orders)}</td>
-              <td className="whitespace-nowrap py-3 pl-3 text-right font-bold">{rupiah(bucket.revenue)}</td>
+              <td className="whitespace-nowrap py-3 pl-3 text-right font-bold">
+                <NetAmount net={bucket.revenue - bucket.refund} refund={bucket.refund} />
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
       <ExpandButton total={buckets.length} shown={ROWS_SHOWN} isExpanded={isExpanded} onToggle={() => setIsExpanded(!isExpanded)} />
+    </section>
+  );
+}
+
+function Refunds({ refunds }: { refunds: SalesReport['refunds'] }) {
+  return (
+    <section aria-label="Refund" className={cardClass}>
+      <h2 className="text-base font-bold">Refund</h2>
+      <p className="digits mt-1.5 text-sm text-on-surface-variant">
+        {count(refunds.count)} refund, {rupiah(refunds.total)}. Dihitung di hari uangnya dikembalikan.
+      </p>
+      <ShareBars total={refunds.total} rows={[...refunds.methods].sort((first, second) => second.total - first.total).map(({ method, total, count: times }) => ({ id: method, label: REFUND_METHOD_LABEL[method], amount: total, detail: `${count(times)} refund` }))} />
     </section>
   );
 }
@@ -186,10 +217,18 @@ function BusyHours({ hours }: { hours: SalesReport['hours'] }) {
 }
 
 function SalesDetails({ report }: { report: SalesReport }) {
-  const { summary, closed, payments, order_types, hours } = report;
+  const { summary, closed, payments, order_types, hours, refunds } = report;
   const detail = (orders: number) => `${count(orders)} pesanan`;
   const lostOrders = closed.created > 0 && <LostOrders closed={closed} />;
-  if (!summary.total_orders) return lostOrders;
+  const refundPart = refunds.count > 0 && <Refunds refunds={refunds} />;
+  if (!summary.total_orders) {
+    return (
+      <>
+        {refundPart}
+        {lostOrders}
+      </>
+    );
+  }
   return (
     <>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
@@ -200,12 +239,13 @@ function SalesDetails({ report }: { report: SalesReport }) {
           {payments.some(({ payment }) => payment === 'unrecorded') && <p className="mt-4 text-sm text-on-surface-variant">Tidak tercatat: dibayar sebelum kasir bisa mencatat cara bayar.</p>}
         </section>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-4">
         <section aria-label="Jenis pesanan" className={cardClass}>
           <h2 className="text-base font-bold">Jenis pesanan</h2>
           <ShareBars total={summary.total_sales} rows={order_types.map(({ order_type, total, orders }) => ({ id: order_type, label: typeLabel(order_type), amount: total, detail: detail(orders) }))} />
         </section>
         {lostOrders}
+        {refundPart}
       </div>
     </>
   );
@@ -224,12 +264,17 @@ function Total({ shown: { range, report }, period, previous, itemsPerOrder }: { 
           <div>
             <h2 className="text-[15px] font-semibold text-white/75">Pendapatan</h2>
             <p data-testid="total-revenue" className="call-name digits mt-2 text-[clamp(2.75rem,6vw,4.5rem)]">
-              <CountUp value={now.total_revenue} format={rupiah} />
+              <CountUp value={netOf(now)} format={rupiah} />
             </p>
             <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-white/75">
-              <Delta now={now.total_revenue} before={before?.total_revenue} />
-              {before && (before.total_revenue > 0 ? `dibanding ${daysIn(range)} hari sebelumnya (${rupiah(before.total_revenue)})` : `Tidak ada penjualan di ${daysIn(range)} hari sebelumnya.`)}
+              {netOf(before) > 0 && <Delta now={netOf(now)} before={netOf(before)} />}
+              {before && (before.total_revenue > 0 ? `dibanding ${daysIn(range)} hari sebelumnya (${rupiah(netOf(before))})` : `Tidak ada penjualan di ${daysIn(range)} hari sebelumnya.`)}
             </p>
+            {now.total_refund > 0 && (
+              <p className="digits mt-2 text-sm">
+                Penjualan {rupiah(now.total_revenue)} dikurangi refund {rupiah(now.total_refund)}.
+              </p>
+            )}
             <p className="mt-2 text-sm text-white/75">Belum dikurangi modal bahan dan pengeluaran lain.</p>
           </div>
           <dl className="flex flex-wrap gap-x-8 gap-y-5">
@@ -260,6 +305,7 @@ function Total({ shown: { range, report }, period, previous, itemsPerOrder }: { 
         {hasSales ? (
           <div className="pb-4 sm:px-3">
             <RevenueChart data={toBuckets(range, period, report.series)} previous={period === 'daily' && previous ? toBuckets(previous.range, 'daily', previous.report.series) : undefined} />
+            {now.total_refund > 0 && <p className="px-5 pt-2 text-sm text-white/75">Grafik ini penjualan sebelum dikurangi refund.</p>}
             {period === 'daily' && previous && (
               <p className="flex gap-5 px-5 pt-2 text-sm text-white/75">
                 <span className="flex items-center gap-2">
@@ -273,7 +319,7 @@ function Total({ shown: { range, report }, period, previous, itemsPerOrder }: { 
           </div>
         ) : (
           <div className="px-5 pb-12 pt-6 text-center sm:px-7">
-            <p className="text-lg font-bold">Belum ada data pada periode ini.</p>
+            <p className="text-lg font-bold">{now.total_refund > 0 ? 'Tidak ada penjualan pada periode ini, hanya refund.' : 'Belum ada data pada periode ini.'}</p>
             <p className="mt-1 text-white/75">Coba rentang yang lebih panjang. Pesanan yang sudah dibayar akan muncul di sini.</p>
           </div>
         )}
@@ -297,7 +343,7 @@ export default function Revenue({ range, period }: { range: DateRange; period: R
 
   return (
     <>
-      <ReportTop note="Dihitung dari pesanan yang sudah dibayar." type="transactions" range={range}>
+      <ReportTop note="Penjualan dihitung di hari pesanannya dibayar, refund di hari uangnya dikembalikan." type="transactions" range={range}>
         <Link to={`/admin/transaksi?from=${range.from}&to=${range.to}`} className={reportButton}>
           <Icon name="receipt_long" />
           Lihat transaksi
@@ -310,7 +356,7 @@ export default function Revenue({ range, period }: { range: DateRange; period: R
         {(report) => <SalesDetails report={report} />}
       </ReportPart>
       {isAllBranches && <PerBranch range={shown?.range ?? range} branches={branches} />}
-      {!current.isError && shown && shown.report.summary.total_orders > 0 && <Breakdown buckets={toBuckets(shown.range, period, shown.report.series)} period={period} />}
+      {!current.isError && shown && (shown.report.summary.total_orders > 0 || shown.report.summary.total_refund > 0) && <Breakdown buckets={toBuckets(shown.range, period, shown.report.series)} period={period} />}
     </>
   );
 }

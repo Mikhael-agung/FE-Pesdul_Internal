@@ -6,7 +6,7 @@ const todayText = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia
 const at = (time: string) => `${todayText()}T${time}:00+07:00`;
 const row = (extra: object = {}) => ({
     code: 'PSD-261226-0007', transacted_at: at('12:01'), customer_name: 'Budi', branch: { code: '01', name: 'Pusat' }, order_type: 'dine_in', table_number: '5',
-    status: 'picked_up', payment_method: 'cashier', cashier_payment: 'cash', cashier_name: 'Sari', is_offline: false, total: 45000, ...extra,
+    status: 'picked_up', payment_method: 'cashier', cashier_payment: 'cash', cashier_name: 'Sari', is_offline: false, total: 45000, refunded_total: 0, ...extra,
 });
 const rows = [
     row(),
@@ -17,7 +17,8 @@ const rows = [
 ];
 const detail = (extra: object = {}) => ({
     ...row(), company_name: 'Pesdul', branch: { code: '01', name: 'Pusat', address: 'Jl. Contoh 1' }, created_at: at('11:55'), paid_at: '2026-12-23T12:30:00+07:00', scanned_at: at('12:01'), done_at: at('12:15'), picked_up_at: null,
-    items: [{ name: 'Soto', qty: 2, unit_price: 20000, spice_level: 2, note: 'tanpa seledri', addons: [{ group_name: 'Tambahan', name: 'Telur', price: 2500 }], subtotal: 45000 }], ...extra,
+    can_restock: false, refunds: [],
+    items: [{ id: 11, refunded_qty: 0, name: 'Soto', qty: 2, unit_price: 20000, spice_level: 2, note: 'tanpa seledri', addons: [{ group_name: 'Tambahan', name: 'Telur', price: 2500 }], subtotal: 45000 }], ...extra,
 });
 
 /** Mencatat isian yang dikirim tiap permintaan daftar. */
@@ -35,7 +36,7 @@ const transactions = (page: Page) => page.getByTestId('transaction');
 test('admin: riwayat hari ini, ringkasan, dan cara bayar yang jelas', async ({ page }) => {
     await seed(page, 'admin');
     const queries = await serve(page);
-    await page.route(`${API}/internal/reports/revenue**`, (route) => route.fulfill(ok({ summary: { total_revenue: 0, total_orders: 0 }, series: [] })));
+    await page.route(`${API}/internal/reports/revenue**`, (route) => route.fulfill(ok({ summary: { total_revenue: 0, total_refund: 0, total_orders: 0 }, series: [] })));
     await page.goto('/admin');
     await page.getByRole('link', { name: 'Transaksi', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Transaksi' })).toBeVisible();

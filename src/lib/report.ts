@@ -2,7 +2,7 @@ import type { RevenuePeriod, RevenueReport } from './types';
 
 /** Tanggal "YYYY-MM-DD", dua ujungnya ikut dihitung. */
 export type DateRange = { from: string; to: string };
-export type Bucket = { key: string; label: string; title: string; revenue: number; orders: number };
+export type Bucket = { key: string; label: string; title: string; revenue: number; refund: number; orders: number };
 type Point = RevenueReport['series'][number];
 
 export const MAX_DAYS = 366;
@@ -44,7 +44,7 @@ export const rangeLabel = ({ from, to }: DateRange) => {
 
 const eachDay = (range: DateRange) => Array.from({ length: daysIn(range) }, (_unused, index) => addDays(range.from, index));
 
-const BUCKET: Record<RevenuePeriod, (dateText: string) => Omit<Bucket, 'revenue' | 'orders'>> = {
+const BUCKET: Record<RevenuePeriod, (dateText: string) => Omit<Bucket, 'revenue' | 'refund' | 'orders'>> = {
   daily: (dateText) => ({ key: dateText, label: format(dateText, { day: 'numeric', month: 'short' }), title: format(dateText, { weekday: 'long', day: 'numeric', month: 'short' }) }),
   weekly: (dateText) => {
     const start = mondayOf(dateText);
@@ -59,8 +59,9 @@ export function toBuckets(range: DateRange, period: RevenuePeriod, daily: Point[
   const buckets = new Map<string, Bucket>();
   for (const day of eachDay(range)) {
     const info = BUCKET[period](day);
-    const bucket = buckets.get(info.key) ?? { ...info, revenue: 0, orders: 0 };
+    const bucket = buckets.get(info.key) ?? { ...info, revenue: 0, refund: 0, orders: 0 };
     bucket.revenue += byDay.get(day)?.revenue ?? 0;
+    bucket.refund += byDay.get(day)?.refund ?? 0;
     bucket.orders += byDay.get(day)?.orders ?? 0;
     buckets.set(info.key, bucket);
   }

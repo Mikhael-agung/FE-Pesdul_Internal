@@ -6,13 +6,14 @@ const daysAgo = (days: number) => new Date(Date.parse(`${todayText()}T00:00:00Z`
 const DATES = { from: '2026-12-01', to: '2026-12-20' };
 const DATES_QUERY = 'from=2026-12-01&to=2026-12-20';
 
-const revenue = { summary: { total_revenue: 1_000_000, total_orders: 40 }, series: [{ label: '2026-12-12', revenue: 1_000_000, orders: 40 }] };
+const revenue = { summary: { total_revenue: 1_000_000, total_refund: 0, total_orders: 40 }, series: [{ label: '2026-12-12', revenue: 1_000_000, refund: 0, orders: 40 }] };
 const sales = {
     summary: { total_sales: 1_000_000, total_orders: 40, average_order: 25_000, items_per_order: 2.4 },
     closed: { created: 50, cancelled: 2, expired: 8 },
     payments: [{ payment: 'app', total: 500_000, orders: 18 }, { payment: 'cash', total: 125_000, orders: 6 }, { payment: 'qris', total: 325_000, orders: 14 }, { payment: 'unrecorded', total: 50_000, orders: 2 }],
     order_types: [{ order_type: 'dine_in', total: 700_000, orders: 26 }, { order_type: 'takeaway', total: 300_000, orders: 14 }],
     hours: [{ hour: 10, total: 100_000, orders: 4 }, { hour: 12, total: 400_000, orders: 22 }, { hour: 15, total: 500_000, orders: 14 }],
+    refunds: { total: 0, count: 0, methods: [] },
 };
 const menus = {
     total_sales: 1_000_000,
@@ -98,6 +99,67 @@ test('pendapatan: penjelasan "tidak tercatat" hanya muncul kalau memang ada', as
     await expect(page.getByText('sebelum kasir bisa mencatat')).toHaveCount(0);
 });
 
+test('refund: pendapatan bersih, rincian harian, dan lewat apa uangnya kembali', async ({ page }) => {
+    await seed(page, 'admin');
+    await serve(page, {
+        revenue: { summary: { total_revenue: 1_000_000, total_refund: 50_000, total_orders: 40 }, series: [{ label: '2026-12-12', revenue: 1_000_000, refund: 20_000, orders: 40 }, { label: '2026-12-19', revenue: 0, refund: 30_000, orders: 0 }] },
+        sales: { ...sales, refunds: { total: 50_000, count: 3, methods: [{ method: 'cash', total: 20_000, count: 1 }, { method: 'transfer', total: 30_000, count: 2 }] } },
+    });
+    await page.goto(`/admin?${DATES_QUERY}`);
+    const total = region(page, 'Pendapatan');
+    await expect(total.getByTestId('total-revenue')).toHaveText('Rp 950.000');
+    await expect(total).toContainText('Penjualan Rp 1.000.000 dikurangi refund Rp 50.000');
+    await expect(total).toContainText('Grafik ini penjualan sebelum dikurangi refund.');
+    // Rata-rata per pesanan tetap dari penjualannya.
+    await expect(total.getByRole('definition').filter({ hasText: 'Rp 25.000' })).toBeVisible();
+
+    await expect(region(page, 'Refund')).toContainText('3 refund');
+    await expect(region(page, 'Refund').getByTestId('share-row')).toHaveText([/Transfer.*Rp 30\.000.*60%.*2 refund/, /Tunai.*Rp 20\.000.*40%.*1 refund/]);
+
+    // Refund di hari tanpa penjualan membuat hari itu minus.
+    await page.getByRole('button', { name: /Tampilkan semua/ }).last().click();
+    const rows = region(page, 'Rincian harian').getByTestId('revenue-row');
+    await expect(rows.filter({ hasText: '19 Des' })).toContainText(/-Rp 30\.000.*Refund Rp 30\.000/);
+    await expect(rows.filter({ hasText: '12 Des' })).toContainText(/Rp 980\.000.*Refund Rp 20\.000/);
+    await expect(rows.filter({ hasText: '15 Des' })).not.toContainText('Refund');
+});
+
+test('refund: periode yang isinya hanya refund tetap terbaca', async ({ page }) => {
+    await seed(page, 'admin');
+    await serve(page, {
+        revenue: { summary: { total_revenue: 0, total_refund: 20_000, total_orders: 0 }, series: [{ label: '2026-12-20', revenue: 0, refund: 20_000, orders: 0 }] },
+        sales: { summary: { total_sales: 0, total_orders: 0, average_order: 0, items_per_order: 0 }, closed: { created: 0, cancelled: 0, expired: 0 }, payments: [], order_types: [], hours: [], refunds: { total: 20_000, count: 1, methods: [{ method: 'cash', total: 20_000, count: 1 }] } },
+    });
+    await page.goto(`/admin?${DATES_QUERY}`);
+    await expect(page.getByTestId('total-revenue')).toHaveText('-Rp 20.000');
+    await expect(page.getByText('Tidak ada penjualan pada periode ini, hanya refund.')).toBeVisible();
+    await expect(page.getByText('Belum ada data pada periode ini.')).toHaveCount(0);
+    await expect(region(page, 'Refund')).toContainText('Tunai');
+    await expect(region(page, 'Rincian harian').getByTestId('revenue-row').first()).toContainText('-Rp 20.000');
+});
+
+test('tanpa refund, tidak ada bagian refund', async ({ page }) => {
+    await seed(page, 'admin');
+    await serve(page);
+    await page.goto(`/admin?${DATES_QUERY}`);
+    await expect(region(page, 'Cara bayar')).toBeVisible();
+    await expect(region(page, 'Rincian harian')).toBeVisible();
+    await expect(region(page, 'Refund')).toHaveCount(0);
+    await expect(page.getByText('dikurangi refund')).toHaveCount(0);
+});
+
+test('Super Admin: pendapatan per cabang sudah dikurangi refund', async ({ page }) => {
+    await seed(page, 'super_admin');
+    await page.route(`${API}/internal/branches`, (route) => route.fulfill(ok(branches)));
+    const report = (total_revenue: number, total_refund: number) => ok({ summary: { total_revenue, total_refund, total_orders: 10 }, series: [{ label: '2026-12-12', revenue: total_revenue, refund: total_refund, orders: 10 }] });
+    await serve(page, { revenue: (route: Route) => route.fulfill({ '01': report(300_000, 0), '02': report(400_000, 150_000) }[route.request().headers()['x-branch']] ?? report(700_000, 150_000)) });
+    await page.goto(`/admin?${DATES_QUERY}`);
+    await expect(page.getByTestId('total-revenue')).toHaveText('Rp 550.000');
+    // Yang bersihnya lebih besar lebih dulu.
+    await expect(page.getByTestId('branch-revenue')).toHaveText([/Pusat.*Rp 300\.000/, /Dago.*Rp 250\.000.*Refund Rp 150\.000/]);
+    await expect(region(page, 'Pendapatan per cabang')).toContainText(/Semua cabang.*Rp 550\.000/);
+});
+
 test('pendapatan: satu bagian gagal, bagian lain tetap tampil', async ({ page }) => {
     await seed(page, 'admin');
     let isUp = false;
@@ -124,8 +186,8 @@ test('pendapatan: total gagal, rincian lain tetap tampil', async ({ page }) => {
 test('pendapatan: tanpa penjualan, pesanan yang tidak jadi tetap terlihat', async ({ page }) => {
     await seed(page, 'admin');
     await serve(page, {
-        revenue: { summary: { total_revenue: 0, total_orders: 0 }, series: [] },
-        sales: { summary: { total_sales: 0, total_orders: 0, average_order: 0, items_per_order: 0 }, closed: { created: 3, cancelled: 0, expired: 3 }, payments: [], order_types: [], hours: [] },
+        revenue: { summary: { total_revenue: 0, total_refund: 0, total_orders: 0 }, series: [] },
+        sales: { summary: { total_sales: 0, total_orders: 0, average_order: 0, items_per_order: 0 }, closed: { created: 3, cancelled: 0, expired: 3 }, payments: [], order_types: [], hours: [], refunds: { total: 0, count: 0, methods: [] } },
     });
     await page.goto('/admin');
     await expect(page.getByText('Belum ada data pada periode ini.')).toBeVisible();
@@ -243,7 +305,7 @@ test('menu: urut jumlah atau penjualan, bagiannya, kategori, dan add-on', async 
     const rows = page.getByTestId('menu-row');
     await expect(rows).toHaveText([/Es Teh.*60%.*60.*Rp 300\.000/, /Nasi Goreng.*30%.*30.*Rp 600\.000/, /Kerupuk.*10%.*10.*Rp 100\.000/]);
     await expect(page.getByRole('row', { name: /Semua menu/ })).toContainText(/100.*Rp 1\.000\.000/);
-    await expect(page.getByText('Penjualan menu sudah termasuk add-on-nya.')).toBeVisible();
+    await expect(page.getByText('Penjualan menu sudah termasuk add-on-nya dan belum dikurangi refund.')).toBeVisible();
 
     await page.getByRole('button', { name: 'Penjualan', exact: true }).click();
     await expect(rows).toHaveText([/Nasi Goreng.*60%/, /Es Teh.*30%/, /Kerupuk.*10%/]);

@@ -1,7 +1,7 @@
-import type { CashierPayment, ExportType, OrderStatus, OrderType, PaymentGroup, PaymentMethod, StaffRole } from './types';
+import type { CashierPayment, ExportType, OrderStatus, OrderType, PaymentGroup, PaymentMethod, RefundMethod, StaffRole } from './types';
 
 const rupiahFormat = new Intl.NumberFormat('id-ID');
-export const rupiah = (amount: number) => `Rp ${rupiahFormat.format(amount)}`;
+export const rupiah = (amount: number) => `${amount < 0 ? '-' : ''}Rp ${rupiahFormat.format(Math.abs(amount))}`;
 export const count = (amount: number) => rupiahFormat.format(amount);
 
 const percentFormat = new Intl.NumberFormat('id-ID', { style: 'percent', maximumFractionDigits: 1 });
@@ -15,6 +15,7 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   cooking: 'Dimasak',
   done: 'Selesai',
   picked_up: 'Diambil',
+  refunded: 'Direfund',
   expired: 'Kedaluwarsa',
   cancelled: 'Dibatalkan',
 };
@@ -23,6 +24,8 @@ const UNPAID: OrderStatus[] = ['pending_payment', 'expired', 'cancelled'];
 export const isPaid = (status: OrderStatus) => !UNPAID.includes(status);
 
 export const CASHIER_PAYMENT_LABEL: Record<CashierPayment, string> = { cash: 'Tunai', qris: 'QRIS kasir', card: 'Kartu' };
+
+export const REFUND_METHOD_LABEL: Record<RefundMethod, string> = { cash: 'Tunai', transfer: 'Transfer', card: 'Kartu' };
 
 export const PAYMENT_GROUP_LABEL: Record<PaymentGroup, string> = { app: 'Lewat aplikasi', ...CASHIER_PAYMENT_LABEL, unrecorded: 'Kasir, tidak tercatat' };
 
@@ -57,6 +60,7 @@ export const ACTION_LABEL: Record<string, string> = {
   offline_order: 'Pesanan mode darurat',
   complete: 'Pesanan selesai',
   pickup: 'Pesanan diambil',
+  refund: 'Refund',
   update_stock: 'Ubah stok',
   update_menu: 'Ubah menu',
   update_menu_availability: 'Ubah menu dijual',

@@ -153,7 +153,7 @@ test('Super Admin: meja, antrean, dan pendapatan dipecah per cabang', async ({ p
     await page.route(`${API}/internal/waitlist`, (route) => route.fulfill(ok(code(route) === '02' ? [{ id: 'w', number: 4, party_size: 2, status: 'waiting', table_number: null, call_expires_at: null, customer_name: 'Sari', created_at: new Date().toISOString() }] : [])));
     await page.route(`${API}/internal/reports/revenue**`, (route) => {
         const total = { '01': 30000, '02': 50000 }[code(route) ?? ''] ?? 80000;
-        return route.fulfill(ok({ summary: { total_revenue: total, total_orders: 1 }, series: [] }));
+        return route.fulfill(ok({ summary: { total_revenue: total, total_refund: 0, total_orders: 1 }, series: [] }));
     });
 
     await page.goto('/admin/meja');

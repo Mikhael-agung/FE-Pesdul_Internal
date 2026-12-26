@@ -91,6 +91,9 @@ const CODE_MESSAGE: Record<string, string> = {
   ORDER_NOT_EDITABLE: 'Isi pesanan ini sudah tidak bisa diganti.',
 };
 
+/** Permintaannya bisa saja sudah diproses server, hanya jawabannya yang tidak sampai. */
+export const isUnanswered = (error: unknown) => axios.isAxiosError(error) && !error.response;
+
 /** Alasan per isian bila ada, selain itu pesan umumnya. */
 export const detailedError = (error: unknown) => Object.values(parseError(error).errors ?? {}).flat().join(' ') || friendlyError(error);
 

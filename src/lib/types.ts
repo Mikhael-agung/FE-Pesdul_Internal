@@ -1,8 +1,10 @@
 export type OrderType = 'dine_in' | 'takeaway';
-export type OrderStatus = 'pending_payment' | 'paid' | 'cooking' | 'done' | 'picked_up' | 'expired' | 'cancelled';
+export type OrderStatus = 'pending_payment' | 'paid' | 'cooking' | 'done' | 'picked_up' | 'refunded' | 'expired' | 'cancelled';
 export type PaymentMethod = 'cashier' | 'qris' | 'va';
 /** Cara uang diterima di kasir. `qris` di sini QRIS milik toko, bukan QRIS aplikasi. */
 export type CashierPayment = 'cash' | 'qris' | 'card';
+/** Cara uang dikembalikan ke pelanggan. */
+export type RefundMethod = 'cash' | 'transfer' | 'card';
 export type StaffRole = 'kasir' | 'dapur' | 'admin' | 'super_admin';
 
 export type Company = { name: string; tagline?: string | null; slug: string; logo_url: string | null; primary_color: string | null };
@@ -53,6 +55,8 @@ export type OrderItem = Omit<KitchenItem, 'addons'> & {
     /** Dua field ini hanya ada untuk pesanan kasir yang belum dibayar. */
     stock_remaining?: number;
     available?: boolean;
+    /** Hanya ada di rincian pesanan. */
+    refunded_qty?: number;
 };
 
 export type StaffOrderSummary = {
@@ -92,6 +96,20 @@ export type Transaction = {
     cashier_name: string | null;
     is_offline: boolean;
     total: number;
+    refunded_total: number;
+};
+
+export type Refund = {
+    /** Nomor dari perangkat yang mengirimnya, supaya kiriman ulang bisa dikenali. */
+    request_id: string;
+    refunded_at: string;
+    amount: number;
+    method: RefundMethod;
+    reason: string;
+    is_restocked: boolean;
+    staff_name: string;
+    approver_name: string;
+    items: { name: string; qty: number; amount: number }[];
 };
 
 export type TransactionDetail = Transaction & {
@@ -102,7 +120,9 @@ export type TransactionDetail = Transaction & {
     scanned_at: string | null;
     done_at: string | null;
     picked_up_at: string | null;
-    items: (Pick<OrderItem, 'name' | 'qty' | 'unit_price' | 'spice_level' | 'note' | 'subtotal'> & { addons: Omit<OrderAddon, 'addon_id'>[] })[];
+    can_restock: boolean;
+    items: (Pick<OrderItem, 'name' | 'qty' | 'unit_price' | 'spice_level' | 'note' | 'subtotal'> & { id: number; refunded_qty: number; addons: Omit<OrderAddon, 'addon_id'>[] })[];
+    refunds: Refund[];
 };
 
 export type KitchenCard = {
@@ -152,9 +172,10 @@ export type LowStock = { date: string; threshold: number; needs_stock: boolean; 
 export type StockRow = { menu_id: number; name: string; stock: number; sold: number; held: number; remaining: number };
 
 export type RevenuePeriod = 'daily' | 'weekly' | 'monthly';
+/** `revenue` belum dikurangi `refund`. Refund dihitung di hari uangnya keluar, bukan di hari pesanannya. */
 export type RevenueReport = {
-    summary: { total_revenue: number; total_orders: number };
-    series: { label: string; revenue: number; orders: number }[];
+    summary: { total_revenue: number; total_refund: number; total_orders: number };
+    series: { label: string; revenue: number; refund: number; orders: number }[];
 };
 
 /** Asal uangnya: aplikasi, atau cara bayar di kasir. `unrecorded`: dibayar di kasir sebelum cara bayarnya dicatat. */
@@ -166,6 +187,7 @@ export type SalesReport = {
     payments: { payment: PaymentGroup; total: number; orders: number }[];
     order_types: { order_type: OrderType; total: number; orders: number }[];
     hours: { hour: number; total: number; orders: number }[];
+    refunds: { total: number; count: number; methods: { method: RefundMethod; total: number; count: number }[] };
 };
 /** `sales` menu sudah termasuk add-on-nya, jadi `addons` tidak boleh ditambahkan lagi. */
 export type MenuReport = {

@@ -106,7 +106,7 @@ export default function ReportMenus({ range }: { range: DateRange }) {
     const query = useReport<MenuReport>('menus', range);
     return (
         <>
-            <ReportTop note="Penjualan menu sudah termasuk add-on-nya." type="menus" range={range} />
+            <ReportTop note="Penjualan menu sudah termasuk add-on-nya dan belum dikurangi refund." type="menus" range={range} />
             <ReportPart query={query} failed="Penjualan menu gagal dimuat.">
                 {(report) =>
                     report.menus.length === 0 ? (

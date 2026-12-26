@@ -102,7 +102,7 @@ test('admin: stok minimal terjual + ditahan', async ({ page }) => {
 
 test('admin: laporan kosong menampilkan pesan', async ({ page }) => {
     await seed(page, 'admin');
-    await page.route(`${API}/internal/reports/revenue**`, (route) => route.fulfill(ok({ summary: { total_revenue: 0, total_orders: 0 }, series: [] })));
+    await page.route(`${API}/internal/reports/revenue**`, (route) => route.fulfill(ok({ summary: { total_revenue: 0, total_refund: 0, total_orders: 0 }, series: [] })));
     await page.goto('/admin');
     await expect(page.getByText('Belum ada data pada periode ini.')).toBeVisible();
 });
@@ -117,7 +117,7 @@ test('admin: laporan mengisi hari kosong dan membandingkan periode sebelumnya', 
         const isCurrent = to === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
         const revenue = isCurrent ? 150_000 : 100_000;
         // BE hanya mengirim hari yang ada penjualannya.
-        return route.fulfill(ok({ summary: { total_revenue: revenue, total_orders: 2 }, series: [{ label: to, revenue, orders: 2 }] }));
+        return route.fulfill(ok({ summary: { total_revenue: revenue, total_refund: 0, total_orders: 2 }, series: [{ label: to, revenue, refund: 0, orders: 2 }] }));
     });
     await page.goto('/admin');
     await page.getByRole('button', { name: '7 hari' }).click();
