@@ -16,6 +16,7 @@ import Reports from './pages/admin/Reports';
 import Stock from './pages/admin/Stock';
 import Menus from './pages/admin/Menus';
 import Addons from './pages/admin/Addons';
+import Promos from './pages/admin/Promos';
 import Employees from './pages/admin/Employees';
 import Logs from './pages/admin/Logs';
 import Branches from './pages/admin/Branches';
@@ -104,6 +105,7 @@ export default function App() {
           <Route path="/admin/akun" element={<Account />} />
           <Route element={<RequireRole roles={['super_admin']} />}>
             <Route path="/admin/cabang" element={<Branches />} />
+            <Route path="/admin/promo" element={<Promos />} />
             <Route path="/admin/usaha" element={<CompanyProfile />} />
           </Route>
         </Route>

@@ -43,6 +43,7 @@ const groups: { title: string; ownerOnly?: boolean; items: NavItem[] }[] = [
         ownerOnly: true,
         items: [
             { to: '/admin/cabang', icon: 'storefront', label: 'Cabang' },
+            { to: '/admin/promo', icon: 'campaign', label: 'Promo' },
             { to: '/admin/usaha', icon: 'palette', label: 'Profil Usaha' },
         ],
     },

@@ -149,6 +149,17 @@ export type CashierMenu = {
     image_url?: string;
 };
 
+/** Banner di halaman menu pelanggan. Tanggal "YYYY-MM-DD", null berarti tanpa batas. */
+export type Promo = {
+    id: number;
+    title: string;
+    image_url: string;
+    menu_id: number | null;
+    starts_on: string | null;
+    ends_on: string | null;
+    is_active: boolean;
+};
+
 export type AdminMenu = {
     id: number;
     name: string;

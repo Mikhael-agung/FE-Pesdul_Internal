@@ -67,6 +67,7 @@ export const ACTION_LABEL: Record<string, string> = {
   update_addon_group: 'Ubah grup add-on',
   update_addon_availability: 'Ubah add-on dijual',
   update_category: 'Ubah kategori',
+  update_promo: 'Ubah promo',
   update_dine_in_full: 'Ubah penanda penuh',
   close_ordering: 'Tutup pesanan',
   open_ordering: 'Buka pesanan',

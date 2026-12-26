@@ -9,6 +9,7 @@ type Contents = { total: number; items: Item[] };
 const FIELD_LABEL: Record<string, string> = {
     name: 'Nama', tagline: 'Tagline', slug: 'Alamat usaha', logo_path: 'Logo', primary_color: 'Warna',
     price: 'Harga', description: 'Deskripsi', category_id: 'Kategori', photo: 'Foto', has_spice_level: 'Level pedas',
+    title: 'Judul', image_path: 'Gambar', menu_id: 'Menu yang dibuka', starts_on: 'Tanggal mulai', ends_on: 'Tanggal selesai',
     address: 'Alamat', code: 'Kode', number: 'Nomor meja', order_type: 'Jenis pesanan', is_active: 'Status', role: 'Peran',
     device: 'Perangkat', enabled: 'Penanda penuh', mode: 'Nomor meja', threshold: 'Batas',
 };
@@ -71,6 +72,7 @@ const SENTENCES: Record<string, (detail: any) => string[]> = {
     update_addon_availability: availability,
     update_addon_group: (group) => [`Grup ${group.name} ${CHANGE[group.change]}`],
     update_category: (category) => [category.change === 'rename' ? `Kategori ${category.from} jadi ${category.to}` : `Kategori ${category.name} ${CHANGE[category.change]}`],
+    update_promo: ({ change, title, fields: changed }) => [change === 'reorder' ? 'Urutan promo diubah' : changed ? `${title}: ubah ${fieldList(changed)}` : `Promo ${title} ${CHANGE[change]}`],
     update_company: (company) => [`Yang diubah: ${fieldList(company.fields)}`],
     transfer_employee: (move) => [`${move.name} pindah dari ${move.from} ke ${move.to}`, `Kode ${move.old_code} jadi ${move.new_code}`],
     call_waitlist: ({ table }) => [`Dipanggil ke meja ${table}`],
