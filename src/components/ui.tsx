@@ -12,6 +12,9 @@ export const buttonGhost =
 export const inputClass =
     'h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 text-base sm:text-[15px] placeholder:text-outline focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary';
 
+/** Tombol tambah dan kurangi jumlah. */
+export const stepButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-40';
+
 export function Icon({ name, size }: { name: string; size?: number }) {
     return (
         <span className="icon" style={size ? { fontSize: size } : undefined} aria-hidden>

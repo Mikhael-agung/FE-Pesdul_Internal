@@ -3,10 +3,9 @@ import { menuPhoto, showDefaultPhoto } from '../lib/menuPhotos';
 import type { Draft } from '../lib/offline';
 import { estimateTotal, MAX_QTY, putLine, stockLeft, type Line } from '../lib/orderEdit';
 import type { CashierMenu, OrderType } from '../lib/types';
-import { Alert, buttonPrimary, Empty, Icon, inputClass } from './ui';
+import { Alert, buttonPrimary, Empty, Icon, inputClass, stepButton } from './ui';
 
 const ORDER_TYPES: OrderType[] = ['takeaway', 'dine_in'];
-const stepButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-40';
 
 function CartLine({ line, menu, lines, onChange }: { line: Line; menu: CashierMenu | undefined; lines: Line[]; onChange: (line: Line) => void }) {
     // Daftar menu bisa diperbarui selagi pesanan disusun: menunya bisa sudah tidak ada.

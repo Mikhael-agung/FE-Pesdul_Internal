@@ -10,6 +10,7 @@ import { addonText, rupiah, spiceLabel } from '../lib/format';
 import { useStaff } from '../auth/StaffAuth';
 import '../lib/scanner';
 import { Alert, buttonGhost, buttonPrimary, Icon, inputClass, TableBadge, TypeBadge } from '../components/ui';
+import { ChoiceTiles, type Choice } from '../components/ChoiceTiles';
 import { OrderTable } from '../components/OrderTable';
 import { PrintActions } from '../components/Printing';
 import { OrderCode } from '../components/Rail';
@@ -30,30 +31,11 @@ function stockLabel(item: OrderItem, items: OrderItem[]) {
     return ordered > remaining ? `Tidak cukup, sisa ${remaining}` : 'Tidak dijual lagi';
 }
 
-const CASHIER_PAYMENTS: { id: CashierPayment; label: string }[] = [
+const CASHIER_PAYMENTS: Choice<CashierPayment>[] = [
     { id: 'cash', label: 'Tunai' },
     { id: 'qris', label: 'QRIS' },
     { id: 'card', label: 'Kartu' },
 ];
-
-/** Tidak ada yang terpilih dari awal: pilihan bawaan membuat kasir lupa menggantinya. */
-function PaymentChoice({ value, onChange }: { value: CashierPayment | null; onChange: (payment: CashierPayment) => void }) {
-    return (
-        <div className="flex flex-col gap-2">
-            <p id="cashier-payment" className="font-bold">
-                Uang diterima lewat apa?
-            </p>
-            <div role="radiogroup" aria-labelledby="cashier-payment" className="grid grid-cols-3 gap-2">
-                {CASHIER_PAYMENTS.map(({ id, label }) => (
-                    <label key={id} className={`flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-lg px-1 font-bold ${value === id ? 'bg-secondary-fixed ring-2 ring-primary' : 'bg-surface-container-low'}`}>
-                        <input type="radio" name="cashier-payment" checked={value === id} onChange={() => onChange(id)} className="h-5 w-5 shrink-0 accent-primary" />
-                        {label}
-                    </label>
-                ))}
-            </div>
-        </div>
-    );
-}
 
 /** I-03: lookup (pratinjau) -> konfirmasi scan. Lookup tidak mengubah status. */
 export default function Scan() {
@@ -295,7 +277,7 @@ export default function Scan() {
                                 <p className="text-xs text-on-surface-variant">Bayar di kasir. Terima pembayaran:</p>
                                 <p className="font-headline text-2xl font-extrabold">{rupiah(preview.amount_due ?? preview.total)}</p>
                             </div>
-                            <PaymentChoice value={cashierPayment} onChange={setCashierPayment} />
+                            <ChoiceTiles question="Uang diterima lewat apa?" options={CASHIER_PAYMENTS} value={cashierPayment} onChange={setCashierPayment} />
                             {isPaymentMissing && (
                                 <p id="payment-hint" className="text-sm text-on-surface-variant">
                                     Pilih Tunai, QRIS, atau Kartu dulu, baru pesanan bisa dikirim ke dapur.
