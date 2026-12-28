@@ -84,7 +84,7 @@ test('satu tombol mengganti bahasa kedua halaman, dan pilihannya diingat', async
     await expect(page.getByRole('heading', { level: 1, name: 'Order at the table, the kitchen knows.' })).toBeVisible();
     await expect(page).toHaveTitle(/^Pesduls: orders/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page.getByText('The app itself is currently in Indonesian.')).toBeVisible();
+    await expect(page.getByText(/currently in Indonesian/)).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'See the real screens' }).getByRole('tab', { name: 'Kitchen' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Try the simulation' }).first().click();
@@ -95,8 +95,9 @@ test('satu tombol mengganti bahasa kedua halaman, dan pilihannya diingat', async
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: /Order at the table/ })).toBeVisible();
     await page.getByRole('link', { name: 'Register your business' }).first().click();
-    // Halaman daftar masih berbahasa Indonesia, jadi penanda bahasanya harus kembali.
-    await expect(page.locator('html')).toHaveAttribute('lang', 'id');
+    // Halaman daftar ikut bahasa yang dipilih di halaman depan.
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await page.goto('/');
     await page.getByRole('button', { name: 'Ganti ke Bahasa Indonesia' }).click();
     await expect(page.getByRole('heading', { level: 1, name: HEADLINE })).toBeVisible();

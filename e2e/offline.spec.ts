@@ -126,6 +126,9 @@ test('HP: cari, kategori, kartu menu, lalu keranjang', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await goDown(page);
     expect(await fits(emergency(page))).toBe(true);
+    await page.getByRole('button', { name: 'Switch to English' }).click();
+    expect(await fits(page.getByRole('heading', { name: 'Emergency mode' }))).toBe(true);
+    await page.getByRole('button', { name: 'Switch to Indonesian' }).click();
     await expect(card(page, 'Nasi Goreng')).toContainText('Rp 20.000');
     await expect(card(page, 'Nasi Goreng')).toContainText('Sisa 2');
     const chips = page.getByRole('group', { name: 'Kategori' });
