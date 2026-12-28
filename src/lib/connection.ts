@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { text } from './language';
 
 /** Berapa kali berturut-turut server tidak menjawab. Satu kegagalan bisa sekadar sinyal tersendat, jadi baru dianggap putus pada yang kedua. */
 const DOWN_AFTER = 2;
@@ -39,4 +40,4 @@ export const useIsDown = () => useFailures() >= DOWN_AFTER;
 export const useIsConnected = () => useSyncExternalStore(subscribe, () => hasAnswered && failures === 0);
 
 /** Login butuh server, jadi kasir yang keluar sekarang terkunci di luar. */
-export const LOCKED_OUT_TEXT = 'Server tidak bisa dihubungi. Kalau keluar sekarang, kamu baru bisa masuk lagi setelah server tersambung.';
+export const lockedOutText = () => text.connection.lockedOut;

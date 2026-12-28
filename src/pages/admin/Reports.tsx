@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { useSearchParams, type NavigateOptions } from 'react-router-dom';
 import { TICKET_MOVE } from '../../lib/motion';
-import { canLoad, isComplete, isTooLong, lastDays, lastMonths, lastWeeks, MAX_DAYS, PERIOD_LABEL, rangeLabel, readDate, today, type DateRange } from '../../lib/report';
+import { canLoad, isComplete, isTooLong, lastDays, lastMonths, lastWeeks, MAX_DAYS, periodLabels, rangeLabel, readDate, today, type DateRange } from '../../lib/report';
 import type { RevenuePeriod } from '../../lib/types';
 import { Segmented } from '../../components/ReportParts';
 import { Alert, Icon, inputClass } from '../../components/ui';
@@ -11,35 +11,36 @@ import ReportKitchen from './ReportKitchen';
 import ReportMenus from './ReportMenus';
 import ReportStocks from './ReportStocks';
 import Revenue from './Revenue';
+import { text } from '../../lib/language';
 
-const TABS = [
-    { id: 'pendapatan', label: 'Pendapatan' },
-    { id: 'menu', label: 'Menu' },
-    { id: 'dapur', label: 'Dapur' },
-    { id: 'stok', label: 'Stok' },
+const tabs = () => [
+    { id: 'pendapatan', label: text.reports.revenue },
+    { id: 'menu', label: text.common.menu },
+    { id: 'dapur', label: text.common.kitchen },
+    { id: 'stok', label: text.common.stock },
 ];
-const PRESETS: { id: string; label: string; period: RevenuePeriod; range: () => DateRange }[] = [
-    { id: '7d', label: '7 hari', period: 'daily', range: () => lastDays(7) },
-    { id: '30d', label: '30 hari', period: 'daily', range: () => lastDays(30) },
-    { id: '12w', label: '12 minggu', period: 'weekly', range: () => lastWeeks(12) },
-    { id: '12m', label: '12 bulan', period: 'monthly', range: () => lastMonths(12) },
+const presets = (): { id: string; label: string; period: RevenuePeriod; range: () => DateRange }[] => [
+    { id: '7d', label: text.reports.days(7), period: 'daily', range: () => lastDays(7) },
+    { id: '30d', label: text.reports.days(30), period: 'daily', range: () => lastDays(30) },
+    { id: '12w', label: text.reports.weeks(12), period: 'weekly', range: () => lastWeeks(12) },
+    { id: '12m', label: text.reports.months(12), period: 'monthly', range: () => lastMonths(12) },
 ];
-const CUSTOM = { id: 'custom', label: 'Pilih', name: 'Pilih tanggal' };
+const customOption = () => ({ id: 'custom', label: text.reports.custom, name: text.reports.chooseDates });
 
 function Tabs({ open, panelId, onOpen }: { open: string; panelId: string; onOpen: (id: string) => void }) {
     const move = (event: KeyboardEvent<HTMLDivElement>) => {
         // Dari tab yang difokus, bukan yang terbuka: alamat halaman menyusul sesaat setelah tombol panah ditekan.
-        const at = TABS.findIndex((option) => (event.target as HTMLElement).id === `${panelId}-${option.id}`);
-        const target = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: TABS.length - 1 }[event.key];
+        const at = tabs().findIndex((option) => (event.target as HTMLElement).id === `${panelId}-${option.id}`);
+        const target = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs().length - 1 }[event.key];
         if (target === undefined) return;
         event.preventDefault();
-        const next = TABS[(target + TABS.length) % TABS.length];
+        const next = tabs()[(target + tabs().length) % tabs().length];
         onOpen(next.id);
         document.getElementById(`${panelId}-${next.id}`)?.focus();
     };
     return (
-        <div role="tablist" aria-label="Bagian laporan" onKeyDown={move} className="flex border-b border-outline-variant">
-            {TABS.map(({ id, label }) => (
+        <div role="tablist" aria-label={text.reports.sections} onKeyDown={move} className="flex border-b border-outline-variant">
+            {tabs().map(({ id, label }) => (
                 <button
                     key={id}
                     id={`${panelId}-${id}`}
@@ -73,11 +74,11 @@ function DateFields({ range, onChange }: { range: DateRange; onChange: (range: D
     return (
         <>
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                Dari
+                {text.common.from}
                 <input type="date" value={draft.from} max={draft.to || today()} onChange={(event) => change({ ...draft, from: event.target.value })} className={`${inputClass} w-40`} />
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                Sampai
+                {text.common.to}
                 <input type="date" value={draft.to} min={draft.from || undefined} max={today()} onChange={(event) => change({ ...draft, to: event.target.value })} className={`${inputClass} w-40`} />
             </label>
         </>
@@ -99,30 +100,30 @@ export default function Reports() {
             return current;
         }, options);
 
-    const open = TABS.find((option) => option.id === params.get('tab'))?.id ?? TABS[0].id;
+    const open = tabs().find((option) => option.id === params.get('tab'))?.id ?? tabs()[0].id;
     const isCustom = params.has('from') || params.has('to');
-    const preset = PRESETS.find((option) => option.id === params.get('range')) ?? PRESETS[1];
+    const preset = presets().find((option) => option.id === params.get('range')) ?? presets()[1];
     const range = isCustom ? { from: readDate(params.get('from')), to: readDate(params.get('to')) } : preset.range();
     const group = params.get('group');
     const customPeriod = group === 'weekly' || group === 'monthly' ? group : 'daily';
 
-    const choose = (id: string) => (id === CUSTOM.id ? change({ ...preset.range(), range: null }) : change({ range: id, from: null, to: null, group: null }));
+    const choose = (id: string) => (id === customOption().id ? change({ ...preset.range(), range: null }) : change({ range: id, from: null, to: null, group: null }));
 
     return (
         <div className="flex flex-col gap-4">
             {/* Di HP tombol perbarui naik ke samping judul, supaya kelima pilihan rentang muat. */}
             <div className="flex flex-wrap items-end gap-x-2 gap-y-4">
                 <div className="mr-auto">
-                    <h1 className="call-name text-4xl">Laporan</h1>
+                    <h1 className="call-name text-4xl">{text.nav.reports}</h1>
                     {canLoad(range) && <p className="mt-1.5 text-[15px] text-on-surface-variant">{rangeLabel(range)}</p>}
                 </div>
                 <div className="flex max-sm:order-last max-sm:w-full">
-                    <Segmented label="Rentang laporan" options={[...PRESETS, CUSTOM]} value={isCustom ? CUSTOM.id : preset.id} onChange={choose} />
+                    <Segmented label={text.reports.range} options={[...presets(), customOption()]} value={isCustom ? customOption().id : preset.id} onChange={choose} />
                 </div>
                 <button
                     onClick={() => queryClient.invalidateQueries({ queryKey: ['reports'] })}
                     disabled={!canLoad(range)}
-                    aria-label="Perbarui laporan"
+                    aria-label={text.reports.refresh}
                     className="press flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-container hover:bg-surface-container-high disabled:opacity-50"
                 >
                     <Icon name="refresh" />
@@ -134,9 +135,9 @@ export default function Reports() {
                     <DateFields range={range} onChange={(next) => change(next, { replace: true })} />
                     {open === 'pendapatan' && (
                         <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                            Kelompokkan
+                            {text.reports.groupBy}
                             <select value={customPeriod} onChange={(event) => change({ group: event.target.value }, { replace: true })} className={`${inputClass} w-40`}>
-                                {Object.entries(PERIOD_LABEL).map(([id, label]) => (
+                                {Object.entries(periodLabels()).map(([id, label]) => (
                                     <option key={id} value={id}>
                                         {label}
                                     </option>
@@ -150,8 +151,8 @@ export default function Reports() {
             <Tabs open={open} panelId={panelId} onOpen={(id) => id !== open && change({ tab: id })} />
 
             <div role="tabpanel" id={panelId} aria-labelledby={`${panelId}-${open}`} className="flex flex-col gap-4">
-                {!isComplete(range) && <Alert>Isi tanggal awal dan akhir. Tanggal awal tidak boleh melewati tanggal akhir.</Alert>}
-                {isTooLong(range) && <Alert>Rentang paling panjang {MAX_DAYS} hari.</Alert>}
+                {!isComplete(range) && <Alert>{text.reports.invalidDates}</Alert>}
+                {isTooLong(range) && <Alert>{text.reports.tooLong(MAX_DAYS)}</Alert>}
                 {/* Hanya tab yang terbuka yang terpasang, jadi tab lain belum meminta datanya. */}
                 {canLoad(range) && open === 'pendapatan' && <Revenue range={range} period={isCustom ? customPeriod : preset.period} />}
                 {canLoad(range) && open === 'menu' && <ReportMenus range={range} />}

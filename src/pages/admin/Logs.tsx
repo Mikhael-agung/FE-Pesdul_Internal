@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useStaff } from "../../auth/StaffAuth";
 import { useBranches } from "../../hooks/useBranches";
 import { api } from "../../lib/api";
-import { ACTION_LABEL, dateTime, ROLE_LABEL } from "../../lib/format";
+import { actionLabels, dateTime, roleLabels } from "../../lib/format";
 import { detailLines, targetText } from "../../lib/logDetail";
 import type { ActivityLog, PageMeta, StaffRole } from "../../lib/types";
 import { Pager } from "../../components/Pager";
@@ -15,6 +15,7 @@ import {
     inputClass,
     Loading,
 } from "../../components/ui";
+import { text } from "../../lib/language";
 
 const VISIBLE_LINES = 5;
 
@@ -26,7 +27,7 @@ function DetailLines({ lines }: { lines: string[] }) {
         <>
             {paragraphs.slice(0, VISIBLE_LINES)}
             <details>
-                <summary className="cursor-pointer py-1 font-semibold text-on-surface">{lines.length - VISIBLE_LINES} lainnya</summary>
+                <summary className="cursor-pointer py-1 font-semibold text-on-surface">{text.log.more(lines.length - VISIBLE_LINES)}</summary>
                 {paragraphs.slice(VISIBLE_LINES)}
             </details>
         </>
@@ -80,30 +81,30 @@ export default function Logs() {
     return (
         <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="call-name text-4xl">Log Aktivitas</h1>
+                <h1 className="call-name text-4xl">{text.nav.activityLog}</h1>
                 <button onClick={() => logsQuery.refetch()} className={buttonGhost}>
                     <Icon name="refresh" />
-                    Perbarui
+                    {text.common.refresh}
                 </button>
             </div>
 
             <div className="flex flex-wrap items-end gap-3">
                 {canFilterBranch && (
                     <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                        Filter cabang
+                        {text.log.filterBranch}
                         <select value={branch ?? ""} onChange={(event) => setBranch(event.target.value || null)} className={`${inputClass} w-48`}>
-                            <option value="">Semua cabang</option>
+                            <option value="">{text.common.allBranches}</option>
                             {branches.map((option) => (
                                 <option key={option.id} value={option.code}>
                                     {option.name}
-                                    {!option.is_active && " (nonaktif)"}
+                                    {!option.is_active && ` ${text.common.inactiveNote}`}
                                 </option>
                             ))}
                         </select>
                     </label>
                 )}
                 <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                    Dari
+                    {text.common.from}
                     <input
                         type="date"
                         value={from}
@@ -113,7 +114,7 @@ export default function Logs() {
                     />
                 </label>
                 <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                    Sampai
+                    {text.common.to}
                     <input
                         type="date"
                         value={to}
@@ -123,16 +124,16 @@ export default function Logs() {
                     />
                 </label>
                 <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                    Role
+                    {text.log.roleFilter}
                     <select
                         value={role}
                         onChange={(event) => reset(setRole)(event.target.value as "" | StaffRole)}
                         className={`${inputClass} w-36`}
                     >
-                        <option value="">Semua</option>
-                        {(Object.keys(ROLE_LABEL) as StaffRole[]).map((role) => (
+                        <option value="">{text.common.all}</option>
+                        {(Object.keys(roleLabels()) as StaffRole[]).map((role) => (
                             <option key={role} value={role}>
-                                {ROLE_LABEL[role]}
+                                {roleLabels()[role]}
                             </option>
                         ))}
                     </select>
@@ -142,7 +143,7 @@ export default function Logs() {
             {logsQuery.isLoading && <Loading />}
             {logsQuery.isError && <ErrorBox onRetry={() => logsQuery.refetch()} />}
             {logsQuery.isSuccess && rows.length === 0 && (
-                <Empty icon="history" text="Belum ada aktivitas." />
+                <Empty icon="history" text={text.log.empty} />
             )}
 
             {rows.length > 0 && (
@@ -150,12 +151,12 @@ export default function Logs() {
                     <table className="w-full text-left text-sm">
                         <thead className="text-sm text-on-surface-variant">
                             <tr>
-                                <th className="px-4 py-3">Waktu</th>
-                                {showsBranch && <th className="px-4 py-3">Cabang</th>}
-                                <th className="px-4 py-3">Karyawan</th>
-                                <th className="px-4 py-3">Aksi</th>
-                                <th className="px-4 py-3">Target</th>
-                                <th className="px-4 py-3">Detail</th>
+                                <th className="px-4 py-3">{text.log.time}</th>
+                                {showsBranch && <th className="px-4 py-3">{text.common.branch}</th>}
+                                <th className="px-4 py-3">{text.log.employee}</th>
+                                <th className="px-4 py-3">{text.log.action}</th>
+                                <th className="px-4 py-3">{text.log.target}</th>
+                                <th className="px-4 py-3">{text.log.detail}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -167,13 +168,13 @@ export default function Logs() {
                                     <td className="whitespace-nowrap px-4 py-2.5">
                                         {dateTime(log.created_at)}
                                     </td>
-                                    {showsBranch && <td className="px-4 py-2.5">{log.branch ?? "Umum"}</td>}
+                                    {showsBranch && <td className="px-4 py-2.5">{log.branch ?? text.log.general}</td>}
                                     <td className="px-4 py-2.5">
                                         {log.employee && <p className="font-semibold">{log.employee.name}</p>}
-                                        <p className={log.employee ? "text-xs text-on-surface-variant" : ""}>{ROLE_LABEL[log.role]}</p>
+                                        <p className={log.employee ? "text-xs text-on-surface-variant" : ""}>{roleLabels()[log.role]}</p>
                                     </td>
                                     <td className="px-4 py-2.5 font-semibold">
-                                        {ACTION_LABEL[log.action] ?? log.action}
+                                        {actionLabels()[log.action] ?? log.action}
                                     </td>
                                     <td className="px-4 py-2.5">{targetText(log.action, log.target)}</td>
                                     <td className="max-w-xs break-words px-4 py-2.5 text-xs text-on-surface-variant">

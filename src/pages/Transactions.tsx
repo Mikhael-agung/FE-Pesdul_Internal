@@ -5,16 +5,17 @@ import { AnimatePresence } from 'motion/react';
 import { useStaff } from '../auth/StaffAuth';
 import { useIsAllBranches } from '../hooks/useBranches';
 import { api, detailedError } from '../lib/api';
-import { dateTime, PAYMENT_GROUP_LABEL, paymentLabel, rupiah, timeOnly, typeLabel } from '../lib/format';
+import { dateTime, paymentGroupLabels, paymentLabel, rupiah, timeOnly, typeLabel } from '../lib/format';
 import { canLoad as isLoadable, isComplete, isTooLong, MAX_DAYS, rangeLabel, readDate, today } from '../lib/report';
 import type { PageMeta, Transaction } from '../lib/types';
 import { Pager } from '../components/Pager';
 import { OrderCode } from '../components/Rail';
 import { Alert, buttonGhost, Empty, ErrorBox, Icon, inputClass, Loading, StatusBadge } from '../components/ui';
 import TransactionDetailModal from './TransactionDetailModal';
+import { text } from '../lib/language';
 
-const STATUSES = { '': 'Semua', paid: 'Sudah dibayar', refunded: 'Direfund', pending: 'Menunggu pembayaran', cancelled: 'Dibatalkan', expired: 'Kedaluwarsa' };
-const PAYMENTS = { '': 'Semua', ...PAYMENT_GROUP_LABEL };
+const statusOptions = () => ({ '': text.common.all, paid: text.order.alreadyPaid, refunded: text.status.refunded, pending: text.status.pending_payment, cancelled: text.status.cancelled, expired: text.status.expired });
+const paymentOptions = () => ({ '': text.common.all, ...paymentGroupLabels() });
 const SEARCH_MS = 400;
 
 type TransactionsResponse = { data: Transaction[]; summary: { total_sales: number; total_orders: number } | null; meta: PageMeta };
@@ -48,21 +49,21 @@ function TransactionRow({ transaction, isOneDay, showsBranch, onOpen }: { transa
                 <span className="digits text-right font-bold @3xl:order-last">
                     {rupiah(total)}
                     {/* Yang direfund semua sudah terlihat dari statusnya. */}
-                    {refunded_total > 0 && status !== 'refunded' && <span className="block text-sm font-semibold text-error">Direfund {rupiah(refunded_total)}</span>}
+                    {refunded_total > 0 && status !== 'refunded' && <span className="block text-sm font-semibold text-error">{text.refund.refundedAmount(rupiah(refunded_total))}</span>}
                 </span>
                 <span className="min-w-0 @max-3xl:order-1">
-                    <span className="block font-bold wrap-anywhere">{customer_name ?? 'Pesanan darurat'}</span>
+                    <span className="block font-bold wrap-anywhere">{customer_name ?? text.order.emergency}</span>
                     <OrderCode code={code} />
                 </span>
                 <span className="min-w-0 text-sm wrap-anywhere @max-3xl:order-3 @max-3xl:col-span-2">
                     <span className="block">
                         {typeLabel(order_type)}
-                        {table_number && `, ${order_type === 'dine_in' ? 'Meja' : 'Titik'} ${table_number}`}
+                        {table_number && `, ${order_type === 'dine_in' ? text.common.table : text.common.point} ${table_number}`}
                         {showsBranch && `, ${branch.name}`}
                     </span>
                     <span className="block text-on-surface-variant">
                         <span className="font-semibold text-on-surface">{paymentLabel(payment_method, cashier_payment, status)}</span>
-                        {cashier_name && `, diterima ${cashier_name}`}
+                        {cashier_name && text.order.receivedBy(cashier_name)}
                     </span>
                 </span>
                 <span className="@max-3xl:order-2 @max-3xl:text-right">
@@ -114,38 +115,38 @@ export default function Transactions() {
         <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h1 className="call-name text-4xl">Transaksi</h1>
-                    {canLoad && <p className="mt-1.5 text-[15px] text-on-surface-variant">{isCashier ? `Hari ini, ${rangeLabel({ from: today(), to: today() })}` : rangeLabel(range)}</p>}
+                    <h1 className="call-name text-4xl">{text.nav.transactions}</h1>
+                    {canLoad && <p className="mt-1.5 text-[15px] text-on-surface-variant">{isCashier ? text.order.todayIs(rangeLabel({ from: today(), to: today() })) : rangeLabel(range)}</p>}
                 </div>
                 <button onClick={() => transactionsQuery.refetch()} disabled={!canLoad} className={buttonGhost}>
                     <Icon name="refresh" />
-                    Perbarui daftar
+                    {text.order.refreshList}
                 </button>
             </div>
 
             <div className="grid grid-cols-2 gap-3 md:flex md:flex-wrap md:items-end">
                 <label className="col-span-2 flex flex-col gap-1.5 text-sm font-semibold md:min-w-52 md:flex-1">
-                    Cari kode atau nama
+                    {text.order.search}
                     <input type="search" value={typed} onChange={(event) => setTyped(event.target.value)} maxLength={50} className={inputClass} />
                 </label>
                 {!isCashier && (
                     <>
                         <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold">
-                            Dari
+                            {text.common.from}
                             <input type="date" value={filters.from} max={filters.to || today()} onChange={(event) => change({ from: event.target.value })} className={inputClass} />
                         </label>
                         <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold">
-                            Sampai
+                            {text.common.to}
                             <input type="date" value={filters.to} min={filters.from || undefined} max={today()} onChange={(event) => change({ to: event.target.value })} className={inputClass} />
                         </label>
                     </>
                 )}
-                <Choice label="Status" options={STATUSES} value={filters.status} onChange={(status) => change({ status })} />
-                <Choice label="Cara bayar" options={PAYMENTS} value={filters.payment} onChange={(payment) => change({ payment })} />
+                <Choice label={text.common.status} options={statusOptions()} value={filters.status} onChange={(status) => change({ status })} />
+                <Choice label={text.payment.method} options={paymentOptions()} value={filters.payment} onChange={(payment) => change({ payment })} />
             </div>
 
-            {!isCashier && !isComplete(range) && <Alert>Isi tanggal awal dan akhir. Tanggal awal tidak boleh melewati tanggal akhir.</Alert>}
-            {!isCashier && isTooLong(range) && <Alert>Rentang paling panjang {MAX_DAYS} hari.</Alert>}
+            {!isCashier && !isComplete(range) && <Alert>{text.reports.invalidDates}</Alert>}
+            {!isCashier && isTooLong(range) && <Alert>{text.reports.tooLong(MAX_DAYS)}</Alert>}
             {canLoad && transactionsQuery.isPending && <Loading />}
             {canLoad && transactionsQuery.isError && <ErrorBox text={detailedError(transactionsQuery.error)} onRetry={() => transactionsQuery.refetch()} />}
 
@@ -154,16 +155,16 @@ export default function Transactions() {
                     {summary && (
                         <dl data-testid="transaction-summary" className="flex flex-wrap gap-x-10 gap-y-3 rounded-2xl bg-surface-container-lowest p-4">
                             <div>
-                                <dt className="text-sm text-on-surface-variant">Penjualan</dt>
+                                <dt className="text-sm text-on-surface-variant">{text.nav.sales}</dt>
                                 <dd className="call-name digits mt-1 text-3xl">{rupiah(summary.total_sales)}</dd>
                             </div>
                             <div>
-                                <dt className="text-sm text-on-surface-variant">Pesanan dibayar</dt>
+                                <dt className="text-sm text-on-surface-variant">{text.order.paidOrders}</dt>
                                 <dd className="call-name digits mt-1 text-3xl">{summary.total_orders.toLocaleString('id-ID')}</dd>
                             </div>
                         </dl>
                     )}
-                    {rows.length === 0 && <Empty icon="receipt_long" text="Tidak ada transaksi yang cocok." />}
+                    {rows.length === 0 && <Empty icon="receipt_long" text={text.order.noMatch} />}
                     {rows.length > 0 && (
                         <ul className="@container divide-y divide-surface-container-high overflow-hidden rounded-2xl bg-surface-container-lowest">
                             {rows.map((transaction) => (

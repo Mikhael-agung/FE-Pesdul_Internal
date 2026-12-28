@@ -3,12 +3,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useStaff } from '../auth/StaffAuth';
 import { useFocusOnMount } from '../hooks/useFocusOnMount';
 import { api, detailedError, isUnanswered } from '../lib/api';
-import { addonText, REFUND_METHOD_LABEL, rupiah } from '../lib/format';
+import { addonText, refundMethodLabels, rupiah } from '../lib/format';
 import type { RefundMethod, TransactionDetail } from '../lib/types';
 import { ChoiceTiles, type Choice } from '../components/ChoiceTiles';
 import { Alert, buttonGhost, buttonPrimary, Icon, inputClass, stepButton } from '../components/ui';
+import { text } from '../lib/language';
 
-const METHODS = (Object.keys(REFUND_METHOD_LABEL) as RefundMethod[]).map((id): Choice<RefundMethod> => ({ id, label: REFUND_METHOD_LABEL[id] }));
+const METHODS = (Object.keys(refundMethodLabels()) as RefundMethod[]).map((id): Choice<RefundMethod> => ({ id, label: refundMethodLabels()[id] }));
 const MIN_CODE = 6;
 const MIN_PIN = 4;
 const digits = (text: string) => text.replace(/\D/g, '');
@@ -22,15 +23,15 @@ function RefundLine({ line, onChange }: { line: Line; onChange: (qty: number) =>
                 <p className="text-sm font-semibold">{line.name}</p>
                 {line.addons.length > 0 && <p className="text-xs text-on-surface-variant">{addonText(line.addons)}</p>}
                 <p className="digits mt-0.5 text-xs text-on-surface-variant">
-                    {rupiah(line.price)}, {line.left > 0 ? `dibeli ${line.qty}` : 'sudah direfund semua'}
-                    {line.left > 0 && line.refunded_qty > 0 && `, ${line.refunded_qty} sudah direfund`}
+                    {rupiah(line.price)}, {line.left > 0 ? text.refund.bought(line.qty) : text.refund.allRefunded}
+                    {line.left > 0 && line.refunded_qty > 0 && text.refund.someRefunded(line.refunded_qty)}
                 </p>
             </div>
-            <button type="button" onClick={() => onChange(line.chosen - 1)} disabled={line.chosen === 0} aria-label={`Kurangi ${line.name}`} className={`${stepButton} bg-surface-container-lowest`}>
+            <button type="button" onClick={() => onChange(line.chosen - 1)} disabled={line.chosen === 0} aria-label={text.common.decrease(line.name)} className={`${stepButton} bg-surface-container-lowest`}>
                 <Icon name="remove" />
             </button>
             <span className="digits w-6 text-center font-bold">{line.chosen}</span>
-            <button type="button" onClick={() => onChange(line.chosen + 1)} disabled={line.chosen >= line.left} aria-label={`Tambah ${line.name}`} className={`${stepButton} bg-surface-container-lowest`}>
+            <button type="button" onClick={() => onChange(line.chosen + 1)} disabled={line.chosen >= line.left} aria-label={text.common.increase(line.name)} className={`${stepButton} bg-surface-container-lowest`}>
                 <Icon name="add" />
             </button>
         </li>
@@ -87,11 +88,11 @@ export function RefundForm({ transaction, requestId, onBack }: { transaction: Tr
     });
 
     const missing = [
-        [chosen.length === 0, 'Pilih makanan yang direfund.'],
-        [amount === 0, 'Makanan yang dipilih gratis, jadi tidak ada uang yang dikembalikan.'],
-        [!method, 'Pilih uangnya dikembalikan lewat apa.'],
-        [!reason.trim(), 'Isi alasan refund.'],
-        [needsApproval && (approver.code.length < MIN_CODE || approver.pin.length < MIN_PIN), 'Minta admin mengisi kode dan PIN-nya.'],
+        [chosen.length === 0, text.refund.chooseItems],
+        [amount === 0, text.refund.itemsFree],
+        [!method, text.refund.chooseMethod],
+        [!reason.trim(), text.refund.enterReason],
+        [needsApproval && (approver.code.length < MIN_CODE || approver.pin.length < MIN_PIN), text.refund.needsAdmin],
     ].find(([isMissing]) => isMissing)?.[1];
 
     const submit = (event: FormEvent) => {
@@ -106,10 +107,10 @@ export function RefundForm({ transaction, requestId, onBack }: { transaction: Tr
             <section className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-3">
                     <h3 ref={headingRef} tabIndex={-1} className="font-bold focus:outline-none">
-                        Makanan yang direfund
+                        {text.refund.items}
                     </h3>
                     <button type="button" onClick={() => setPicked(Object.fromEntries(lines.map((line) => [line.id, line.left])))} className={buttonGhost}>
-                        Pilih semua
+                        {text.refund.selectAll}
                     </button>
                 </div>
                 <ul className="flex flex-col gap-2">
@@ -120,36 +121,36 @@ export function RefundForm({ transaction, requestId, onBack }: { transaction: Tr
             </section>
 
             <div className="flex flex-col gap-2">
-                <ChoiceTiles question="Uang dikembalikan lewat apa?" options={METHODS} value={method} onChange={setMethod} />
+                <ChoiceTiles question={text.refund.howReturned} options={METHODS} value={method} onChange={setMethod} />
                 <p className="text-sm text-on-surface-variant">
                     {transaction.payment_method === 'cashier'
-                        ? 'Aplikasi hanya mencatat. Uangnya diserahkan langsung ke pelanggan.'
-                        : 'Pesanan ini dibayar lewat aplikasi, dan uangnya tidak kembali otomatis. Serahkan atau transfer sendiri ke pelanggan.'}
+                        ? text.refund.recordOnly
+                        : text.refund.paidInApp}
                 </p>
             </div>
 
             <label className="flex flex-col gap-1.5 font-bold">
-                Alasan refund
+                {text.refund.reason}
                 <input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={200} className={`${inputClass} font-normal`} />
             </label>
 
             {transaction.can_restock && (
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
                     <input type="checkbox" checked={restocks} onChange={(event) => setRestocks(event.target.checked)} className="h-5 w-5 shrink-0 accent-primary" />
-                    Belum dimasak, kembalikan stoknya
+                    {text.refund.restock}
                 </label>
             )}
 
             {needsApproval && (
                 <fieldset className="flex flex-col gap-2">
-                    <legend className="mb-2 font-bold">Persetujuan admin cabang</legend>
+                    <legend className="mb-2 font-bold">{text.refund.approval}</legend>
                     <div className="grid grid-cols-2 gap-3">
                         <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold">
-                            Kode admin
+                            {text.refund.adminCode}
                             <input inputMode="numeric" autoComplete="off" maxLength={20} value={approver.code} onChange={(event) => setApprover({ ...approver, code: digits(event.target.value) })} className={inputClass} />
                         </label>
                         <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold">
-                            PIN admin
+                            {text.refund.adminPin}
                             {/* one-time-code: perangkat kasir tidak ditawari menyimpan PIN milik admin. */}
                             <input type="password" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={approver.pin} onChange={(event) => setApprover({ ...approver, pin: digits(event.target.value) })} className={inputClass} />
                         </label>
@@ -158,7 +159,7 @@ export function RefundForm({ transaction, requestId, onBack }: { transaction: Tr
             )}
 
             {send.isError && !send.isPending && (
-                <Alert>{isUnanswered(send.error) ? 'Jawaban server tidak sampai. Tekan lagi tombol refundnya. Kalau tadi sudah tercatat, tidak akan dihitung dua kali.' : detailedError(send.error)}</Alert>
+                <Alert>{isUnanswered(send.error) ? text.refund.noAnswer : detailedError(send.error)}</Alert>
             )}
             <div className="flex flex-col gap-2">
                 {missing && (
@@ -168,10 +169,10 @@ export function RefundForm({ transaction, requestId, onBack }: { transaction: Tr
                 )}
                 <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
                     <button type="button" onClick={onBack} disabled={send.isPending} className={buttonGhost}>
-                        Kembali
+                        {text.common.back}
                     </button>
                     <button type="submit" disabled={!!missing || send.isPending} aria-describedby={missing ? 'refund-hint' : undefined} className={buttonPrimary}>
-                        {send.isPending ? 'Mencatat...' : amount > 0 ? `Refund ${rupiah(amount)}` : 'Refund'}
+                        {send.isPending ? text.refund.recording : amount > 0 ? text.refund.amount(rupiah(amount)) : text.common.refund}
                     </button>
                 </div>
             </div>

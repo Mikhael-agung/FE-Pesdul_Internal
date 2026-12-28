@@ -5,6 +5,7 @@ import { useStaff } from '../auth/StaffAuth';
 import type { BranchLowStock } from '../hooks/useLowStock';
 import { EASE_OUT } from '../lib/motion';
 import { Icon } from './ui';
+import { text } from '../lib/language';
 
 const STOCK_PATH = '/admin/stok';
 const DISMISSED_KEY = 'pesduls_stock_alert_dismissed';
@@ -20,14 +21,14 @@ const readDismissed = () => JSON.parse(sessionStorage.getItem(DISMISSED_KEY) ?? 
 function toNotice(stock: BranchLowStock, dismissed: string[], canFill: boolean) {
     const prefix = `${stock.date}:${stock.branchCode}`;
     if (stock.needs_stock) {
-        const text = `Stok hari ini belum diisi, jadi semua menu tampil Habis ke pelanggan.${canFill ? '' : ' Minta admin mengisinya.'}`;
-        return { keys: [`${prefix}:kosong`].filter((key) => !dismissed.includes(key)), text };
+        const message = `${text.stock.notFilled}${canFill ? '' : ` ${text.stock.askAdmin}`}`;
+        return { keys: [`${prefix}:kosong`].filter((key) => !dismissed.includes(key)), text: message };
     }
     const items = stock.items
         .map((item) => ({ ...item, key: `${prefix}:${item.menu_id}:${item.stock}:${item.remaining === 0 ? 'habis' : 'sedikit'}` }))
         .filter((item) => !dismissed.includes(item.key));
-    const names = items.slice(0, MAX_NAMES).map((item) => `${item.name} ${item.remaining === 0 ? 'habis' : `sisa ${item.remaining}`}`);
-    if (items.length > MAX_NAMES) names.push(`dan ${items.length - MAX_NAMES} menu lain`);
+    const names = items.slice(0, MAX_NAMES).map((item) => `${item.name} ${item.remaining === 0 ? text.stock.itemSoldOut : text.stock.itemLeft(item.remaining)}`);
+    if (items.length > MAX_NAMES) names.push(text.stock.andMore(items.length - MAX_NAMES));
     return { keys: items.map((item) => item.key), text: names.join(', ') };
 }
 
@@ -49,7 +50,7 @@ export function StockAlert({ stocks }: { stocks: BranchLowStock[] }) {
 
     return (
         <motion.section
-            aria-label="Peringatan stok"
+            aria-label={text.stock.alert}
             initial={{ y: -12, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ duration: 0.25, ease: EASE_OUT }}
@@ -58,7 +59,7 @@ export function StockAlert({ stocks }: { stocks: BranchLowStock[] }) {
             <div role="status" className="flex min-w-0 flex-1 basis-72 items-start gap-3">
                 <Icon name="inventory_2" />
                 <div className="min-w-0 text-[15px] wrap-anywhere">
-                    <p className="font-extrabold">Cek stok</p>
+                    <p className="font-extrabold">{text.stock.check}</p>
                     {notices.map((notice) => (
                         <p key={notice.branchCode ?? 'cabang-ini'}>
                             {notice.branchName && <strong>{notice.branchName}: </strong>}
@@ -70,11 +71,11 @@ export function StockAlert({ stocks }: { stocks: BranchLowStock[] }) {
             <div className="ml-auto flex items-center gap-1">
                 {canFill && pathname !== STOCK_PATH && (
                     <Link to={STOCK_PATH} className={`${actionClass} bg-on-late text-white`}>
-                        Isi stok
+                        {text.stock.fill}
                     </Link>
                 )}
                 <button type="button" onClick={dismiss} className={`${actionClass} hover:bg-on-late/10`}>
-                    Tutup
+                    {text.common.close}
                 </button>
             </div>
         </motion.section>

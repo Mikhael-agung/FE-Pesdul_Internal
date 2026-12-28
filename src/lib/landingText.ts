@@ -1,9 +1,5 @@
+import type { Language } from './language';
 import type { AddonKey } from './simulation';
-
-export type Language = 'id' | 'en';
-const LANGUAGE_KEY = 'pesduls_language';
-export const readLanguage = (): Language => (localStorage.getItem(LANGUAGE_KEY) === 'en' ? 'en' : 'id');
-export const saveLanguage = (language: Language) => localStorage.setItem(LANGUAGE_KEY, language);
 
 type StoryText = { title: string; text: string; owner: string; hint: string };
 export type LandingText = {
@@ -33,7 +29,6 @@ export type LandingText = {
     closingTitle: string;
     closingText: string;
     /** Hanya untuk bahasa yang belum dipakai aplikasinya. */
-    languageNote: string | null;
     screen: {
         restaurant: string; table: string; chooseMenu: string; soldOut: string; changeMenu: string; spiceLevel: string; extras: string;
         addons: Record<AddonKey, string>; add: string; yourOrder: string; total: string; paymentMethod: string; payQris: string; payCashier: string;
@@ -95,7 +90,6 @@ const INDONESIAN: LandingText = {
     ],
     closingTitle: 'Pasang di restoranmu',
     closingText: 'Isi nama usaha dan email. Akun pemilik dan cabang pertama langsung dibuat.',
-    languageNote: null,
     screen: {
         restaurant: 'Warung Contoh', table: 'Meja 7', chooseMenu: 'Mau makan apa?', soldOut: 'Habis', changeMenu: 'Ganti menu', spiceLevel: 'Level pedas', extras: 'Tambahan',
         addons: { egg: 'Telur ceplok', cheese: 'Keju', rice: 'Nasi tambah' }, add: 'Tambah', yourOrder: 'Pesananmu', total: 'Total', paymentMethod: 'Cara bayar', payQris: 'QRIS', payCashier: 'Bayar di kasir',
@@ -157,7 +151,6 @@ const ENGLISH: LandingText = {
     ],
     closingTitle: 'Bring it to your restaurant',
     closingText: 'Enter your business name and email. The owner account and first branch are created right away.',
-    languageNote: 'The app itself is currently in Indonesian.',
     screen: {
         restaurant: 'Warung Contoh', table: 'Table 7', chooseMenu: 'What would you like?', soldOut: 'Sold out', changeMenu: 'Change dish', spiceLevel: 'Spice level', extras: 'Extras',
         addons: { egg: 'Fried egg', cheese: 'Cheese', rice: 'Extra rice' }, add: 'Add', yourOrder: 'Your order', total: 'Total', paymentMethod: 'Payment', payQris: 'QRIS', payCashier: 'Pay at the cashier',

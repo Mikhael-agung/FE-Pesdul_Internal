@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { shortCode } from '../lib/format';
 import { EASE_OUT } from '../lib/motion';
 import type { Company } from '../lib/types';
+import { LanguageButton } from './LanguageButton';
 import { BrandMark } from './BrandMark';
 
 /** Rel tempat tiket dijepit. Tetap terlihat saat daftar digulir, tiket lewat di belakangnya. */
@@ -60,6 +61,7 @@ export function TicketStage({ company = PLATFORM, children }: { company?: Pick<C
                         </span>
                     </>
                 )}
+                <LanguageButton className="ml-auto rounded-lg hover:bg-black/15 lg:absolute lg:right-0 lg:top-14" />
             </header>
             <div className="w-full max-w-md shrink-0 pb-8 lg:w-md">
                 <div aria-hidden className="relative z-10 -mx-2 h-3 rounded-full bg-inverse-surface lg:rounded-t-none" />

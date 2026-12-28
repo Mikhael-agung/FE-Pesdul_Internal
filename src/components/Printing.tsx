@@ -5,9 +5,10 @@ import { usePrintDialog } from '../hooks/usePrintDialog';
 import { connectPrinter, PRINT_WAYS, printBluetooth, printErrorText, REMEMBERS_PRINTER, savePrinter, shareReceipt, useIsPrinting, usePrinter, type Paper, type PrintWay } from '../lib/printer';
 import { testLines, type PrintLine } from '../lib/receipt';
 import { Alert, buttonGhost, buttonPrimary, Icon, Modal } from './ui';
+import { text } from '../lib/language';
 
 export type PrintJob = {
-    /** Diawali "Cetak". Kalau caranya berbagi, kata itu diganti "Bagikan". */
+    /** Diawali text.print.print ("Cetak"). Kalau caranya berbagi, kata itu diganti text.print.share. */
     label: string;
     /** Nama gambar saat dibagikan, tanpa akhiran. */
     fileName: string;
@@ -36,11 +37,11 @@ function ReceiptSheet({ lines, columns, paper, onDone }: { lines: PrintLine[]; c
     );
 }
 
-const WAY_TEXT: Record<PrintWay, { label: string; text: string }> = {
-    bluetooth: { label: 'Printer Bluetooth', text: 'Langsung dari aplikasi ini ke printer struk.' },
-    dialog: { label: 'Dialog cetak', text: 'Lewat menu cetak HP atau komputer. Untuk printer yang sudah terpasang di sana, atau aplikasi printer seperti RawBT di Android.' },
-    share: { label: 'Bagikan struk', text: 'Kirim gambar struk ke aplikasi lain, misalnya aplikasi bawaan printer.' },
-};
+const wayTexts = (): Record<PrintWay, { label: string; text: string }> => ({
+    bluetooth: { label: text.print.bluetooth, text: text.print.bluetoothHint },
+    dialog: { label: text.print.dialog, text: text.print.dialogHint },
+    share: { label: text.print.shareWay, text: text.print.shareHint },
+});
 const PAPERS: Paper[] = [58, 80];
 const optionClass = (isSelected: boolean) => `flex cursor-pointer items-start gap-3 rounded-lg p-3 ${isSelected ? 'bg-secondary-fixed' : 'bg-surface-container-low'}`;
 const radioClass = 'mt-0.5 h-5 w-5 shrink-0 accent-primary';
@@ -66,19 +67,19 @@ function BluetoothPrinter() {
     return (
         <div className="flex flex-col gap-2">
             <p role="status" className="text-sm wrap-anywhere">
-                {isConnecting ? 'Menghubungkan...' : device ? <>Printer: <strong>{device.name}</strong></> : 'Belum ada printer yang terhubung. Nyalakan printernya, lalu tekan tombol di bawah.'}
+                {isConnecting ? text.print.connecting : device ? <>Printer: <strong>{device.name}</strong></> : text.print.noPrinter}
             </p>
             {errorMessage && <Alert>{errorMessage}</Alert>}
             <button type="button" onClick={() => void connect(false)} disabled={isPrinting} className={device ? buttonGhost : buttonPrimary}>
                 <Icon name="bluetooth" />
-                {device ? 'Ganti printer' : 'Hubungkan printer'}
+                {device ? text.print.changePrinter : text.print.connectPrinter}
             </button>
             <button type="button" onClick={() => void connect(true)} disabled={isPrinting} className="min-h-11 text-left text-sm font-semibold underline disabled:opacity-50">
-                Tampilkan semua perangkat Bluetooth
+                {text.print.showAll}
             </button>
             <p className="text-sm text-on-surface-variant">
-                Pakai ini kalau printernya tidak muncul di daftar.
-                {!REMEMBERS_PRINTER && ' Browser ini meminta printer dipilih lagi setiap kali aplikasi dibuka ulang.'}
+                {text.print.showAllHint}
+                {!REMEMBERS_PRINTER && text.print.askEveryTime}
             </p>
         </div>
     );
@@ -94,11 +95,11 @@ export function PrinterSettings() {
         <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-2">
                 <p id={`${id}-way`} className="text-sm font-semibold">
-                    Cara mencetak
+                    {text.print.way}
                 </p>
                 {!PRINT_WAYS.includes('bluetooth') && (
                     <p className="text-sm text-on-surface-variant">
-                        Browser ini tidak bisa menyambung langsung ke printer Bluetooth, jadi pakai dialog cetak{PRINT_WAYS.includes('share') && ' atau bagikan struk'}.
+                        {text.print.noBluetooth}{PRINT_WAYS.includes('share') && text.print.orShare}.
                     </p>
                 )}
                 <div role="radiogroup" aria-labelledby={`${id}-way`} className="flex flex-col gap-2">
@@ -106,8 +107,8 @@ export function PrinterSettings() {
                         <label key={option} className={optionClass(way === option)}>
                             <input type="radio" name={`${id}-way`} checked={way === option} onChange={() => savePrinter({ way: option })} className={radioClass} />
                             <span>
-                                <span className="block font-bold">{WAY_TEXT[option].label}</span>
-                                <span className="block text-sm text-on-surface-variant">{WAY_TEXT[option].text}</span>
+                                <span className="block font-bold">{wayTexts()[option].label}</span>
+                                <span className="block text-sm text-on-surface-variant">{wayTexts()[option].text}</span>
                             </span>
                         </label>
                     ))}
@@ -118,7 +119,7 @@ export function PrinterSettings() {
 
             <div className="flex flex-col gap-2">
                 <p id={`${id}-paper`} className="text-sm font-semibold">
-                    Lebar kertas
+                    {text.print.paperWidth}
                 </p>
                 <div role="radiogroup" aria-labelledby={`${id}-paper`} className="grid grid-cols-2 gap-2">
                     {PAPERS.map((option) => (
@@ -130,14 +131,14 @@ export function PrinterSettings() {
                 </div>
             </div>
 
-            {canPrint && <PrintActions isInSettings jobs={[{ label: 'Cetak percobaan', fileName: 'percobaan', lines: (columns) => testLines(staff!.company.name, columns) }]} />}
+            {canPrint && <PrintActions isInSettings jobs={[{ label: text.print.test, fileName: 'percobaan', lines: (columns) => testLines(staff!.company.name, columns) }]} />}
         </div>
     );
 }
 
 export function PrinterDialog({ onClose, children }: { onClose: () => void; children?: ReactNode }) {
     return (
-        <Modal title="Printer struk" onClose={onClose}>
+        <Modal title={text.print.settings} onClose={onClose}>
             <div className="flex flex-col gap-5">
                 <PrinterSettings />
                 {children}
@@ -155,7 +156,7 @@ export function PrintActions({ jobs, isInSettings = false }: { jobs: PrintJob[];
     const [asking, setAsking] = useState<PrintJob | null>(null);
     const [sheet, setSheet] = useState<{ openedAt: number; lines: PrintLine[] } | null>(null);
     const [result, setResult] = useState<Result | null>(null);
-    const labelOf = (job: PrintJob) => (way === 'share' ? job.label.replace('Cetak', 'Bagikan') : job.label);
+    const labelOf = (job: PrintJob) => (way === 'share' ? job.label.replace(text.print.print, text.print.share) : job.label);
 
     const start = async (job: PrintJob) => {
         const lines = job.lines(columns);
@@ -167,10 +168,10 @@ export function PrintActions({ jobs, isInSettings = false }: { jobs: PrintJob[];
             job.onPrinted?.();
             return;
         }
-        setResult(way === 'bluetooth' ? { tone: 'busy', text: 'Mengirim ke printer...', job } : null);
+        setResult(way === 'bluetooth' ? { tone: 'busy', text: text.print.sending, job } : null);
         try {
             const isSent = await (way === 'share' ? shareReceipt(lines, columns, `${job.fileName}.png`) : printBluetooth(lines));
-            setResult(isSent && way === 'bluetooth' ? { tone: 'done', text: 'Sudah dikirim ke printer.', job } : null);
+            setResult(isSent && way === 'bluetooth' ? { tone: 'done', text: text.print.sent, job } : null);
             if (isSent) job.onPrinted?.();
         } catch (error) {
             setResult({ tone: 'error', text: printErrorText(error), job });
@@ -195,7 +196,7 @@ export function PrintActions({ jobs, isInSettings = false }: { jobs: PrintJob[];
                     <Alert>{result.text}</Alert>
                     {!isInSettings && (
                         <button type="button" onClick={() => setAsking(result.job)} className="min-h-11 self-start text-sm font-semibold underline">
-                            Atur printer
+                            {text.print.setUp}
                         </button>
                     )}
                 </>

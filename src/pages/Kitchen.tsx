@@ -9,6 +9,7 @@ import { DROP_IN, TEAR_OFF, TICKET_MOVE } from '../lib/motion';
 import { OrderCode, Rail } from '../components/Rail';
 import { Alert, buttonPrimary, Empty, ErrorBox, Icon, Loading, TableBadge, TypeBadge } from '../components/ui';
 import type { KitchenCard } from '../lib/types';
+import { text } from '../lib/language';
 
 const BAND_CLASS: Record<WaitTone, string> = {
     fresh: 'bg-surface-container-high text-on-surface',
@@ -31,12 +32,12 @@ function Ticket({ card, index, onDone, busy, ref }: { card: KitchenCard; index: 
         >
             <div className={`digits flex items-end justify-between gap-3 px-4 pb-3 pt-4 transition-colors ${BAND_CLASS[waitTone(card.scanned_at, now)]}`}>
                 <div>
-                    <p className="text-sm font-semibold">Urutan {index + 1}</p>
+                    <p className="text-sm font-semibold">{text.kitchen.position(index + 1)}</p>
                     <p className="call-name text-5xl">{shortCode(card.code)}</p>
                 </div>
                 <div className="text-right">
                     <p className="text-2xl font-extrabold leading-tight">{elapsed(card.scanned_at, now)}</p>
-                    <p className="text-sm font-semibold">Masuk {timeOnly(card.scanned_at)}</p>
+                    <p className="text-sm font-semibold">{text.board.sentAt(timeOnly(card.scanned_at))}</p>
                 </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
@@ -70,7 +71,7 @@ function Ticket({ card, index, onDone, busy, ref }: { card: KitchenCard; index: 
             </ul>
             <div className="px-4 pb-4 pt-1">
                 <button onClick={onDone} disabled={busy} className={`${buttonPrimary} h-14 w-full text-lg`}>
-                    Selesai
+                    {text.common.done}
                 </button>
             </div>
         </motion.li>
@@ -97,7 +98,7 @@ export default function Kitchen() {
 
     return (
         <div>
-            <Rail as="h1" title="Antrean dapur" count={list.length} />
+            <Rail as="h1" title={text.kitchen.queue} count={list.length} />
             {errorMessage && (
                 <div className="mt-4">
                     <Alert>{errorMessage}</Alert>
@@ -121,7 +122,7 @@ export default function Kitchen() {
                     </AnimatePresence>
                 </ul>
             )}
-            {queueQuery.isSuccess && list.length === 0 && <Empty icon="soup_kitchen" text="Tidak ada antrean. Tiket baru turun di sini setelah kasir mengirim pesanan." />}
+            {queueQuery.isSuccess && list.length === 0 && <Empty icon="soup_kitchen" text={text.kitchen.empty} />}
         </div>
     );
 }

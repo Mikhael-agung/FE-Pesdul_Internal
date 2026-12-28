@@ -30,6 +30,7 @@ import Waitlist from './pages/Waitlist';
 import { OFFLINE_PATH } from './components/ConnectionBanner';
 import { useBrandTheme } from './hooks/useBrandTheme';
 import { useIsDown } from './lib/connection';
+import { useLanguage } from './lib/language';
 import { Loading } from './components/ui';
 
 // Pemindai kamera cukup berat; dimuat hanya saat halaman scan dibuka.
@@ -66,6 +67,7 @@ function Home() {
 
 export default function App() {
   const { staff } = useStaff();
+  useLanguage(); // semua halaman digambar ulang saat bahasanya diganti
   useBrandTheme(staff?.company?.primary_color);
   return (
     <Routes>

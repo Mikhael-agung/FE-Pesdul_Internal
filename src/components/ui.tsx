@@ -1,9 +1,10 @@
 import { useEffect, type ReactNode, useRef } from 'react';
 import type { OrderStatus, OrderType } from '../lib/types';
-import { STATUS_LABEL, typeLabel } from '../lib/format';
+import { statusLabels, typeLabel } from '../lib/format';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { EASE_OUT } from '../lib/motion';
+import { text } from '../lib/language';
 
 export const buttonPrimary =
     'inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary-container px-5 text-[15px] font-bold text-on-primary press hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50';
@@ -37,7 +38,7 @@ const STATUS_COLOR: Record<OrderStatus, string> = {
 export function StatusBadge({ status }: { status: OrderStatus }) {
     return (
         <span className={`inline-block rounded px-2.5 py-1 text-xs font-bold ${STATUS_COLOR[status]}`}>
-            {STATUS_LABEL[status]}
+            {statusLabels()[status]}
         </span>
     );
 }
@@ -60,23 +61,23 @@ export function TableBadge({ number, type, large }: { number: string | null | un
     if (!number) return null;
     return (
         <span className={`digits inline-flex items-center rounded border-2 border-on-surface font-extrabold text-on-surface ${large ? 'px-2 py-0.5 text-lg' : 'px-1.5 text-sm'}`}>
-            {type === 'dine_in' ? 'Meja' : 'Titik'} {number}
+            {type === 'dine_in' ? text.common.table : text.common.point} {number}
         </span>
     );
 }
 
-export function Loading({ text = 'Memuat...' }: { text?: string }) {
-    return <p className="py-10 text-center text-sm text-on-surface-variant">{text}</p>;
+export function Loading({ text: label = text.common.loading }: { text?: string }) {
+    return <p className="py-10 text-center text-sm text-on-surface-variant">{label}</p>;
 }
 
-export function ErrorBox({ text = 'Gagal memuat data.', onRetry }: { text?: string; onRetry?: () => void }) {
+export function ErrorBox({ text: message = text.common.loadFailed, onRetry }: { text?: string; onRetry?: () => void }) {
     return (
         <div className="py-10 text-center text-sm text-error">
-            {text}
+            {message}
             {onRetry && (
                 <div className="mt-3">
                     <button onClick={onRetry} className={buttonGhost}>
-                        Coba lagi
+                        {text.common.retry}
                     </button>
                 </div>
             )}
@@ -204,7 +205,7 @@ export function Modal({
             >
                 <div className="mb-4 flex items-center justify-between gap-3">
                     <h2 className="font-headline text-lg font-extrabold">{title}</h2>
-                    <button onClick={onClose} aria-label="Tutup" className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-surface-container-high">
+                    <button onClick={onClose} aria-label={text.common.close} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-surface-container-high">
                         <Icon name="close" />
                     </button>
                 </div>

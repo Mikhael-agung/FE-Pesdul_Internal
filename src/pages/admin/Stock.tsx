@@ -8,6 +8,7 @@ import type { LastStock, StockRow } from '../../lib/types';
 import { MenuSearch } from '../../components/MenuSearch';
 import { OrderingControl } from '../../components/OrderingControl';
 import { Alert, buttonGhost, buttonPrimary, Empty, ErrorBox, Icon, inputClass, Loading, Toggle } from '../../components/ui';
+import { text } from '../../lib/language';
 
 function DineInFull() {
   const queryClient = useQueryClient();
@@ -23,13 +24,13 @@ function DineInFull() {
   return (
     <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface-container-lowest p-4">
       <div>
-        <p className="font-headline font-bold">Makan di tempat penuh</p>
+        <p className="font-headline font-bold">{text.stock.dineInFull}</p>
         <p className="text-xs text-on-surface-variant">
-          Aktif: konsumen hanya bisa memilih takeaway. Pesanan makan di tempat yang sudah ada tetap berlaku.
+          {text.stock.dineInFullHint}
         </p>
         {toggleMutation.isError && <p className="mt-1 text-xs text-error">{friendlyError(toggleMutation.error)}</p>}
       </div>
-      <Toggle label="Makan di tempat penuh" checked={on} disabled={settingQuery.isLoading || toggleMutation.isPending} onChange={(isEnabled) => toggleMutation.mutate(isEnabled)} />
+      <Toggle label={text.stock.dineInFull} checked={on} disabled={settingQuery.isLoading || toggleMutation.isPending} onChange={(isEnabled) => toggleMutation.mutate(isEnabled)} />
     </div>
   );
 }
@@ -55,15 +56,15 @@ function LowStockLimit({ threshold }: { threshold: number }) {
     >
       <div className="min-w-0 flex-1 basis-64">
         <label htmlFor="low-stock-limit" className="font-headline font-bold">
-          Batas stok sedikit
+          {text.stock.lowLimit}
         </label>
-        <p className="text-sm text-on-surface-variant">Kalau sisa menu sampai angka ini, admin, kasir, dan dapur diberi peringatan.</p>
+        <p className="text-sm text-on-surface-variant">{text.stock.lowLimitHint}</p>
         {save.isError && <p className="mt-1 text-sm text-error">{friendlyError(save.error)}</p>}
       </div>
       <div className="flex gap-2">
         <input id="low-stock-limit" inputMode="numeric" value={value} onChange={(event) => setDraft(event.target.value.replace(/\D/g, ''))} maxLength={4} className={`${inputClass} max-w-20`} />
         <button type="submit" disabled={!value || Number(value) === threshold || save.isPending} className={buttonGhost}>
-          Ubah batas
+          {text.stock.changeLimit}
         </button>
       </div>
     </form>
@@ -77,10 +78,10 @@ function BulkFill({ count, isFiltered, onFill, onCopyLast }: { count: number; is
     onSuccess: onCopyLast,
   });
   return (
-    <section aria-label="Isi sekaligus" className="flex flex-col gap-3 rounded-2xl bg-surface-container-lowest p-4">
+    <section aria-label={text.stock.fillAll} className="flex flex-col gap-3 rounded-2xl bg-surface-container-lowest p-4">
       <div>
-        <h2 className="font-headline font-bold">Isi sekaligus</h2>
-        <p className="text-sm text-on-surface-variant">{isFiltered ? 'Hanya untuk menu yang tampil di hasil pencarian.' : 'Untuk semua menu. Yang jumlahnya beda bisa diubah setelahnya.'}</p>
+        <h2 className="font-headline font-bold">{text.stock.fillAll}</h2>
+        <p className="text-sm text-on-surface-variant">{isFiltered ? text.stock.fillShownHint : text.stock.fillAllHint}</p>
       </div>
       <div className="flex flex-wrap gap-3">
         <form
@@ -90,14 +91,14 @@ function BulkFill({ count, isFiltered, onFill, onCopyLast }: { count: number; is
           }}
           className="flex gap-2"
         >
-          <input inputMode="numeric" aria-label="Jumlah untuk semua" placeholder="Jumlah" value={amount} onChange={(event) => setAmount(event.target.value.replace(/\D/g, ''))} maxLength={4} className={`${inputClass} max-w-28`} />
+          <input inputMode="numeric" aria-label={text.stock.amountForAll} placeholder={text.stock.amount} value={amount} onChange={(event) => setAmount(event.target.value.replace(/\D/g, ''))} maxLength={4} className={`${inputClass} max-w-28`} />
           <button type="submit" disabled={!amount || count === 0} className={buttonGhost}>
-            Isi {count} menu
+            {text.stock.fillCount(count)}
           </button>
         </form>
         <button type="button" onClick={() => copyLast.mutate()} disabled={count === 0 || copyLast.isPending} className={buttonGhost}>
           <Icon name="history" />
-          Samakan dengan hari terakhir
+          {text.stock.copyLast}
         </button>
       </div>
       {copyLast.isError && <Alert>{friendlyError(copyLast.error)}</Alert>}
@@ -125,8 +126,8 @@ export default function Stock() {
 
   const invalid = (row: StockRow) => {
     const typed = stockText(row);
-    if (!/^\d+$/.test(typed)) return 'Isi angka bulat, tidak negatif.';
-    if (Number(typed) < row.sold + row.held) return `Minimal ${row.sold + row.held} (terjual ${row.sold} + ditahan ${row.held}).`;
+    if (!/^\d+$/.test(typed)) return text.stock.wholeNumber;
+    if (Number(typed) < row.sold + row.held) return text.stock.minimum(row.sold + row.held, row.sold, row.held);
     return '';
   };
 
@@ -147,15 +148,15 @@ export default function Stock() {
     setDraft((current) => ({ ...current, ...Object.fromEntries(amounts.map(({ row, amount }) => [row.menu_id, String(Math.max(amount, row.sold + row.held))])) }));
     setRowErrors({});
     setErrorMessage('');
-    setNotice(`${message}${raisedCount ? ` ${raisedCount} menu dinaikkan ke jumlah yang sudah terjual atau ditahan.` : ''}`);
+    setNotice(`${message}${raisedCount ? text.stock.raised(raisedCount) : ''}`);
   };
-  const fillShown = (amount: number) => fill(shown.map((row) => ({ row, amount })), `${shown.length} menu diisi ${amount}.`);
+  const fillShown = (amount: number) => fill(shown.map((row) => ({ row, amount })), text.stock.filled(shown.length, amount));
   const copyLast = ({ date, items }: LastStock) => {
-    if (!date) return setNotice('Belum ada stok dari hari sebelumnya.');
+    if (!date) return setNotice(text.stock.noPrevious);
     const lastAmounts = new Map(items.map((item) => [item.menu_id, item.stock]));
     const amounts = shown.flatMap((row) => (lastAmounts.has(row.menu_id) ? [{ row, amount: lastAmounts.get(row.menu_id)! }] : []));
     const missingCount = shown.length - amounts.length;
-    fill(amounts, `${amounts.length} menu disamakan dengan stok ${rangeLabel({ from: date, to: date })}.${missingCount ? ` ${missingCount} menu tidak punya stok di hari itu, jadi tidak diubah.` : ''}`);
+    fill(amounts, `${text.stock.sameAs(amounts.length, rangeLabel({ from: date, to: date }))}${missingCount ? text.stock.missing(missingCount) : ''}`);
   };
 
   const save = useMutation({
@@ -194,10 +195,10 @@ export default function Stock() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="call-name text-4xl">Stok Hari Ini</h1>
+        <h1 className="call-name text-4xl">{text.stock.today}</h1>
         <button onClick={() => stockQuery.refetch()} className={buttonGhost}>
           <Icon name="refresh" />
-          Perbarui
+          {text.common.refresh}
         </button>
       </div>
 
@@ -216,17 +217,17 @@ export default function Stock() {
             {notice}
           </p>
           <MenuSearch value={search} onChange={setSearch} />
-          {hiddenErrors.length > 0 && <Alert>Isian ini belum benar tapi tidak tampil di hasil pencarian: {hiddenErrors.join(', ')}.</Alert>}
-          <p className="text-xs text-on-surface-variant">Ditahan = pesanan QRIS yang belum dibayar. Dilepas lagi kalau tidak jadi dibayar.</p>
+          {hiddenErrors.length > 0 && <Alert>{text.stock.hiddenErrors(hiddenErrors.join(', '))}</Alert>}
+          <p className="text-xs text-on-surface-variant">{text.stock.heldHint}</p>
           <div className="overflow-x-auto rounded-2xl bg-surface-container-lowest">
             <table className="w-full text-left text-sm">
               <thead className="text-sm text-on-surface-variant">
                 <tr>
-                  <th className="px-2 py-3 sm:px-4">Menu</th>
-                  <th className="px-2 py-3 sm:px-4">Stok</th>
-                  <th className="px-2 py-3 sm:px-4 text-right">Terjual</th>
-                  <th className="px-2 py-3 sm:px-4 text-right">Ditahan</th>
-                  <th className="px-2 py-3 sm:px-4 text-right">Sisa</th>
+                  <th className="px-2 py-3 sm:px-4">{text.common.menu}</th>
+                  <th className="px-2 py-3 sm:px-4">{text.common.stock}</th>
+                  <th className="px-2 py-3 sm:px-4 text-right">{text.stock.sold}</th>
+                  <th className="px-2 py-3 sm:px-4 text-right">{text.stock.held}</th>
+                  <th className="px-2 py-3 sm:px-4 text-right">{text.stock.left}</th>
                 </tr>
               </thead>
               <tbody>
@@ -240,7 +241,7 @@ export default function Stock() {
                       <td className="px-2 py-2 sm:px-4">
                         <input
                           inputMode="numeric"
-                          aria-label={`Stok ${row.name}`}
+                          aria-label={text.stock.stockOf(row.name)}
                           value={stockText(row)}
                           onChange={(event) => setDraft((current) => ({ ...current, [row.menu_id]: event.target.value.trim() }))}
                           className={`${inputClass} min-w-20 max-w-28 ${rowError ? 'ring-2 ring-error' : ''}`}
@@ -251,7 +252,7 @@ export default function Stock() {
                       <td className="px-2 py-3 sm:px-4 text-right">{row.held}</td>
                       <td className="px-2 py-3 sm:px-4 text-right">
                         {remaining === 0 ? (
-                          <span className="rounded bg-error-container px-2 py-1 text-xs font-bold text-on-error-container">Habis</span>
+                          <span className="rounded bg-error-container px-2 py-1 text-xs font-bold text-on-error-container">{text.common.soldOut}</span>
                         ) : (
                           <span className={threshold !== undefined && remaining <= threshold ? 'rounded bg-late px-2 py-1 font-bold text-on-late' : ''}>{remaining}</span>
                         )}
@@ -261,21 +262,21 @@ export default function Stock() {
                 })}
               </tbody>
             </table>
-            {shown.length === 0 && (rows.length ? <Empty icon="search_off" text="Menu tidak ditemukan." /> : <Empty icon="restaurant_menu" text="Belum ada menu." />)}
+            {shown.length === 0 && (rows.length ? <Empty icon="search_off" text={text.common.menuNotFound} /> : <Empty icon="restaurant_menu" text={text.menu.none} />)}
           </div>
           {/* Menempel di bawah layar, supaya tidak perlu menggulir melewati semua menu untuk menyimpan. */}
           <div className="sticky bottom-0 -mx-4 flex items-center justify-end gap-3 border-t border-surface-container-high bg-canvas px-4 py-3 md:-mx-8 md:px-8">
-            {saved && <span className="text-sm font-semibold text-ready">Tersimpan</span>}
+            {saved && <span className="text-sm font-semibold text-ready">{text.common.saved}</span>}
             {changed.length > 0 && (
               <>
-                <span className="text-sm text-on-surface-variant">{changed.length} menu belum disimpan</span>
+                <span className="text-sm text-on-surface-variant">{text.stock.unsaved(changed.length)}</span>
                 <button onClick={discard} disabled={save.isPending} className={buttonGhost}>
-                  Batalkan
+                  {text.stock.discard}
                 </button>
               </>
             )}
             <button onClick={() => save.mutate()} disabled={changed.length === 0 || hasInvalid || save.isPending} className={buttonPrimary}>
-              {save.isPending ? 'Menyimpan...' : 'Simpan'}
+              {save.isPending ? text.common.saving : text.common.save}
             </button>
           </div>
         </>

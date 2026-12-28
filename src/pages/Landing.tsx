@@ -67,7 +67,6 @@ export default function Landing() {
                 <div className="lg:self-center lg:pb-20">
                     <h2 className="call-name max-w-[16ch] text-balance text-5xl lg:text-7xl">{text.closingTitle}</h2>
                     <p className="mt-4 max-w-[46ch] text-lg leading-relaxed text-surface-container-high">{text.closingText}</p>
-                    {text.languageNote && <p className="mt-2 text-[15px] text-surface-container-high">{text.languageNote}</p>}
                     <Link to="/daftar" className={`${actionButton} mt-7 bg-primary-container text-on-primary hover:bg-primary-hover focus-visible:outline-white`}>{text.register}</Link>
                 </div>
                 {/* Laptop pemilik, sengaja terpotong tepi bawah dan kanan halaman. */}

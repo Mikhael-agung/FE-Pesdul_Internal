@@ -4,13 +4,14 @@ import type { Draft } from '../lib/offline';
 import { estimateTotal, MAX_QTY, putLine, stockLeft, type Line } from '../lib/orderEdit';
 import type { CashierMenu, OrderType } from '../lib/types';
 import { Alert, buttonPrimary, Empty, Icon, inputClass, stepButton } from './ui';
+import { text } from '../lib/language';
 
 const ORDER_TYPES: OrderType[] = ['takeaway', 'dine_in'];
 
 function CartLine({ line, menu, lines, onChange }: { line: Line; menu: CashierMenu | undefined; lines: Line[]; onChange: (line: Line) => void }) {
     // Daftar menu bisa diperbarui selagi pesanan disusun: menunya bisa sudah tidak ada.
     const left = menu ? stockLeft(menu, lines) : 0;
-    const problem = !menu ? 'Tidak dijual lagi. Hapus dari pesanan.' : left < 0 ? 'Stok tidak cukup. Kurangi jumlahnya.' : null;
+    const problem = !menu ? text.emergency.notSold : left < 0 ? text.emergency.notEnough : null;
     const options = [spiceLabel(line.spice), ...line.addons.map((addon) => addon.name)].filter(Boolean).join(', ');
 
     return (
@@ -23,11 +24,11 @@ function CartLine({ line, menu, lines, onChange }: { line: Line; menu: CashierMe
                     <p className="digits text-sm font-semibold">{rupiah(estimateTotal([line]))}</p>
                 </div>
                 <div className="flex shrink-0 items-center">
-                    <button onClick={() => onChange({ ...line, qty: line.qty - 1 })} aria-label={`Kurangi ${line.name}`} className={stepButton}>
+                    <button onClick={() => onChange({ ...line, qty: line.qty - 1 })} aria-label={text.common.decrease(line.name)} className={stepButton}>
                         <Icon name={line.qty === 1 ? 'delete' : 'remove'} />
                     </button>
                     <span className="digits w-8 text-center font-bold">{line.qty}</span>
-                    <button onClick={() => onChange({ ...line, qty: line.qty + 1 })} disabled={line.qty >= MAX_QTY || left <= 0} aria-label={`Tambah ${line.name}`} className={stepButton}>
+                    <button onClick={() => onChange({ ...line, qty: line.qty + 1 })} disabled={line.qty >= MAX_QTY || left <= 0} aria-label={text.common.increase(line.name)} className={stepButton}>
                         <Icon name="add" />
                     </button>
                 </div>
@@ -35,7 +36,7 @@ function CartLine({ line, menu, lines, onChange }: { line: Line; menu: CashierMe
             {problem && <p className="text-sm font-bold text-error">{problem}</p>}
             <label className="flex items-center gap-2.5 text-sm font-semibold">
                 <span>
-                    Catatan <span className="sr-only">{line.name}</span>
+                    {text.common.note} <span className="sr-only">{line.name}</span>
                 </span>
                 <input value={line.note} onChange={(event) => onChange({ ...line, note: event.target.value })} maxLength={200} className={inputClass} />
             </label>
@@ -60,7 +61,7 @@ export function OfflineCart({ draft, menusById, errorMessage, onChange, onPay }:
     return (
         <>
             <div className="min-h-32 flex-1 overflow-y-auto overscroll-contain">
-                {lines.length === 0 && <Empty icon="shopping_basket" text="Belum ada makanan. Tekan kotak menu untuk menambahkannya." />}
+                {lines.length === 0 && <Empty icon="shopping_basket" text={text.emergency.emptyCart} />}
                 <ul className="flex flex-col gap-2">
                     {lines.map((line) => (
                         <CartLine key={line.key} line={line} menu={menusById.get(line.menuId)} lines={lines} onChange={(changed) => onChange({ lines: putLine(lines, changed) })} />
@@ -77,19 +78,19 @@ export function OfflineCart({ draft, menusById, errorMessage, onChange, onPay }:
                 </div>
                 {orderType === 'dine_in' && (
                     <label className="flex items-center gap-3 whitespace-nowrap text-sm font-semibold">
-                        Nomor meja
+                        {text.common.tableNumber}
                         <input value={table} onChange={(event) => onChange({ table: event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10) })} className={inputClass} />
                     </label>
                 )}
                 <div className="flex items-center justify-between font-headline text-xl font-extrabold">
-                    <span>Total</span>
+                    <span>{text.common.total}</span>
                     <span data-testid="offline-total" className="digits">
                         {rupiah(total)}
                     </span>
                 </div>
                 {errorMessage && <Alert>{errorMessage}</Alert>}
                 <button onClick={onPay} disabled={!lines.length || !isStockEnough} className={`${buttonPrimary} h-14 w-full text-lg`}>
-                    Uang diterima {rupiah(total)}
+                    {text.emergency.received(rupiah(total))}
                 </button>
             </div>
         </>

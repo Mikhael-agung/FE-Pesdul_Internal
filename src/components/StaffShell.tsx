@@ -4,23 +4,25 @@ import { motion } from 'motion/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useStaff } from '../auth/StaffAuth';
 import { useLowStock } from '../hooks/useLowStock';
-import { LOCKED_OUT_TEXT, useIsDown } from '../lib/connection';
-import { ROLE_LABEL } from '../lib/format';
+import { lockedOutText, useIsDown } from '../lib/connection';
+import { roleLabels } from '../lib/format';
 import { TICKET_MOVE } from '../lib/motion';
 import type { StaffRole } from '../lib/types';
 import { BrandMark } from './BrandMark';
+import { LanguageButton } from './LanguageButton';
 import { ConnectionBanner } from './ConnectionBanner';
 import { StockAlert } from './StockAlert';
 import { Icon } from './ui';
+import { text } from '../lib/language';
 
-const LINKS: Partial<Record<StaffRole, { to: string; label: string }[]>> = {
+const navigationLinks = (): Partial<Record<StaffRole, { to: string; label: string }[]>> => ({
     kasir: [
-        { to: '/kasir', label: 'Papan' },
-        { to: '/antrean', label: 'Antrean' },
-        { to: '/kasir/transaksi', label: 'Transaksi' },
+        { to: '/kasir', label: text.nav.board },
+        { to: '/antrean', label: text.nav.queue },
+        { to: '/kasir/transaksi', label: text.nav.transactions },
     ],
-    dapur: [{ to: '/dapur', label: 'Dapur' }],
-};
+    dapur: [{ to: '/dapur', label: text.common.kitchen }],
+});
 const iconButton = 'flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold text-on-surface-variant hover:bg-surface-container-high lg:px-3';
 
 /** Kerangka kasir & dapur: header ringkas + tombol Perbarui global. */
@@ -29,13 +31,13 @@ export function StaffShell() {
     const queryClient = useQueryClient();
     const lowStocks = useLowStock();
     const { pathname } = useLocation();
-    const links = (staff && LINKS[staff.role]) ?? [];
+    const links = (staff && navigationLinks()[staff.role]) ?? [];
     // Tiga menu tidak muat sebaris dengan tombol lain di HP, jadi turun ke barisnya sendiri.
     const hasTabs = links.length > 1;
     const [refreshing, setRefreshing] = useState(false);
     const isDown = useIsDown();
     const leave = () => {
-        if (!isDown || staff?.role !== 'kasir' || confirm(`${LOCKED_OUT_TEXT} Tetap keluar?`)) void logout();
+        if (!isDown || staff?.role !== 'kasir' || confirm(text.connection.confirmLeave(lockedOutText()))) void logout();
     };
 
     // Ikon hanya berputar saat ditekan. Polling tiap 5 detik tidak perlu menarik perhatian.
@@ -57,7 +59,7 @@ export function StaffShell() {
                             {/* Di HP, logo lebar akan menutupi navigasi. */}
                             {staff && <BrandMark company={staff.company} className="max-md:max-w-8" />}
                             <span className={`max-w-60 truncate font-extrabold tracking-tight ${hasTabs ? 'max-md:hidden max-sm:block' : 'max-md:hidden'}`}>{staff?.company.name}</span>
-                            <span className="sr-only">{staff && ROLE_LABEL[staff.role]}</span>
+                            <span className="sr-only">{staff && roleLabels()[staff.role]}</span>
                         </div>
                         <nav className={`flex ${hasTabs ? 'max-sm:order-last max-sm:w-full' : ''}`}>
                             {links.map((link) => (
@@ -74,27 +76,28 @@ export function StaffShell() {
                         </nav>
                     </div>
                     <div className="flex items-center gap-1">
+                        <LanguageButton className="rounded-md text-on-surface-variant hover:bg-surface-container-high" />
                         <button
                             onClick={refresh}
-                            aria-label="Perbarui"
+                            aria-label={text.common.refresh}
                             className={iconButton}
                         >
                             <span className={`flex h-5 w-5 items-center justify-center ${refreshing ? 'animate-spin' : ''}`}>
                                 <Icon name="sync" />
                             </span>
-                            <span className="hidden lg:inline">Perbarui</span>
+                            <span className="hidden lg:inline">{text.common.refresh}</span>
                         </button>
-                        <NavLink to="/akun" aria-label="Akun" className={iconButton}>
+                        <NavLink to="/akun" aria-label={text.common.account} className={iconButton}>
                             <Icon name="person" />
                             <span className="hidden max-w-32 truncate lg:inline">{staff?.name}</span>
                         </NavLink>
                         <button
                             onClick={leave}
-                            aria-label="Keluar"
+                            aria-label={text.common.signOut}
                             className={iconButton}
                         >
                             <Icon name="logout" />
-                            <span className="hidden lg:inline">Keluar</span>
+                            <span className="hidden lg:inline">{text.common.signOut}</span>
                         </button>
                     </div>
                 </div>

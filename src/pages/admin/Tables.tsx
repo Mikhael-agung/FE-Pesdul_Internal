@@ -8,18 +8,19 @@ import { Field, FormFooter } from '../../components/Field';
 import { canPrintQr, tableLabel } from '../../lib/tableQr';
 import { QrSheet, TableQr } from '../../components/QrSheet';
 import { Alert, buttonGhost, buttonPrimary, Empty, ErrorBox, Icon, inputClass, Loading, Modal, Toggle } from '../../components/ui';
+import { text } from '../../lib/language';
 
 const FIELDS = ['number', 'order_type', 'is_active'];
-const ERRORS = { NOT_FOUND: 'Meja tidak ditemukan. Muat ulang halaman ini.' };
-const TYPES: { id: OrderType; label: string }[] = [
-  { id: 'dine_in', label: 'Meja makan' },
-  { id: 'takeaway', label: 'Titik takeaway' },
+const errorTexts = () => ({ NOT_FOUND: text.tables.notFound });
+const tableTypes = (): { id: OrderType; label: string }[] => [
+  { id: 'dine_in', label: text.tables.diningTable },
+  { id: 'takeaway', label: text.tables.takeawayPoint },
 ];
 
 type TableInput = 'manual' | 'auto';
-const TABLE_INPUTS: { id: TableInput; label: string; text: string }[] = [
-  { id: 'manual', label: 'Diketik pelanggan', text: 'Pelanggan mengetik nomor yang tertera di mejanya, walaupun men-scan QR meja.' },
-  { id: 'auto', label: 'Otomatis dari QR', text: 'Nomor terisi dari QR meja. Yang tidak men-scan tetap mengetik.' },
+const tableInputs = (): { id: TableInput; label: string; text: string }[] => [
+  { id: 'manual', label: text.tables.typed, text: text.tables.typedHint },
+  { id: 'auto', label: text.tables.automatic, text: text.tables.automaticHint },
 ];
 
 /** Cara nomor meja masuk ke pesanan di cabang ini. Hanya Super Admin. */
@@ -40,12 +41,12 @@ function TableInputSetting() {
 
   return (
     <section className="rounded-2xl bg-surface-container-lowest p-4">
-      <h2 id="table-input" className="mb-3 text-lg font-bold">Nomor meja di pesanan</h2>
+      <h2 id="table-input" className="mb-3 text-lg font-bold">{text.tables.numberInOrders}</h2>
       {modeQuery.isError ? (
         <ErrorBox onRetry={() => modeQuery.refetch()} />
       ) : (
         <div role="radiogroup" aria-labelledby="table-input" className="grid gap-3 md:grid-cols-2">
-          {TABLE_INPUTS.map(({ id, label, text }) => (
+          {tableInputs().map(({ id, label, text }) => (
             <label key={id} className={`flex cursor-pointer items-start gap-3 rounded-lg p-4 ${selected === id ? 'bg-secondary-fixed' : 'bg-surface-container-low'}`}>
               <input type="radio" name="table-input" checked={selected === id} disabled={!modeQuery.data || save.isPending} onChange={() => {
                   setPicked(id);
@@ -78,10 +79,10 @@ function TableForm({ table, onClose }: { table: DiningTable | null; onClose: () 
       onClose();
     },
   });
-  const errors = formErrors(save.error, FIELDS, ERRORS);
+  const errors = formErrors(save.error, FIELDS, errorTexts());
 
   return (
-    <Modal title={table ? `Ubah ${tableLabel(table)}` : 'Tambah Meja'} onClose={onClose}>
+    <Modal title={table ? text.common.edit(tableLabel(table)) : text.tables.add} onClose={onClose}>
       <form
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
@@ -90,10 +91,10 @@ function TableForm({ table, onClose }: { table: DiningTable | null; onClose: () 
         className="flex flex-col gap-4"
       >
         {!table && (
-          <Field label="Tipe" error={errors.of('order_type')} hint="Tidak bisa diganti setelah dibuat, karena QR-nya dicetak sesuai tipe.">
+          <Field label={text.tables.type} error={errors.of('order_type')} hint={text.tables.typeHint}>
             {(props) => (
               <select {...props} value={type} onChange={(event) => setType(event.target.value as OrderType)} className={inputClass}>
-                {TYPES.map((type) => (
+                {tableTypes().map((type) => (
                   <option key={type.id} value={type.id}>
                     {type.label}
                   </option>
@@ -102,17 +103,17 @@ function TableForm({ table, onClose }: { table: DiningTable | null; onClose: () 
             )}
           </Field>
         )}
-        <Field label="Nomor" error={errors.of('number')} hint="Huruf, angka, atau tanda hubung. Paling panjang 10.">
-          {(props) => <input {...props} value={number} onChange={(event) => setNumber(event.target.value.toUpperCase())} required maxLength={10} placeholder="mis. A1" autoComplete="off" className={inputClass} />}
+        <Field label={text.tables.number} error={errors.of('number')} hint={text.tables.numberHint}>
+          {(props) => <input {...props} value={number} onChange={(event) => setNumber(event.target.value.toUpperCase())} required maxLength={10} placeholder={text.tables.numberPlaceholder} autoComplete="off" className={inputClass} />}
         </Field>
         {table && (
           <div className="flex items-center justify-between gap-4 rounded-lg bg-surface-container-low p-3">
             <div>
-              <p className="text-sm font-semibold">Aktif</p>
-              <p className="text-sm text-on-surface-variant">QR meja nonaktif tidak bisa dipakai memesan.</p>
+              <p className="text-sm font-semibold">{text.common.active}</p>
+              <p className="text-sm text-on-surface-variant">{text.tables.inactiveHint}</p>
               {errors.of('is_active') && <p className="text-sm font-semibold text-error">{errors.of('is_active')}</p>}
             </div>
-            <Toggle label="Aktif" checked={isActive} onChange={setIsActive} />
+            <Toggle label={text.common.active} checked={isActive} onChange={setIsActive} />
           </div>
         )}
         <FormFooter error={errors.general} isBusy={save.isPending} onCancel={onClose} />
@@ -139,19 +140,19 @@ function QrDialog({ table, onClose, onPrint }: { table: DiningTable; onClose: ()
             <TableQr company={company} table={table} size={220} />
           </div>
         )}
-        {reset.isSuccess && <Alert tone="info">QR baru sudah dibuat. Cetak dan ganti QR yang tertempel, karena yang lama sudah tidak berlaku.</Alert>}
-        {reset.isError && <Alert>{friendlyError(reset.error, ERRORS)}</Alert>}
+        {reset.isSuccess && <Alert tone="info">{text.tables.newQr}</Alert>}
+        {reset.isError && <Alert>{friendlyError(reset.error, errorTexts())}</Alert>}
         <div className="grid grid-cols-2 gap-2">
           <button
-            onClick={() => confirm(`Ganti QR ${tableLabel(table)}? QR yang sudah tertempel langsung tidak berlaku.`) && reset.mutate()}
+            onClick={() => confirm(text.tables.confirmReset(tableLabel(table))) && reset.mutate()}
             disabled={reset.isPending}
             className={buttonGhost}
           >
-            Ganti QR
+            {text.tables.replaceQr}
           </button>
           <button onClick={onPrint} disabled={!canPrintQr} className={buttonPrimary}>
             <Icon name="print" />
-            Cetak
+            {text.print.print}
           </button>
         </div>
       </div>
@@ -176,15 +177,15 @@ export default function Tables() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="call-name text-4xl">Meja & QR</h1>
+        <h1 className="call-name text-4xl">{text.nav.tables}</h1>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => setPrinting(active)} disabled={!canPrintQr || active.length === 0} className={buttonGhost}>
             <Icon name="print" />
-            Cetak semua QR
+            {text.tables.printAll}
           </button>
           <button onClick={() => setForm('new')} className={buttonPrimary}>
             <Icon name="add" />
-            Tambah Meja
+            {text.tables.add}
           </button>
         </div>
       </div>
@@ -192,15 +193,15 @@ export default function Tables() {
       {role === 'super_admin' && <TableInputSetting />}
       {!canPrintQr && (
         <div className="rounded-lg bg-late p-4 text-[15px] text-on-late">
-          <p className="font-bold">QR belum bisa dicetak</p>
-          <p className="mt-0.5">Alamat aplikasi pelanggan belum diatur di server ini. Meja tetap bisa disiapkan dari sekarang.</p>
+          <p className="font-bold">{text.tables.cantPrint}</p>
+          <p className="mt-0.5">{text.tables.cantPrintHint}</p>
         </div>
       )}
       {tablesQuery.isLoading && <Loading />}
       {tablesQuery.isError && <ErrorBox onRetry={() => tablesQuery.refetch()} />}
-      {tablesQuery.isSuccess && list.length === 0 && <Empty icon="table_restaurant" text="Belum ada meja di cabang ini. Tambahkan untuk membuat QR-nya." />}
+      {tablesQuery.isSuccess && list.length === 0 && <Empty icon="table_restaurant" text={text.tables.noneAddOne} />}
 
-      {TYPES.map(({ id, label }) => {
+      {tableTypes().map(({ id, label }) => {
         const tables = list.filter((table) => table.order_type === id);
         if (tables.length === 0) return null;
         return (
@@ -213,13 +214,13 @@ export default function Tables() {
                 <li key={table.id} data-testid="table-card" className={`flex flex-col gap-3 rounded-2xl p-4 ${table.is_active ? 'bg-surface-container-lowest' : 'bg-surface-container'}`}>
                   <div className="flex items-start justify-between gap-2">
                     <p className={`call-name digits min-h-12 min-w-0 text-5xl wrap-anywhere ${table.is_active ? '' : 'text-on-surface-variant'}`}>{table.number}</p>
-                    {!table.is_active && <p className="text-sm font-semibold text-on-surface-variant">Nonaktif</p>}
+                    {!table.is_active && <p className="text-sm font-semibold text-on-surface-variant">{text.common.inactive}</p>}
                   </div>
                   <div className="mt-auto flex gap-2">
                     <button onClick={() => setQrId(table.id)} aria-label={`QR ${tableLabel(table)}`} className="press flex h-11 flex-1 items-center justify-center rounded-lg bg-surface-container-high hover:bg-outline-variant">
                       <Icon name="qr_code_2" size={24} />
                     </button>
-                    <button onClick={() => setForm(table)} aria-label={`Ubah ${tableLabel(table)}`} className="press flex h-11 flex-1 items-center justify-center rounded-lg bg-surface-container-high hover:bg-outline-variant">
+                    <button onClick={() => setForm(table)} aria-label={text.common.edit(tableLabel(table))} className="press flex h-11 flex-1 items-center justify-center rounded-lg bg-surface-container-high hover:bg-outline-variant">
                       <Icon name="edit" />
                     </button>
                   </div>

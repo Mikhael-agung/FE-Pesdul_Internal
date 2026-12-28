@@ -2,12 +2,13 @@ import { useId, useState, type ReactNode } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { downloadError, downloadReport } from '../lib/download';
-import { EXPORT_LABEL, percent, rupiah } from '../lib/format';
+import { exportLabels, percent, rupiah } from '../lib/format';
 import { TICKET_MOVE } from '../lib/motion';
 import { detailedError } from '../lib/api';
 import type { DateRange } from '../lib/report';
 import type { ExportType } from '../lib/types';
 import { Alert, buttonGhost, ErrorBox, Icon, Loading } from './ui';
+import { text } from '../lib/language';
 
 export const cardClass = 'min-w-0 rounded-2xl bg-surface-container-lowest p-5 sm:p-6';
 export const reportButton = `${buttonGhost} whitespace-nowrap max-sm:flex-auto max-sm:px-2`;
@@ -52,7 +53,7 @@ function DownloadButton({ type, isBusy, onClick }: { type: ExportType; isBusy: b
     return (
         <button onClick={onClick} disabled={isBusy} className={reportButton}>
             <Icon name="download" />
-            {isBusy ? 'Mengunduh...' : `Unduh ${EXPORT_LABEL[type].toLowerCase()}`}
+            {isBusy ? text.reports.downloading : text.reports.download(exportLabels()[type].toLowerCase())}
         </button>
     );
 }
@@ -79,7 +80,7 @@ export function ReportTop({ note, type, range, children }: { note: string; type?
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                 <p className="max-w-3xl flex-1 basis-72 text-sm text-on-surface-variant">
                     {note}
-                    {type && ' File unduhannya bisa dibuka di Excel.'}
+                    {type && text.reports.excelHint}
                 </p>
                 {type && (
                     <div className="flex flex-wrap gap-2 max-sm:w-full">
@@ -119,7 +120,7 @@ export function ExpandButton({ total, shown, isExpanded, onToggle }: { total: nu
     if (total <= shown) return null;
     return (
         <button onClick={onToggle} className={`${buttonGhost} mt-3 w-full`}>
-            {isExpanded ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${total})`}
+            {isExpanded ? text.reports.showLess : text.reports.showAll(total)}
         </button>
     );
 }

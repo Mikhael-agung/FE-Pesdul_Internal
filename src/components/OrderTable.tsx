@@ -5,8 +5,9 @@ import { api, friendlyError } from '../lib/api';
 import type { CallableTable, StaffOrder } from '../lib/types';
 import { TableChoices } from './TableChoices';
 import { Alert, buttonGhost, Icon } from './ui';
+import { text } from '../lib/language';
 
-const ERRORS = { ORDER_NOT_EDITABLE: 'Meja pesanan ini sudah tidak bisa diganti.' };
+const errorTexts = () => ({ ORDER_NOT_EDITABLE: text.order.tableLocked });
 
 /** Kasir mengisi atau membetulkan meja pesanan makan di tempat, sampai makanannya diambil. */
 export function OrderTable({ order, onChanged }: { order: StaffOrder; onChanged: (order: StaffOrder) => void }) {
@@ -26,9 +27,9 @@ export function OrderTable({ order, onChanged }: { order: StaffOrder; onChanged:
 
     return (
         <div className="flex flex-col gap-3">
-            {!order.table_number && <p className="rounded-md bg-late p-3 text-sm font-semibold text-on-late">Nomor meja belum diisi. Tanyakan ke pelanggan.</p>}
-            {change.isError && <Alert>{friendlyError(change.error, ERRORS)}</Alert>}
-            {isPicking && <TableChoices unavailable={order.table_number ? { [order.table_number]: 'Sekarang' } : {}} isBusy={change.isPending} onPick={(table) => change.mutate(table)} />}
+            {!order.table_number && <p className="rounded-md bg-late p-3 text-sm font-semibold text-on-late">{text.order.askTable}</p>}
+            {change.isError && <Alert>{friendlyError(change.error, errorTexts())}</Alert>}
+            {isPicking && <TableChoices unavailable={order.table_number ? { [order.table_number]: text.order.currentTable } : {}} isBusy={change.isPending} onPick={(table) => change.mutate(table)} />}
             <button
                 onClick={() => {
                     change.reset();
@@ -38,7 +39,7 @@ export function OrderTable({ order, onChanged }: { order: StaffOrder; onChanged:
                 className={buttonGhost}
             >
                 {!isPicking && <Icon name="table_restaurant" />}
-                {isPicking ? 'Tidak jadi' : order.table_number ? 'Ganti meja' : 'Isi nomor meja'}
+                {isPicking ? text.order.keepTable : order.table_number ? text.order.changeTable : text.order.enterTable}
             </button>
         </div>
     );

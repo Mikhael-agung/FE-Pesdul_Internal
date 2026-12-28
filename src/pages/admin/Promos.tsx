@@ -7,6 +7,7 @@ import { MAX_PHOTO_SIZE, shrinkPhoto } from '../../lib/shrinkPhoto';
 import type { AdminMenu, Promo } from '../../lib/types';
 import { Field, FormFooter } from '../../components/Field';
 import { Alert, buttonPrimary, Empty, ErrorBox, Icon, inputClass, Loading, Modal, Toggle } from '../../components/ui';
+import { text } from '../../lib/language';
 
 /** Sama dengan batas di BE. */
 const MAX_PROMOS = 5;
@@ -41,22 +42,22 @@ const useMenus = () =>
 
 const imageProblem = (file: File | null) => {
   if (!file) return undefined;
-  if (!IMAGE_TYPES.includes(file.type)) return 'Gambar harus JPG, PNG, atau WebP.';
-  return file.size > MAX_PHOTO_SIZE ? 'Ukuran gambar maksimal 20 MB.' : undefined;
+  if (!IMAGE_TYPES.includes(file.type)) return text.promo.imageFormat;
+  return file.size > MAX_PHOTO_SIZE ? text.promo.imageSize : undefined;
 };
 
 /** Tanggal selesai masih tampil sampai hari itu habis. */
 function statusOf(promo: Promo) {
-  if (!promo.is_active) return { label: 'Dimatikan', color: 'bg-surface-container-high text-on-surface' };
-  if (promo.ends_on && promo.ends_on < today()) return { label: 'Sudah selesai', color: 'bg-surface-container-high text-on-surface' };
-  if (promo.starts_on && promo.starts_on > today()) return { label: 'Belum mulai', color: 'bg-amber-100 text-amber-800' };
-  return { label: 'Tampil', color: 'bg-ready-container text-ready' };
+  if (!promo.is_active) return { label: text.promo.off, color: 'bg-surface-container-high text-on-surface' };
+  if (promo.ends_on && promo.ends_on < today()) return { label: text.promo.ended, color: 'bg-surface-container-high text-on-surface' };
+  if (promo.starts_on && promo.starts_on > today()) return { label: text.promo.notStarted, color: 'bg-amber-100 text-amber-800' };
+  return { label: text.promo.live, color: 'bg-ready-container text-ready' };
 }
 
 function datesOf({ starts_on: from, ends_on: to }: Promo) {
   if (from && to) return rangeLabel({ from, to });
-  if (from) return `Mulai ${rangeLabel({ from, to: from })}`;
-  return to ? `Sampai ${rangeLabel({ from: to, to })}` : 'Tanpa batas tanggal';
+  if (from) return text.promo.startsOn(rangeLabel({ from, to: from }));
+  return to ? text.promo.endsOn(rangeLabel({ from: to, to })) : text.promo.noDates;
 }
 
 function PromoForm({ promo, onClose }: { promo: Promo | null; onClose: () => void }) {
@@ -104,15 +105,15 @@ function PromoForm({ promo, onClose }: { promo: Promo | null; onClose: () => voi
   };
 
   return (
-    <Modal title={promo ? 'Ubah Promo' : 'Tambah Promo'} onClose={onClose}>
+    <Modal title={promo ? text.promo.edit : text.promo.add} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <Field label="Judul" error={errors.of('title')} hint="Dibacakan untuk pelanggan tunanetra, dan tampil kalau gambarnya gagal dimuat.">
-          {(props) => <input {...props} value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={60} placeholder="mis. Paket Hemat 25rb" className={inputClass} />}
+        <Field label={text.promo.titleLabel} error={errors.of('title')} hint={text.promo.titleHint}>
+          {(props) => <input {...props} value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={60} placeholder={text.promo.titlePlaceholder} className={inputClass} />}
         </Field>
-        <Field label="Gambar" error={problem ?? errors.of('image')} hint="Pakai 1200 × 480 piksel supaya banner terisi penuh. Bentuk lain dikecilkan otomatis dan sisinya buram. JPG, PNG, atau WebP.">
+        <Field label={text.promo.image} error={problem ?? errors.of('image')} hint={text.promo.imageHint}>
           {(props) => (
             <>
-              {previewUrl && <BannerImage src={previewUrl} alt="Pratinjau banner" />}
+              {previewUrl && <BannerImage src={previewUrl} alt={text.promo.preview} />}
               <input
                 {...props}
                 type="file"
@@ -124,30 +125,30 @@ function PromoForm({ promo, onClose }: { promo: Promo | null; onClose: () => voi
             </>
           )}
         </Field>
-        <Field label="Dibuka saat diketuk" error={errors.of('menu_id')} hint={menus.isError ? 'Daftar menu gagal dimuat. Tutup lalu buka lagi.' : undefined}>
+        <Field label={text.promo.opens} error={errors.of('menu_id')} hint={menus.isError ? text.promo.menusFailed : undefined}>
           {(props) => (
             <select {...props} value={menuId} onChange={(event) => setMenuId(event.target.value)} disabled={!menus.data} className={inputClass}>
-              <option value="">Tidak membuka apa-apa</option>
+              <option value="">{text.promo.opensNothing}</option>
               {menus.data?.map((menu) => (
                 <option key={menu.id} value={menu.id}>
                   {menu.name}
-                  {!menu.is_active && ' (nonaktif)'}
+                  {!menu.is_active && ` ${text.common.inactiveNote}`}
                 </option>
               ))}
             </select>
           )}
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Mulai" error={errors.of('starts_on')} hint="Kosong: langsung tampil.">
+          <Field label={text.promo.start} error={errors.of('starts_on')} hint={text.promo.startHint}>
             {(props) => <input {...props} type="date" value={startsOn} max={endsOn || undefined} onChange={(event) => setStartsOn(event.target.value)} className={inputClass} />}
           </Field>
-          <Field label="Selesai" error={errors.of('ends_on')} hint="Kosong: sampai dimatikan.">
+          <Field label={text.promo.end} error={errors.of('ends_on')} hint={text.promo.endHint}>
             {(props) => <input {...props} type="date" value={endsOn} min={startsOn || undefined} onChange={(event) => setEndsOn(event.target.value)} className={inputClass} />}
           </Field>
         </div>
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-semibold">Aktif</p>
-          <Toggle label="Aktif" checked={isActive} onChange={setIsActive} />
+          <p className="text-sm font-semibold">{text.common.active}</p>
+          <Toggle label={text.common.active} checked={isActive} onChange={setIsActive} />
         </div>
         <FormFooter error={errors.general} isBusy={save.isPending} isDisabled={!!problem} onCancel={onClose} />
       </form>
@@ -167,7 +168,7 @@ export default function Promos() {
 
   const result = {
     onSuccess: () => setErrorMessage(''),
-    onError: (error: unknown) => setErrorMessage(friendlyError(error, { NOT_FOUND: 'Promo ini sudah dihapus.' })),
+    onError: (error: unknown) => setErrorMessage(friendlyError(error, { NOT_FOUND: text.promo.deleted })),
     // Juga setelah gagal: biasanya karena daftarnya sudah diubah di perangkat lain.
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['promos'] }),
   };
@@ -205,21 +206,21 @@ export default function Promos() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="call-name text-4xl">Promo</h1>
+        <h1 className="call-name text-4xl">{text.nav.promos}</h1>
         <button onClick={() => setForm('new')} disabled={!promosQuery.isSuccess || isFull} className={buttonPrimary}>
           <Icon name="add" />
-          Tambah Promo
+          {text.promo.add}
         </button>
       </div>
       <p className="-mt-2 text-[15px] text-on-surface-variant">
-        Banner di halaman menu pelanggan, di semua cabang. Banner tidak mengubah harga: untuk potongan harga, ubah juga harga menunya.
-        {isFull && ` Paling banyak ${MAX_PROMOS} promo, hapus salah satu untuk menambah.`}
+        {text.promo.hint}
+        {isFull && text.promo.limit(MAX_PROMOS)}
       </p>
 
       {errorMessage && <Alert>{errorMessage}</Alert>}
       {promosQuery.isLoading && <Loading />}
       {promosQuery.isError && <ErrorBox onRetry={() => promosQuery.refetch()} />}
-      {promosQuery.isSuccess && list.length === 0 && <Empty icon="campaign" text="Belum ada promo." />}
+      {promosQuery.isSuccess && list.length === 0 && <Empty icon="campaign" text={text.promo.none} />}
 
       <ul className="flex flex-col gap-3">
         {list.map((promo, index) => {
@@ -232,7 +233,7 @@ export default function Promos() {
                 <h2 className="font-headline font-bold wrap-anywhere">{promo.title}</h2>
                 <p className="mt-1 text-sm text-on-surface-variant wrap-anywhere">
                   {datesOf(promo)}
-                  {menu && ` · Membuka ${menu.name}`}
+                  {menu && text.promo.opensItem(menu.name)}
                 </p>
                 <span data-testid="promo-status" className={`mt-2 inline-block rounded px-2.5 py-1 text-xs font-bold ${status.color}`}>
                   {status.label}
@@ -240,25 +241,25 @@ export default function Promos() {
               </div>
               {/* Di iPad menu samping ikut memakan tempat, jadi tombolnya baru sebaris di layar lebar. */}
               <div className="flex w-full items-center xl:w-auto">
-                <button onClick={() => move(index, -1)} disabled={isBusy || index === 0} aria-label={`Naikkan ${promo.title}`} className={iconButton}>
+                <button onClick={() => move(index, -1)} disabled={isBusy || index === 0} aria-label={text.promo.moveUp(promo.title)} className={iconButton}>
                   <Icon name="arrow_upward" />
                 </button>
-                <button onClick={() => move(index, 1)} disabled={isBusy || index === list.length - 1} aria-label={`Turunkan ${promo.title}`} className={iconButton}>
+                <button onClick={() => move(index, 1)} disabled={isBusy || index === list.length - 1} aria-label={text.promo.moveDown(promo.title)} className={iconButton}>
                   <Icon name="arrow_downward" />
                 </button>
-                <button onClick={() => setForm(promo)} aria-label={`Ubah ${promo.title}`} className={iconButton}>
+                <button onClick={() => setForm(promo)} aria-label={text.common.edit(promo.title)} className={iconButton}>
                   <Icon name="edit" />
                 </button>
                 <button
-                  onClick={() => confirm(`Hapus promo "${promo.title}" beserta gambarnya?`) && remove.mutate(promo)}
+                  onClick={() => confirm(text.promo.confirmDelete(promo.title)) && remove.mutate(promo)}
                   disabled={isBusy}
-                  aria-label={`Hapus ${promo.title}`}
+                  aria-label={text.common.delete(promo.title)}
                   className={`${iconButton} text-error`}
                 >
                   <Icon name="delete" />
                 </button>
                 <span className="ml-auto flex pl-2">
-                  <Toggle label={`Aktif ${promo.title}`} checked={promo.is_active} disabled={isBusy} onChange={() => setActive.mutate(promo)} />
+                  <Toggle label={text.menu.activeLabel(promo.title)} checked={promo.is_active} disabled={isBusy} onChange={() => setActive.mutate(promo)} />
                 </span>
               </div>
             </li>

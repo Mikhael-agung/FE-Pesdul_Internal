@@ -9,6 +9,7 @@ import { matchesSearch } from '../../lib/search';
 import type { AdminMenu, Category } from '../../lib/types';
 import { MenuSearch } from '../../components/MenuSearch';
 import { Alert, buttonGhost, buttonPrimary, Empty, ErrorBox, Icon, inputClass, Loading, Modal, Toggle } from '../../components/ui';
+import { text } from '../../lib/language';
 
 const useCategories = () =>
   useQuery({
@@ -70,8 +71,8 @@ function MenuForm({ menu, categories, onClose }: { menu: AdminMenu | null; categ
 
   const pickPhoto = (file: File | null) => {
     setErrorMessage('');
-    if (file && !PHOTO_TYPES.includes(file.type)) return setErrorMessage('Foto harus jpg, png, atau webp.');
-    if (file && file.size > MAX_PHOTO_SIZE) return setErrorMessage('Ukuran foto maksimal 20 MB.');
+    if (file && !PHOTO_TYPES.includes(file.type)) return setErrorMessage(text.menu.photoFormat);
+    if (file && file.size > MAX_PHOTO_SIZE) return setErrorMessage(text.menu.photoSize);
     setPhoto(file);
     if (!file) return;
     setRemovePhoto(false);
@@ -90,21 +91,21 @@ function MenuForm({ menu, categories, onClose }: { menu: AdminMenu | null; categ
   const labelClass = 'flex flex-col gap-1.5 text-sm font-semibold';
 
   return (
-    <Modal title={menu ? 'Ubah Menu' : 'Tambah Menu'} onClose={onClose}>
+    <Modal title={menu ? text.menu.edit : text.menu.add} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className={labelClass}>
-          Nama
+          {text.log.name}
           <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required maxLength={120} className={inputClass} />
           {fieldError('name') && <span className="text-xs font-normal text-error">{fieldError('name')}</span>}
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className={labelClass}>
-            Harga (Rp)
+            {text.menu.price}
             <input inputMode="numeric" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value.replace(/\D/g, '') })} required className={inputClass} />
             {fieldError('price') && <span className="text-xs font-normal text-error">{fieldError('price')}</span>}
           </label>
           <label className={labelClass}>
-            Kategori
+            {text.common.category}
             <select value={form.category_id} onChange={(event) => setForm({ ...form, category_id: event.target.value })} required className={inputClass}>
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
@@ -117,7 +118,7 @@ function MenuForm({ menu, categories, onClose }: { menu: AdminMenu | null; categ
         </div>
 
         <label className={labelClass}>
-          Deskripsi
+          {text.menu.description}
           <textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={3} maxLength={300} className={inputClass} />
           <span className="text-xs font-normal text-on-surface-variant">{form.description.length}/300</span>
           {fieldError('description') && <span className="text-xs font-normal text-error">{fieldError('description')}</span>}
@@ -128,7 +129,7 @@ function MenuForm({ menu, categories, onClose }: { menu: AdminMenu | null; categ
           <div className="flex flex-col gap-2">
             <label className={`${buttonGhost} cursor-pointer`}>
               <Icon name="upload" />
-              {photo ? 'Ganti foto' : 'Pilih foto'}
+              {photo ? text.menu.changePhoto : text.menu.choosePhoto}
               <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => pickPhoto(event.target.files?.[0] ?? null)} />
             </label>
             {(photo || (menu?.has_photo && !removePhoto)) && (
@@ -140,7 +141,7 @@ function MenuForm({ menu, categories, onClose }: { menu: AdminMenu | null; categ
                   if (menu?.has_photo) setRemovePhoto(true);
                 }}
               >
-                {photo ? 'Batalkan foto' : 'Pakai gambar default'}
+                {photo ? text.menu.undoPhoto : text.menu.useDefaultPhoto}
               </button>
             )}
           </div>
@@ -149,26 +150,26 @@ function MenuForm({ menu, categories, onClose }: { menu: AdminMenu | null; categ
 
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold">Level pedas</p>
-            <p className="text-xs text-on-surface-variant">Konsumen memilih level sebelum masuk keranjang.</p>
+            <p className="text-sm font-semibold">{text.menu.spiceLevel}</p>
+            <p className="text-xs text-on-surface-variant">{text.menu.spiceHint}</p>
           </div>
-          <Toggle label="Level pedas" checked={form.has_spice_level} onChange={(isChecked) => setForm({ ...form, has_spice_level: isChecked })} />
+          <Toggle label={text.menu.spiceLevel} checked={form.has_spice_level} onChange={(isChecked) => setForm({ ...form, has_spice_level: isChecked })} />
         </div>
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold">Aktif</p>
-            <p className="text-xs text-on-surface-variant">Nonaktif = tidak tampil ke konsumen.</p>
+            <p className="text-sm font-semibold">{text.common.active}</p>
+            <p className="text-xs text-on-surface-variant">{text.menu.inactiveHint}</p>
           </div>
-          <Toggle label="Aktif" checked={form.is_active} onChange={(isChecked) => setForm({ ...form, is_active: isChecked })} />
+          <Toggle label={text.common.active} checked={form.is_active} onChange={(isChecked) => setForm({ ...form, is_active: isChecked })} />
         </div>
 
         {errorMessage && <Alert>{errorMessage}</Alert>}
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={onClose} className={buttonGhost}>
-            Batal
+            {text.common.cancel}
           </button>
           <button type="submit" disabled={save.isPending || !form.category_id} className={buttonPrimary}>
-            {save.isPending ? 'Menyimpan...' : 'Simpan'}
+            {save.isPending ? text.common.saving : text.common.save}
           </button>
         </div>
       </form>
@@ -213,30 +214,30 @@ function Categories({ categories }: { categories: Category[] }) {
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl bg-surface-container-lowest p-4">
-      <h2 className="font-headline font-bold">Kategori</h2>
+      <h2 className="font-headline font-bold">{text.common.category}</h2>
       {errorMessage && <Alert>{errorMessage}</Alert>}
       <ul className="flex flex-col gap-2">
         {categories.map((category) => (
           <li key={category.id} className="flex items-center gap-2">
             {editing?.id === category.id ? (
               <>
-                <input aria-label="Nama kategori" value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} className={inputClass} />
+                <input aria-label={text.menu.categoryName} value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} className={inputClass} />
                 <button onClick={() => rename.mutate()} disabled={!editing.name.trim() || rename.isPending} className={buttonPrimary}>
-                  Simpan
+                  {text.common.save}
                 </button>
                 <button onClick={() => setEditing(null)} className={buttonGhost}>
-                  Batal
+                  {text.common.cancel}
                 </button>
               </>
             ) : (
               <>
                 <span className="flex-1 text-sm font-semibold">{category.name}</span>
-                <button onClick={() => setEditing({ id: category.id, name: category.name })} aria-label={`Ubah ${category.name}`} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-surface-container-high">
+                <button onClick={() => setEditing({ id: category.id, name: category.name })} aria-label={text.common.edit(category.name)} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-surface-container-high">
                   <Icon name="edit" />
                 </button>
                 <button
-                  onClick={() => confirm(`Hapus kategori "${category.name}"?`) && deleteCategory.mutate(category.id)}
-                  aria-label={`Hapus ${category.name}`}
+                  onClick={() => confirm(text.menu.confirmDeleteCategory(category.name)) && deleteCategory.mutate(category.id)}
+                  aria-label={text.common.delete(category.name)}
                   className="flex h-9 w-9 items-center justify-center rounded-full text-error hover:bg-error-container"
                 >
                   <Icon name="delete" />
@@ -253,9 +254,9 @@ function Categories({ categories }: { categories: Category[] }) {
         }}
         className="flex gap-2"
       >
-        <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Kategori baru" aria-label="Kategori baru" className={inputClass} />
+        <input value={name} onChange={(event) => setName(event.target.value)} placeholder={text.menu.newCategory} aria-label={text.menu.newCategory} className={inputClass} />
         <button type="submit" disabled={!name.trim() || add.isPending} className={buttonPrimary}>
-          Tambah
+          {text.common.add}
         </button>
       </form>
     </div>
@@ -312,11 +313,11 @@ export default function Menus() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="call-name text-4xl">Kelola Menu</h1>
+        <h1 className="call-name text-4xl">{text.menu.title}</h1>
         {canManage && (
           <button onClick={() => setForm('new')} disabled={!categories.data?.length} className={buttonPrimary}>
             <Icon name="add" />
-            Tambah Menu
+            {text.menu.add}
           </button>
         )}
       </div>
@@ -327,25 +328,25 @@ export default function Menus() {
             <div className="col-span-2 sm:col-span-1">
               <MenuSearch value={search} onChange={setSearch} />
             </div>
-            <select aria-label="Filter kategori" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} className={inputClass}>
-              <option value="">Semua kategori</option>
+            <select aria-label={text.menu.filterCategory} value={categoryId} onChange={(event) => setCategoryId(event.target.value)} className={inputClass}>
+              <option value="">{text.menu.allCategories}</option>
               {categories.data?.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}
                 </option>
               ))}
             </select>
-            <select aria-label="Filter status" value={active} onChange={(event) => setActive(event.target.value)} className={inputClass}>
-              <option value="">Semua status</option>
-              <option value="1">Aktif</option>
-              <option value="0">Nonaktif</option>
+            <select aria-label={text.menu.filterStatus} value={active} onChange={(event) => setActive(event.target.value)} className={inputClass}>
+              <option value="">{text.menu.allStatuses}</option>
+              <option value="1">{text.common.active}</option>
+              <option value="0">{text.common.inactive}</option>
             </select>
           </div>
 
           {errorMessage && <Alert>{errorMessage}</Alert>}
           {menusQuery.isLoading && <Loading />}
           {menusQuery.isError && <ErrorBox onRetry={() => menusQuery.refetch()} />}
-          {menusQuery.isSuccess && list.length === 0 && (menusQuery.data.length ? <Empty icon="search_off" text="Menu tidak ditemukan." /> : <Empty icon="restaurant_menu" text="Belum ada menu." />)}
+          {menusQuery.isSuccess && list.length === 0 && (menusQuery.data.length ? <Empty icon="search_off" text={text.common.menuNotFound} /> : <Empty icon="restaurant_menu" text={text.menu.none} />)}
 
           <ul className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             {list.map((menu) => (
@@ -356,13 +357,13 @@ export default function Menus() {
                   ) : (
                     <div className="flex aspect-[16/9] w-full flex-col items-center justify-center gap-1.5 bg-surface-container text-sm text-on-surface-variant">
                       <Icon name="restaurant" size={36} />
-                      Belum ada foto
+                      {text.menu.noPhoto}
                     </div>
                   )}
                   {canManage && (
                     <button
                       onClick={() => setForm(menu)}
-                      aria-label={`Ubah ${menu.name}`}
+                      aria-label={text.common.edit(menu.name)}
                       className="press absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-xl bg-white text-on-surface hover:bg-surface-container-high"
                     >
                       <Icon name="edit" />
@@ -372,8 +373,8 @@ export default function Menus() {
                 <div className="flex flex-1 flex-col gap-1 p-4">
                   <p className="text-lg font-bold leading-snug wrap-anywhere">{menu.name}</p>
                   <p className="text-sm text-on-surface-variant">
-                    {menu.category?.name ?? 'Tanpa kategori'}
-                    {menu.has_spice_level && ', ada level pedas'}
+                    {menu.category?.name ?? text.menu.noCategory}
+                    {menu.has_spice_level && text.menu.hasSpice}
                   </p>
                   <p className="call-name digits mt-2 text-2xl">{rupiah(menu.price)}</p>
                 </div>
@@ -381,14 +382,14 @@ export default function Menus() {
                   <div className="flex gap-6 border-t border-surface-container-high px-4 py-3 text-sm font-semibold">
                     {menu.is_available_in_branch !== null && (
                       <span className="flex items-center gap-2.5">
-                        <Toggle label={`Dijual ${menu.name}`} checked={menu.is_available_in_branch} disabled={setSold.isPending} onChange={() => setSold.mutate(menu)} />
-                        Dijual
+                        <Toggle label={text.menu.soldLabel(menu.name)} checked={menu.is_available_in_branch} disabled={setSold.isPending} onChange={() => setSold.mutate(menu)} />
+                        {text.menu.sold}
                       </span>
                     )}
                     {canManage && (
                       <span className="flex items-center gap-2.5">
-                        <Toggle label={`Aktif ${menu.name}`} checked={menu.is_active} disabled={toggle.isPending} onChange={() => toggle.mutate(menu)} />
-                        Aktif
+                        <Toggle label={text.menu.activeLabel(menu.name)} checked={menu.is_active} disabled={toggle.isPending} onChange={() => toggle.mutate(menu)} />
+                        {text.common.active}
                       </span>
                     )}
                   </div>

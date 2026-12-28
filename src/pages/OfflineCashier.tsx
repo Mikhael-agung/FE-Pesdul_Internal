@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useStaff } from '../auth/StaffAuth';
+import { LanguageButton } from '../components/LanguageButton';
 import { BrandMark } from '../components/BrandMark';
 import { StrandedNotice } from '../components/ConnectionBanner';
 import { OfflineCart } from '../components/OfflineCart';
@@ -15,6 +16,7 @@ import { addToQueue, EMPTY_DRAFT, menusAfter, newId, nextNumber, readDraft, save
 import { estimateTotal, hasOptions, putLine, type Line } from '../lib/orderEdit';
 import type { CashierMenu } from '../lib/types';
 import { Options } from './ReplaceItems';
+import { text } from '../lib/language';
 
 /** Batas server per pesanan. */
 const MAX_LINES = 50;
@@ -87,7 +89,7 @@ function OrderScreen({ owner, cashierName, snapshot, queue, onPaid }: { owner: s
                 note: line.note.trim() || null,
                 addons: line.addons.map((addon) => ({
                     addon_id: addon.id!,
-                    group_name: menusById.get(line.menuId)?.addon_groups.find((group) => group.addons.some((other) => other.id === addon.id))?.name ?? 'Tambahan',
+                    group_name: menusById.get(line.menuId)?.addon_groups.find((group) => group.addons.some((other) => other.id === addon.id))?.name ?? text.emergency.extras,
                     name: addon.name,
                     price: addon.price,
                 })),
@@ -96,7 +98,7 @@ function OrderScreen({ owner, cashierName, snapshot, queue, onPaid }: { owner: s
         try {
             addToQueue(order);
         } catch {
-            setErrorMessage('Perangkat tidak bisa menyimpan pesanan ini. Catat di kertas.');
+            setErrorMessage(text.emergency.cantStore);
             return;
         }
         // Langsung, tanpa menunggu gambar ulang: kalau halaman ditutup sekarang, pesanan ini tidak boleh terjual dua kali.
@@ -110,21 +112,21 @@ function OrderScreen({ owner, cashierName, snapshot, queue, onPaid }: { owner: s
     return (
         <main className="mx-auto grid min-h-0 w-full max-w-7xl flex-1 grid-rows-[minmax(0,1fr)] px-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
             {/* invisible, bukan hidden: posisi guliran daftar menunya tidak hilang. */}
-            <section aria-label="Menu" className={`flex min-h-0 min-w-0 flex-col max-lg:[grid-area:1/1] ${isCartOpen ? 'max-lg:invisible' : ''}`}>
+            <section aria-label={text.common.menu} className={`flex min-h-0 min-w-0 flex-col max-lg:[grid-area:1/1] ${isCartOpen ? 'max-lg:invisible' : ''}`}>
                 <OfflineMenu key={turn} menus={menus} lines={lines} isFull={isFull} onAdd={add} onTakeOne={takeOne}>
-                    <p className="text-sm text-on-surface-variant">Hanya tunai. Menu dan stok per pukul {timeOnly(new Date(snapshot.savedAt).toISOString())}. Pesanan terkirim sendiri saat server tersambung lagi.</p>
-                    {new Date(snapshot.savedAt).toDateString() !== today && <Alert>Data stok ini dari hari sebelumnya. Cek dulu stok di dapur.</Alert>}
-                    {isFull && <Alert>Satu pesanan paling banyak {MAX_LINES} baris. Selesaikan pesanan ini dulu.</Alert>}
+                    <p className="text-sm text-on-surface-variant">{text.emergency.cashOnly(timeOnly(new Date(snapshot.savedAt).toISOString()))}</p>
+                    {new Date(snapshot.savedAt).toDateString() !== today && <Alert>{text.emergency.oldStock}</Alert>}
+                    {isFull && <Alert>{text.emergency.maxLines(MAX_LINES)}</Alert>}
                 </OfflineMenu>
                 {count > 0 && (
                     <div className="pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 lg:hidden">
                         <button onClick={() => navigate('.', { state: { isCartOpen: true } satisfies PageState })} className="press flex h-14 w-full items-center justify-between gap-3 rounded-xl bg-primary-container px-4 text-left text-on-primary">
                             <span className="leading-tight">
-                                <span className="block text-[13px] font-semibold">{count} menu</span>
+                                <span className="block text-[13px] font-semibold">{text.common.menuCount(count)}</span>
                                 <span className="digits block text-lg font-extrabold">{rupiah(total)}</span>
                             </span>
                             <span className="flex items-center gap-2 font-bold">
-                                Lihat keranjang
+                                {text.emergency.viewCart}
                                 <Icon name="shopping_basket" />
                             </span>
                         </button>
@@ -135,18 +137,18 @@ function OrderScreen({ owner, cashierName, snapshot, queue, onPaid }: { owner: s
             <section aria-labelledby="offline-cart" className={`flex min-h-0 min-w-0 flex-col overflow-y-auto max-lg:[grid-area:1/1] ${isCartOpen ? '' : 'max-lg:hidden'}`}>
                 <div className="flex h-14 shrink-0 items-center justify-between gap-2">
                     <h2 id="offline-cart" ref={cartHeading} tabIndex={-1} className="font-headline text-lg font-extrabold outline-none">
-                        Keranjang
+                        {text.emergency.cart}
                     </h2>
                     <button onClick={() => navigate(-1)} className={`${buttonGhost} lg:hidden`}>
                         <Icon name="arrow_back" />
-                        Kembali ke menu
+                        {text.emergency.backToMenu}
                     </button>
                 </div>
                 <OfflineCart draft={draft} menusById={menusById} errorMessage={errorMessage} onChange={change} onPay={pay} />
             </section>
 
             {choosing && (
-                <Modal title="Pilihan menu" onClose={() => setChoosing(null)}>
+                <Modal title={text.emergency.options} onClose={() => setChoosing(null)}>
                     <Options menu={choosing.menu} line={choosing.line} onUse={put} onBack={() => setChoosing(null)} isNew />
                 </Modal>
             )}
@@ -171,18 +173,19 @@ export default function OfflineCashier() {
         <div className="flex h-dvh flex-col">
             {/* Gelap, supaya sekilas terlihat bahwa ini bukan layar kasir biasa. */}
             <header className="shrink-0 bg-inverse-surface text-white">
-                <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4">
+                <div className="mx-auto flex h-16 max-w-7xl items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
                     <BrandMark company={staff!.company} className="max-sm:max-w-8" />
                     <div className="min-w-0 flex-1">
-                        <h1 className="call-name truncate text-lg leading-tight sm:text-2xl">Mode darurat</h1>
-                        <p className="truncate text-[13px]">Kasir {staff!.name}</p>
+                        <h1 className="call-name truncate text-lg leading-tight sm:text-2xl">{text.emergency.title}</h1>
+                        <p className="truncate text-[13px]">{text.emergency.cashierName(staff!.name)}</p>
                     </div>
-                    <button onClick={() => setShowsQueue(true)} className={`digits h-11 shrink-0 rounded-md px-2.5 text-[13px] font-bold sm:px-3 sm:text-sm ${queue.length ? 'bg-late text-on-late' : 'bg-white/10'}`}>
-                        Belum terkirim: {queue.length}
+                    <button onClick={() => setShowsQueue(true)} className={`digits h-11 shrink-0 rounded-md px-2 text-[13px] font-bold max-sm:w-min max-sm:leading-tight sm:px-3 sm:text-sm ${queue.length ? 'bg-late text-on-late' : 'bg-white/10'}`}>
+                        {text.emergency.unsentCount(queue.length)}
                     </button>
-                    <button onClick={() => setShowsPrinter(true)} aria-label="Printer struk" className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md bg-white/10 px-2 text-sm font-bold lg:px-3">
+                    <LanguageButton className="rounded-md bg-white/10" />
+                    <button onClick={() => setShowsPrinter(true)} aria-label={text.print.settings} className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md bg-white/10 px-2 text-sm font-bold lg:px-3">
                         <Icon name="print" />
-                        <span className="max-lg:hidden">Printer struk</span>
+                        <span className="max-lg:hidden">{text.print.settings}</span>
                     </button>
                 </div>
             </header>
@@ -192,10 +195,10 @@ export default function OfflineCashier() {
                     <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 text-sm font-bold">
                         <span className="flex items-center gap-2 leading-tight">
                             <Icon name="cloud_done" />
-                            {wasDown ? 'Server sudah tersambung lagi' : 'Server bisa dihubungi. Pakai halaman kasir biasa untuk pesanan baru.'}
+                            {wasDown ? text.connection.back : text.connection.reachable}
                         </span>
                         <Link to="/kasir" className="press flex h-11 shrink-0 items-center rounded-lg bg-surface-container-lowest px-4 text-on-surface">
-                            Kembali ke kasir
+                            {text.connection.backToCashier}
                         </Link>
                     </div>
                 </div>
@@ -205,7 +208,7 @@ export default function OfflineCashier() {
                 <OrderScreen key={owner} owner={owner} cashierName={staff!.name} snapshot={snapshot} queue={queue} onPaid={setSlip} />
             ) : (
                 <main className="mx-auto max-w-md px-4">
-                    <Empty icon="cloud_off" text="Data menu belum tersimpan di perangkat ini. Buka halaman kasir sekali saat server bisa dihubungi. Untuk sekarang, catat pesanan di kertas." />
+                    <Empty icon="cloud_off" text={text.emergency.noMenuData} />
                 </main>
             )}
 

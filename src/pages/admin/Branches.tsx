@@ -6,12 +6,13 @@ import { formErrors } from '../../lib/formErrors';
 import type { Branch } from '../../lib/types';
 import { Field, FormFooter } from '../../components/Field';
 import { buttonGhost, buttonPrimary, ErrorBox, Icon, inputClass, Loading, Modal, Toggle } from '../../components/ui';
+import { text } from '../../lib/language';
 
 const FIELDS = ['name', 'address', 'is_active'];
-const ERRORS = {
-  NOT_FOUND: 'Cabang tidak ditemukan. Muat ulang halaman ini.',
-  BRANCH_HAS_ACTIVE_ORDERS: 'Masih ada pesanan hari ini yang belum selesai di cabang ini. Selesaikan dulu, lalu nonaktifkan.',
-};
+const errorTexts = () => ({
+  NOT_FOUND: text.branch.notFound,
+  BRANCH_HAS_ACTIVE_ORDERS: text.branch.hasOrders,
+});
 
 function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -32,29 +33,29 @@ function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () =>
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (branch?.is_active && !isActive && !confirm(`Nonaktifkan cabang ${branch.name}? Pelanggan tidak bisa memesan di sini sampai diaktifkan lagi.`)) return;
+    if (branch?.is_active && !isActive && !confirm(text.branch.confirmDeactivate(branch.name))) return;
     save.mutate();
   };
 
-  const errors = formErrors(save.error, FIELDS, ERRORS);
+  const errors = formErrors(save.error, FIELDS, errorTexts());
 
   return (
-    <Modal title={branch ? 'Ubah Cabang' : 'Tambah Cabang'} onClose={onClose}>
+    <Modal title={branch ? text.branch.edit : text.branch.add} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <Field label="Nama cabang" error={errors.of('name')} hint={branch ? undefined : 'Kode cabang dibuat otomatis.'}>
-          {(props) => <input {...props} value={name} onChange={(event) => setName(event.target.value)} required maxLength={100} placeholder="mis. Dago" className={inputClass} />}
+        <Field label={text.branch.name} error={errors.of('name')} hint={branch ? undefined : text.branch.codeHint}>
+          {(props) => <input {...props} value={name} onChange={(event) => setName(event.target.value)} required maxLength={100} placeholder={text.branch.namePlaceholder} className={inputClass} />}
         </Field>
-        <Field label="Alamat (opsional)" error={errors.of('address')}>
+        <Field label={text.branch.address} error={errors.of('address')}>
           {(props) => <textarea {...props} value={address} onChange={(event) => setAddress(event.target.value)} maxLength={255} rows={3} className={`${inputClass} h-auto py-2.5`} />}
         </Field>
         {branch && (
           <div className="flex items-center justify-between gap-4 rounded-lg bg-surface-container-low p-3">
             <div>
-              <p className="text-sm font-semibold">Aktif</p>
-              <p className="text-sm text-on-surface-variant">Cabang nonaktif tidak menerima pesanan.</p>
+              <p className="text-sm font-semibold">{text.common.active}</p>
+              <p className="text-sm text-on-surface-variant">{text.branch.inactiveHint}</p>
               {errors.of('is_active') && <p className="text-sm font-semibold text-error">{errors.of('is_active')}</p>}
             </div>
-            <Toggle label="Aktif" checked={isActive} onChange={setIsActive} />
+            <Toggle label={text.common.active} checked={isActive} onChange={setIsActive} />
           </div>
         )}
         <FormFooter error={errors.general} isBusy={save.isPending} onCancel={onClose} />
@@ -70,10 +71,10 @@ export default function Branches() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="call-name text-4xl">Cabang</h1>
+        <h1 className="call-name text-4xl">{text.common.branches}</h1>
         <button onClick={() => setForm('new')} className={buttonPrimary}>
           <Icon name="add" />
-          Tambah Cabang
+          {text.branch.add}
         </button>
       </div>
       {branchesQuery.isLoading && <Loading />}
@@ -83,14 +84,14 @@ export default function Branches() {
           <li key={branch.id} data-testid="branch-card" className="flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-5">
             <div className="flex items-start justify-between gap-3">
               <span className="call-name digits text-5xl text-on-surface-variant">{branch.code}</span>
-              <span className={`rounded px-2 py-1 text-xs font-bold ${branch.is_active ? 'bg-ready-container text-ready' : 'bg-surface-container-high text-on-surface'}`}>{branch.is_active ? 'Aktif' : 'Nonaktif'}</span>
+              <span className={`rounded px-2 py-1 text-xs font-bold ${branch.is_active ? 'bg-ready-container text-ready' : 'bg-surface-container-high text-on-surface'}`}>{branch.is_active ? text.common.active : text.common.inactive}</span>
             </div>
             <div className="flex-1">
               <h2 className="text-xl font-bold wrap-anywhere">{branch.name}</h2>
-              <p className="mt-1 text-[15px] text-on-surface-variant wrap-anywhere">{branch.address ?? 'Alamat belum diisi'}</p>
+              <p className="mt-1 text-[15px] text-on-surface-variant wrap-anywhere">{branch.address ?? text.branch.noAddress}</p>
             </div>
-            <button onClick={() => setForm(branch)} aria-label={`Ubah ${branch.name}`} className={`${buttonGhost} self-start`}>
-              Ubah
+            <button onClick={() => setForm(branch)} aria-label={text.common.edit(branch.name)} className={`${buttonGhost} self-start`}>
+              {text.common.editShort}
             </button>
           </li>
         ))}

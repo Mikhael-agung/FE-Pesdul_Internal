@@ -5,46 +5,48 @@ import { useStaff } from '../auth/StaffAuth';
 import { useBranches } from '../hooks/useBranches';
 import { useIdleLogout } from '../hooks/useIdleLogout';
 import { useLowStock } from '../hooks/useLowStock';
-import { ROLE_LABEL } from '../lib/format';
+import { roleLabels } from '../lib/format';
 import { TICKET_MOVE } from '../lib/motion';
+import { LanguageButton } from './LanguageButton';
 import { BrandMark } from './BrandMark';
 import { StockAlert } from './StockAlert';
 import { ErrorBox, Icon, inputClass, Loading } from './ui';
+import { text } from '../lib/language';
 
 type NavItem = { to: string; icon: string; label: string; end?: boolean };
-const groups: { title: string; ownerOnly?: boolean; items: NavItem[] }[] = [
+const menuGroups = (): { title: string; ownerOnly?: boolean; items: NavItem[] }[] => [
     {
-        title: 'Penjualan',
+        title: text.nav.sales,
         items: [
-            { to: '/admin', icon: 'monitoring', label: 'Laporan', end: true },
-            { to: '/admin/transaksi', icon: 'receipt_long', label: 'Transaksi' },
-            { to: '/admin/kasir', icon: 'point_of_sale', label: 'Papan Kasir' },
-            { to: '/admin/antrean', icon: 'hourglass_top', label: 'Antrean Meja' },
+            { to: '/admin', icon: 'monitoring', label: text.nav.reports, end: true },
+            { to: '/admin/transaksi', icon: 'receipt_long', label: text.nav.transactions },
+            { to: '/admin/kasir', icon: 'point_of_sale', label: text.nav.cashierBoard },
+            { to: '/admin/antrean', icon: 'hourglass_top', label: text.nav.tableQueue },
         ],
     },
     {
-        title: 'Operasional',
+        title: text.nav.operations,
         items: [
-            { to: '/admin/menu', icon: 'restaurant_menu', label: 'Menu' },
+            { to: '/admin/menu', icon: 'restaurant_menu', label: text.common.menu },
             { to: '/admin/addon', icon: 'add_circle', label: 'Add-on' },
-            { to: '/admin/stok', icon: 'inventory_2', label: 'Stok' },
-            { to: '/admin/meja', icon: 'table_restaurant', label: 'Meja & QR' },
+            { to: '/admin/stok', icon: 'inventory_2', label: text.common.stock },
+            { to: '/admin/meja', icon: 'table_restaurant', label: text.nav.tables },
         ],
     },
     {
-        title: 'Tim',
+        title: text.nav.team,
         items: [
-            { to: '/admin/karyawan', icon: 'badge', label: 'Karyawan' },
-            { to: '/admin/log', icon: 'history', label: 'Log Aktivitas' },
+            { to: '/admin/karyawan', icon: 'badge', label: text.nav.employees },
+            { to: '/admin/log', icon: 'history', label: text.nav.activityLog },
         ],
     },
     {
-        title: 'Usaha',
+        title: text.nav.business,
         ownerOnly: true,
         items: [
-            { to: '/admin/cabang', icon: 'storefront', label: 'Cabang' },
-            { to: '/admin/promo', icon: 'campaign', label: 'Promo' },
-            { to: '/admin/usaha', icon: 'palette', label: 'Profil Usaha' },
+            { to: '/admin/cabang', icon: 'storefront', label: text.common.branches },
+            { to: '/admin/promo', icon: 'campaign', label: text.nav.promos },
+            { to: '/admin/usaha', icon: 'palette', label: text.nav.businessProfile },
         ],
     },
 ];
@@ -63,13 +65,13 @@ function BranchPicker() {
     // Tampil sejak awal walau datanya belum ada, supaya menu di bawahnya tidak bergeser.
     return (
         <label className="flex flex-col gap-1.5 text-sm text-on-surface-variant">
-            Cabang
+            {text.common.branch}
             <select disabled={!list} value={branch ?? ''} onChange={(event) => setBranch(event.target.value || null)} className={inputClass}>
-                {list?.length !== 1 && <option value="">Semua cabang</option>}
+                {list?.length !== 1 && <option value="">{text.common.allBranches}</option>}
                 {list?.map((availableBranch) => (
                     <option key={availableBranch.id} value={availableBranch.code}>
                         {availableBranch.name}
-                        {!availableBranch.is_active && ' (nonaktif)'}
+                        {!availableBranch.is_active && ` ${text.common.inactiveNote}`}
                     </option>
                 ))}
             </select>
@@ -120,8 +122,9 @@ export function AdminShell() {
                 <div className="flex h-16 shrink-0 items-center justify-between gap-2 px-4 md:h-20 md:px-5">
                     <div className="flex min-w-0 items-center gap-2.5">
                         {staff && <BrandMark company={staff.company} />}
-                        <p className="truncate text-lg font-extrabold tracking-tight">{staff?.company.name}</p>
+                        <p className="line-clamp-2 min-w-0 break-words text-lg font-extrabold leading-tight tracking-tight">{staff?.company.name}</p>
                     </div>
+                    <LanguageButton className="ml-auto rounded-xl hover:bg-surface-container-high" />
                     <button
                         ref={menuButton}
                         onClick={() => setIsMenuOpen(!isMenuOpen)}
@@ -130,7 +133,7 @@ export function AdminShell() {
                         className="press flex h-11 items-center gap-2 rounded-xl bg-surface-container-high px-4 text-[15px] font-semibold md:hidden"
                     >
                         <Icon name={isMenuOpen ? 'close' : 'menu'} />
-                        Menu
+                        {text.common.menu}
                     </button>
                 </div>
 
@@ -143,7 +146,7 @@ export function AdminShell() {
                     )}
                     {/* Di layar pendek hanya menunya yang digulir, tombol akun dan keluar tetap terlihat. */}
                     <nav ref={navRef} className="flex flex-col gap-5 md:-mx-3 md:min-h-0 md:flex-1 md:gap-4 md:overflow-y-auto md:px-3">
-                        {groups.filter((group) => !group.ownerOnly || staff?.role === 'super_admin').map((group) => (
+                        {menuGroups().filter((group) => !group.ownerOnly || staff?.role === 'super_admin').map((group) => (
                             <div key={group.title}>
                                 <p className="mb-1 px-3 text-sm text-on-surface-variant">{group.title}</p>
                                 {group.items.map((item) => (
@@ -166,7 +169,7 @@ export function AdminShell() {
                                                 {item.to === '/admin/stok' && lowCount > 0 && (
                                                     <span className="relative ml-auto rounded-full bg-late px-2 py-0.5 text-sm font-bold text-on-late">
                                                         {lowCount}
-                                                        <span className="sr-only"> menu tinggal sedikit</span>
+                                                        <span className="sr-only"> {text.nav.runningLow}</span>
                                                     </span>
                                                 )}
                                             </>
@@ -180,16 +183,16 @@ export function AdminShell() {
                         <NavLink
                             to="/admin/akun"
                             onClick={() => setIsMenuOpen(false)}
-                            aria-label={`Akun ${staff?.name}`}
+                            aria-label={text.nav.accountOf(staff?.name)}
                             className={({ isActive }) => `min-w-0 flex-1 rounded-xl px-2 py-1.5 hover:bg-surface-container-high ${isActive ? 'bg-surface-container-high' : ''}`}
                         >
                             <p className="truncate text-[15px] font-bold">{staff?.name}</p>
                             <p className="truncate text-sm text-on-surface-variant">
-                                {staff && ROLE_LABEL[staff.role]}
+                                {staff && roleLabels()[staff.role]}
                                 {staff?.branch && `, ${staff.branch.name}`}
                             </p>
                         </NavLink>
-                        <button onClick={logout} aria-label="Keluar" title="Keluar" className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-surface-container-high">
+                        <button onClick={logout} aria-label={text.common.signOut} title={text.common.signOut} className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-surface-container-high">
                             <Icon name="logout" />
                         </button>
                     </div>
@@ -205,7 +208,7 @@ export function AdminShell() {
             {/* z di atas dialog: isian yang belum disimpan ikut hilang saat keluar. */}
             {isEnding && (
                 <p role="alert" className="fixed inset-x-4 bottom-4 z-[100] mx-auto max-w-md rounded-xl bg-night p-4 text-center text-[15px] font-semibold text-white shadow-lg">
-                    Sebentar lagi keluar otomatis. Sentuh layar atau gerakkan mouse untuk tetap masuk.
+                    {text.nav.idleWarning}
                 </p>
             )}
         </div>

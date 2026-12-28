@@ -8,6 +8,7 @@ import { matchesSearch } from '../../lib/search';
 import type { Addon, AdminAddonGroup, AdminMenu } from '../../lib/types';
 import { MenuSearch } from '../../components/MenuSearch';
 import { Alert, buttonGhost, buttonPrimary, Empty, ErrorBox, Icon, inputClass, Loading, Modal, Toggle } from '../../components/ui';
+import { text } from '../../lib/language';
 
 type Row = { key: number; id?: number; name: string; price: string };
 const digits = (text: string) => text.replace(/\D/g, '');
@@ -49,44 +50,44 @@ function GroupForm({ group, onClose }: { group: AdminAddonGroup | null; onClose:
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const names = removed.map((addon) => addon.name).join(', ');
-    if (removed.length > 0 && !confirm(`${names} akan dihapus dari semua cabang. Pesanan lama tidak berubah. Lanjutkan?`)) return;
+    if (removed.length > 0 && !confirm(text.addon.confirmRemove(names))) return;
     save.mutate();
   };
   const setRow = (key: number, change: Partial<Row>) => setRows((old) => old.map((row) => (row.key === key ? { ...row, ...change } : row)));
   const labelClass = 'flex flex-col gap-1.5 text-sm font-semibold';
 
   return (
-    <Modal title={group ? 'Ubah Grup Add-on' : 'Tambah Grup Add-on'} onClose={onClose} wide>
+    <Modal title={group ? text.addon.edit : text.addon.addTitle} onClose={onClose} wide>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className={labelClass}>
-          Nama grup
-          <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={50} placeholder="mis. Ukuran" className={inputClass} />
+          {text.addon.name}
+          <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={50} placeholder={text.addon.namePlaceholder} className={inputClass} />
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className={labelClass}>
-            Minimal dipilih
+            {text.addon.minimum}
             <input inputMode="numeric" value={min} onChange={(event) => setMin(digits(event.target.value))} required className={inputClass} />
           </label>
           <label className={labelClass}>
-            Maksimal dipilih
+            {text.addon.maximum}
             <input inputMode="numeric" value={max} onChange={(event) => setMax(digits(event.target.value))} required className={inputClass} />
           </label>
         </div>
-        <p className="-mt-2 text-xs text-on-surface-variant">Minimal 0 berarti opsional.</p>
+        <p className="-mt-2 text-xs text-on-surface-variant">{text.addon.minimumHint}</p>
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1.5 text-sm font-semibold">Pilihan dan harga tambahan (Rp)</legend>
+          <legend className="mb-1.5 text-sm font-semibold">{text.addon.options}</legend>
           {rows.map((row, index) => (
             <div key={row.key} className="flex items-center gap-2">
-              <input aria-label={`Nama pilihan ${index + 1}`} value={row.name} onChange={(event) => setRow(row.key, { name: event.target.value })} required maxLength={50} placeholder="Nama" className={inputClass} />
+              <input aria-label={text.addon.optionName(index + 1)} value={row.name} onChange={(event) => setRow(row.key, { name: event.target.value })} required maxLength={50} placeholder={text.log.name} className={inputClass} />
               <div className="w-28 shrink-0">
-                <input aria-label={`Harga pilihan ${index + 1}`} inputMode="numeric" value={row.price} onChange={(event) => setRow(row.key, { price: digits(event.target.value) })} required placeholder="0" className={inputClass} />
+                <input aria-label={text.addon.optionPrice(index + 1)} inputMode="numeric" value={row.price} onChange={(event) => setRow(row.key, { price: digits(event.target.value) })} required placeholder="0" className={inputClass} />
               </div>
               <button
                 type="button"
                 onClick={() => setRows((old) => old.filter((other) => other.key !== row.key))}
                 disabled={rows.length === 1}
-                aria-label={`Hapus pilihan ${row.name || index + 1}`}
+                aria-label={text.addon.removeOption(row.name || index + 1)}
                 className={`${iconButton} text-error hover:bg-error-container`}
               >
                 <Icon name="delete" />
@@ -95,12 +96,12 @@ function GroupForm({ group, onClose }: { group: AdminAddonGroup | null; onClose:
           ))}
           <button type="button" onClick={() => setRows((old) => [...old, { key: Math.max(...old.map((row) => row.key)) + 1, name: '', price: '' }])} disabled={rows.length >= 30} className={buttonGhost}>
             <Icon name="add" />
-            Tambah pilihan
+            {text.addon.addOption}
           </button>
         </fieldset>
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1.5 text-sm font-semibold">Dipakai di menu</legend>
+          <legend className="mb-1.5 text-sm font-semibold">{text.addon.usedIn}</legend>
           {menus.isLoading && <Loading />}
           {menus.isError && <ErrorBox onRetry={() => menus.refetch()} />}
           <MenuSearch value={search} onChange={setSearch} />
@@ -114,7 +115,7 @@ function GroupForm({ group, onClose }: { group: AdminAddonGroup | null; onClose:
                   className="h-5 w-5 shrink-0 accent-primary"
                 />
                 {menu.name}
-                {!menu.is_active && ' (nonaktif)'}
+                {!menu.is_active && ` ${text.common.inactiveNote}`}
               </label>
             ))}
           </div>
@@ -123,10 +124,10 @@ function GroupForm({ group, onClose }: { group: AdminAddonGroup | null; onClose:
         {save.isError && <Alert>{detailedError(save.error)}</Alert>}
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={onClose} className={buttonGhost}>
-            Batal
+            {text.common.cancel}
           </button>
           <button type="submit" disabled={save.isPending} className={buttonPrimary}>
-            {save.isPending ? 'Menyimpan...' : 'Simpan'}
+            {save.isPending ? text.common.saving : text.common.save}
           </button>
         </div>
       </form>
@@ -162,20 +163,20 @@ export default function Addons() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="call-name text-4xl">Add-on</h1>
+        <h1 className="call-name text-4xl">{text.addon.title}</h1>
         {canManage && (
           <button onClick={() => setForm('new')} className={buttonPrimary}>
             <Icon name="add" />
-            Tambah Grup
+            {text.addon.add}
           </button>
         )}
       </div>
 
-      {canManage && !branch && <p className="text-xs text-on-surface-variant">Pilih cabang untuk mengatur add-on yang dijual di sana.</p>}
+      {canManage && !branch && <p className="text-xs text-on-surface-variant">{text.addon.chooseBranch}</p>}
       {errorMessage && <Alert>{errorMessage}</Alert>}
       {groupsQuery.isLoading && <Loading />}
       {groupsQuery.isError && <ErrorBox onRetry={() => groupsQuery.refetch()} />}
-      {groupsQuery.isSuccess && list.length === 0 && <Empty icon="add_circle" text="Belum ada grup add-on." />}
+      {groupsQuery.isSuccess && list.length === 0 && <Empty icon="add_circle" text={text.addon.empty} />}
 
       <ul className="grid items-start gap-3 lg:grid-cols-2">
         {list.map((group) => (
@@ -184,18 +185,18 @@ export default function Addons() {
               <div className="min-w-0 flex-1">
                 <h2 className="font-headline font-bold">{group.name}</h2>
                 <p className="text-xs text-on-surface-variant">
-                  {limitText(group)} · {group.menu_ids.length} menu
+                  {text.addon.summary(limitText(group), group.menu_ids.length)}
                 </p>
               </div>
               {canManage && (
                 <>
-                  <button onClick={() => setForm(group)} aria-label={`Ubah ${group.name}`} className={`${iconButton} hover:bg-surface-container-high`}>
+                  <button onClick={() => setForm(group)} aria-label={text.common.edit(group.name)} className={`${iconButton} hover:bg-surface-container-high`}>
                     <Icon name="edit" />
                   </button>
                   <button
-                    onClick={() => confirm(`Hapus grup "${group.name}" beserta semua pilihannya? Pesanan lama tidak berubah.`) && deleteGroup.mutate(group)}
+                    onClick={() => confirm(text.addon.confirmDelete(group.name)) && deleteGroup.mutate(group)}
                     disabled={deleteGroup.isPending}
-                    aria-label={`Hapus ${group.name}`}
+                    aria-label={text.common.delete(group.name)}
                     className={`${iconButton} text-error hover:bg-error-container`}
                   >
                     <Icon name="delete" />
@@ -207,8 +208,8 @@ export default function Addons() {
               {group.addons.map((addon) => (
                 <li key={addon.id} className="flex min-h-12 items-center gap-3 py-2 text-sm">
                   <span className="min-w-0 flex-1 font-semibold">{addon.name}</span>
-                  <span className="text-xs text-on-surface-variant">{addon.price > 0 ? `+${rupiah(addon.price)}` : 'Gratis'}</span>
-                  {addon.is_available !== null && <Toggle label={`Dijual ${addon.name}`} checked={addon.is_available} disabled={setSold.isPending} onChange={() => setSold.mutate(addon)} />}
+                  <span className="text-xs text-on-surface-variant">{addon.price > 0 ? `+${rupiah(addon.price)}` : text.common.free}</span>
+                  {addon.is_available !== null && <Toggle label={text.menu.soldLabel(addon.name)} checked={addon.is_available} disabled={setSold.isPending} onChange={() => setSold.mutate(addon)} />}
                 </li>
               ))}
             </ul>

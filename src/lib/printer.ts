@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { PrintLine } from './receipt';
 import { drawReceipt } from './receiptImage';
 import { notify, read, subscribe, write } from './storage';
+import { text } from './language';
 
 const SETTINGS_KEY = 'pesduls_printer';
 /** Kecil, karena Chrome di Linux tidak memecah kiriman yang lebih besar dari batas sambungan. */
@@ -77,7 +78,7 @@ export function usePrinter() {
 
 /** Pesannya boleh ditampilkan ke kasir apa adanya. */
 export class PrintError extends Error {}
-export const printErrorText = (error: unknown) => (error instanceof PrintError ? error.message : 'Struk gagal dicetak. Coba lagi, atau pilih cara mencetak lain.');
+export const printErrorText = (error: unknown) => (error instanceof PrintError ? error.message : text.printError.failed);
 
 let isBusy = false;
 export const useIsPrinting = () => useSyncExternalStore(subscribe, () => isBusy);
@@ -97,18 +98,18 @@ async function once(task: () => Promise<boolean>) {
 
 const pause = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 const within = <Value,>(task: Promise<Value>, milliseconds: number) =>
-    Promise.race([task, pause(milliseconds).then((): never => { throw new DOMException('Terlalu lama.', 'TimeoutError'); })]);
+    Promise.race([task, pause(milliseconds).then((): never => { throw new DOMException(text.printError.tooLong, 'TimeoutError'); })]);
 const nameOf = (error: unknown) => (error instanceof DOMException ? error.name : '');
 const textOf = (error: unknown) => (error instanceof Error ? error.message : '');
 
-const BLUETOOTH_OFF = 'Bluetooth di perangkat ini mati. Nyalakan Bluetooth, lalu coba lagi.';
+const bluetoothOffError = () => text.printError.bluetoothOff;
 
 /** Printer yang dibuka terakhir sejak halaman dimuat. */
 let active: Device | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
 async function requireBluetooth() {
-    if ((await bluetooth?.getAvailability?.()) === false) throw new PrintError(BLUETOOTH_OFF);
+    if ((await bluetooth?.getAvailability?.()) === false) throw new PrintError(bluetoothOffError());
 }
 
 /** null kalau kasir menutup daftar perangkat tanpa memilih. */
@@ -116,10 +117,10 @@ async function choose(showsAll = false): Promise<Device | null> {
     try {
         return await bluetooth!.requestDevice({ ...(showsAll ? { acceptAllDevices: true } : { filters: SERVICES.map((service) => ({ services: [service] })) }), optionalServices: SERVICES });
     } catch (error) {
-        if (/adapter/i.test(textOf(error))) throw new PrintError(BLUETOOTH_OFF);
-        if (/denied|disabled|permission to/i.test(textOf(error))) throw new PrintError('Browser tidak diizinkan memakai Bluetooth. Izinkan di pengaturan browser, lalu coba lagi.');
+        if (/adapter/i.test(textOf(error))) throw new PrintError(bluetoothOffError());
+        if (/denied|disabled|permission to/i.test(textOf(error))) throw new PrintError(text.printError.notAllowed);
         if (nameOf(error) === 'NotFoundError') return null;
-        throw new PrintError('Daftar printer tidak bisa dibuka. Coba lagi.');
+        throw new PrintError(text.printError.listFailed);
     }
 }
 
@@ -163,14 +164,14 @@ async function openPrinter(device: Device): Promise<Writer> {
         for (const service of services) found.push(...(await service.getCharacteristics()));
     } catch (error) {
         device.gatt?.disconnect();
-        if (/adapter/i.test(textOf(error))) throw new PrintError(BLUETOOTH_OFF);
-        throw new PrintError(`${name} tidak bisa dihubungi. Pastikan printer menyala dan dekat, lalu coba lagi.`);
+        if (/adapter/i.test(textOf(error))) throw new PrintError(bluetoothOffError());
+        throw new PrintError(text.printError.unreachable(name));
     }
     const writable = found.filter(({ properties }) => properties.write || properties.writeWithoutResponse);
     const writer = writable.find(({ uuid }) => WRITERS.includes(uuid)) ?? writable[0];
     if (!writer) {
         device.gatt?.disconnect();
-        throw new PrintError(`${name} tidak dikenali sebagai printer struk. Pilih perangkat lain, atau pakai cara mencetak lain.`);
+        throw new PrintError(text.printError.notPrinter(name));
     }
     active = device;
     savePrinter({ way: 'bluetooth', device: { id: device.id, name } });
@@ -229,7 +230,7 @@ export const printBluetooth = (lines: PrintLine[]) =>
             }
         } catch {
             device.gatt?.disconnect();
-            throw new PrintError('Sambungan ke printer terputus saat mencetak, kertasnya mungkin tidak lengkap. Cek printer, lalu cetak lagi.');
+            throw new PrintError(text.printError.interrupted);
         }
         releaseWhenIdle();
         return true;
@@ -243,6 +244,6 @@ export const shareReceipt = (lines: PrintLine[], columns: number, fileName: stri
             return true;
         } catch (error) {
             if (nameOf(error) === 'AbortError') return false;
-            throw new PrintError('Gambar struk tidak bisa dibagikan. Coba lagi, atau pilih cara mencetak lain.');
+            throw new PrintError(text.printError.shareFailed);
         }
     });

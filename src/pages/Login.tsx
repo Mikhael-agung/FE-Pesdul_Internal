@@ -9,16 +9,17 @@ import { api, parseError } from '../lib/api';
 import type { Company } from '../lib/types';
 import { waitLabel } from '../lib/format';
 import { addRecentCompany, clearIdleLogout, homeFor, rememberCompany, wasIdleLogout } from '../lib/session';
+import { text } from '../lib/language';
 
 const CODE = { min: 6, max: 20 };
 const PIN = { min: 4, max: 8 };
 
-const LOGIN_ERROR: Record<string, string> = {
-    PIN_INVALID: 'Kode karyawan atau PIN salah.',
-    CREDENTIALS_INVALID: 'Email atau password salah.',
-    COMPANY_NOT_FOUND: 'Usaha tidak ditemukan. Periksa alamat halaman ini.',
-    TOO_MANY_ATTEMPTS: 'Terlalu banyak percobaan.',
-};
+const loginErrors = (): Record<string, string> => ({
+    PIN_INVALID: text.login.wrongPin,
+    CREDENTIALS_INVALID: text.login.wrongPassword,
+    COMPANY_NOT_FOUND: text.login.businessNotFound,
+    TOO_MANY_ATTEMPTS: text.login.tooMany,
+});
 
 type FormProps = {
     locked: boolean;
@@ -80,7 +81,7 @@ function EmployeeForm({ locked, onSubmit, onEdit }: FormProps) {
         <>
             <div className="mb-4 flex flex-col gap-2">
                 <button type="button" onClick={() => setActive('code')} aria-pressed={isCode} className={fieldClass(isCode)}>
-                    <span className="shrink-0 text-[15px] font-semibold">Kode karyawan</span>
+                    <span className="shrink-0 text-[15px] font-semibold">{text.common.employeeCode}</span>
                     <span className="flex min-w-0 items-center gap-1">
                         <span data-testid="employee-code" className="truncate digits text-xl font-bold">{code}</span>
                         {isCode && caret}
@@ -91,7 +92,7 @@ function EmployeeForm({ locked, onSubmit, onEdit }: FormProps) {
                     onClick={() => setActive('pin')}
                     disabled={code.length < CODE.min}
                     aria-pressed={!isCode}
-                    aria-label={`PIN, ${pin.length} digit dimasukkan`}
+                    aria-label={text.login.pinEntered(pin.length)}
                     className={`${fieldClass(!isCode)} disabled:opacity-50`}
                 >
                     <span className="text-[15px] font-semibold">PIN</span>
@@ -111,7 +112,7 @@ function EmployeeForm({ locked, onSubmit, onEdit }: FormProps) {
                         {keyDigit}
                     </button>
                 ))}
-                <button type="button" onClick={deleteDigit} disabled={locked} aria-label="Hapus" className={keyClass}>
+                <button type="button" onClick={deleteDigit} disabled={locked} aria-label={text.login.deleteDigit} className={keyClass}>
                     <Icon name="backspace" size={26} />
                 </button>
                 <button type="button" onClick={() => press('0')} disabled={locked} className={keyClass}>
@@ -124,7 +125,7 @@ function EmployeeForm({ locked, onSubmit, onEdit }: FormProps) {
                     disabled={!canContinue}
                     className={`${keyBase} text-lg font-bold ${canContinue ? 'border-black/30 bg-primary-container text-on-primary hover:bg-primary-hover' : 'border-transparent bg-surface-container-low text-outline'}`}
                 >
-                    {isCode ? 'Lanjut' : 'Masuk'}
+                    {isCode ? text.login.next : text.login.signIn}
                 </button>
             </div>
         </>
@@ -150,7 +151,7 @@ function OwnerForm({ locked, onSubmit, onEdit }: FormProps) {
                 <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} className={inputClass} />
             </label>
             <button type="submit" disabled={locked} className={buttonPrimary}>
-                Masuk
+                {text.login.signIn}
             </button>
         </form>
     );
@@ -203,7 +204,7 @@ export default function Login() {
             const current = parseError(caughtError);
             if (current.code === 'TOO_MANY_ATTEMPTS') setWait(current.retryAfter ?? 60);
             setIsShaking(true);
-            setErrorMessage(LOGIN_ERROR[current.code ?? ''] ?? current.message);
+            setErrorMessage(loginErrors()[current.code ?? ''] ?? current.message);
             return false;
         } finally {
             setBusy(false);
@@ -218,12 +219,12 @@ export default function Login() {
         <TicketStage company={brand.isLoading ? null : brand.data}>
             {/* Pesan salah menempati ruang judul, supaya keypad tidak bergeser saat jari sudah siap menekan. */}
             <div className="mb-3 flex min-h-16 flex-col justify-center">
-                <h1 className={errorMessage || isIdleLogout ? 'sr-only' : 'call-name text-4xl'}>{isOwner ? 'Masuk sebagai pemilik' : 'Masuk'}</h1>
-                {!errorMessage && isIdleLogout && <Alert tone="info">Kamu keluar otomatis karena app tidak dipakai 30 menit. Silakan masuk lagi.</Alert>}
+                <h1 className={errorMessage || isIdleLogout ? 'sr-only' : 'call-name text-4xl'}>{isOwner ? text.login.signInAsOwner : text.login.signIn}</h1>
+                {!errorMessage && isIdleLogout && <Alert tone="info">{text.login.idle}</Alert>}
                 {errorMessage && (
                     <Alert>
                         {errorMessage}
-                        {isWaiting && ` Coba lagi dalam ${waitLabel(wait)}.`}
+                        {isWaiting && text.login.tryAgainIn(waitLabel(wait))}
                     </Alert>
                 )}
             </div>
@@ -241,14 +242,14 @@ export default function Login() {
                     }}
                     className="h-11 w-full text-[15px] font-semibold text-primary"
                 >
-                    {isOwner ? 'Masuk sebagai karyawan' : 'Masuk sebagai pemilik'}
+                    {isOwner ? text.login.signInAsEmployee : text.login.signInAsOwner}
                 </button>
                 <Link to="/ganti-usaha" className="flex h-11 items-center justify-center text-[15px] font-semibold text-primary">
-                    Ganti usaha
+                    {text.login.switchBusiness}
                 </Link>
                 {isOwner && (
                     <Link to="/daftar" className="flex h-11 items-center justify-center text-[15px] font-semibold text-primary">
-                        Daftarkan usaha baru
+                        {text.login.registerBusiness}
                     </Link>
                 )}
             </div>

@@ -6,6 +6,7 @@ import { TicketStage } from '../components/Rail';
 import { Alert, buttonGhost, buttonPrimary, inputClass } from '../components/ui';
 import { formErrors } from '../lib/formErrors';
 import { homeFor, loginPath } from '../lib/session';
+import { text } from '../lib/language';
 
 const CODE_LENGTH = 6;
 const linkClass = 'h-11 text-[15px] font-semibold text-primary disabled:opacity-50';
@@ -45,7 +46,7 @@ export default function VerifyEmail() {
             await sendEmailCode(newEmail);
             setCode('');
             setIsEditingEmail(false);
-            setNotice('Kode baru sudah dikirim. Kode sebelumnya tidak berlaku lagi.');
+            setNotice(text.verify.sent);
         });
     const editEmail = (isEditing: boolean) => {
         setEmail(staff.email_to_verify ?? '');
@@ -56,13 +57,13 @@ export default function VerifyEmail() {
 
     return (
         <TicketStage company={staff.company}>
-            <h1 className="call-name text-4xl">{isEditingEmail ? 'Ganti email' : 'Cek emailmu'}</h1>
+            <h1 className="call-name text-4xl">{isEditingEmail ? text.verify.changeEmail : text.verify.checkEmail}</h1>
             <p className="mb-5 mt-1.5 text-[15px] text-on-surface-variant wrap-anywhere">
                 {isEditingEmail ? (
-                    'Email ini juga dipakai untuk masuk sebagai pemilik.'
+                    text.verify.emailHint
                 ) : (
                     <>
-                        Masukkan kode 6 angka yang dikirim ke <strong className="text-on-surface">{staff.email_to_verify}</strong>. Belum ada? Cek juga folder spam.
+                        {text.verify.enterCode} <strong className="text-on-surface">{staff.email_to_verify}</strong>{text.verify.checkSpam}
                     </>
                 )}
             </p>
@@ -75,20 +76,20 @@ export default function VerifyEmail() {
                     }}
                     className="flex flex-col gap-4"
                 >
-                    <Field label="Email yang benar" error={errors.of('email')}>
+                    <Field label={text.verify.correctEmail} error={errors.of('email')}>
                         {(props) => <input {...props} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={255} autoComplete="email" className={inputClass} />}
                     </Field>
                     {errors.general && <Alert>{errors.general}</Alert>}
                     <button type="submit" disabled={isBusy} className={buttonPrimary}>
-                        {isBusy ? 'Mengirim...' : 'Simpan dan kirim kode'}
+                        {isBusy ? text.verify.sending : text.verify.saveAndSend}
                     </button>
                     <button type="button" onClick={() => editEmail(false)} className={buttonGhost}>
-                        Batal
+                        {text.common.cancel}
                     </button>
                 </form>
             ) : (
                 <form onSubmit={submitCode} className="flex flex-col gap-4">
-                    <Field label="Kode verifikasi" error={errors.of('code')}>
+                    <Field label={text.verify.code} error={errors.of('code')}>
                         {(props) => (
                             <input
                                 {...props}
@@ -104,7 +105,7 @@ export default function VerifyEmail() {
                     {errors.general && <Alert>{errors.general}</Alert>}
                     <div role="status">{notice && <Alert tone="info">{notice}</Alert>}</div>
                     <button type="submit" disabled={isBusy || code.length < CODE_LENGTH} className={buttonPrimary}>
-                        Verifikasi
+                        {text.verify.verify}
                     </button>
                 </form>
             )}
@@ -112,13 +113,13 @@ export default function VerifyEmail() {
             {!isEditingEmail && (
                 <div className="mt-3 flex flex-col">
                     <button type="button" onClick={() => send()} disabled={isBusy} className={linkClass}>
-                        Kirim ulang kode
+                        {text.verify.resend}
                     </button>
                     <button type="button" onClick={() => editEmail(true)} disabled={isBusy} className={linkClass}>
-                        Email salah? Ganti
+                        {text.verify.wrongEmail}
                     </button>
                     <button type="button" onClick={logout} className={linkClass}>
-                        Keluar
+                        {text.common.signOut}
                     </button>
                 </div>
             )}

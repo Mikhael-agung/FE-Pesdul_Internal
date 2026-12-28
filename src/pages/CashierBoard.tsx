@@ -13,6 +13,7 @@ import { Alert, buttonGhost, buttonPrimary, Empty, ErrorBox, Icon, inputClass, L
 import { OrderCode, Rail } from '../components/Rail';
 import OrderDetailModal from './OrderDetailModal';
 import { OrderingControl } from '../components/OrderingControl';
+import { text } from '../lib/language';
 
 const WAIT_CLASS: Record<WaitTone, string> = {
     fresh: 'bg-surface-container-low text-on-surface',
@@ -44,7 +45,7 @@ function CookingTicket({ order, isNew, onOpen }: { order: StaffOrderSummary; isN
                 {order.scanned_at && (
                     <span className="flex shrink-0 flex-col items-end gap-1.5">
                         <span className={`digits rounded px-2 py-1 text-base font-bold transition-colors ${WAIT_CLASS[waitTone(order.scanned_at, now)]}`}>{elapsed(order.scanned_at, now)}</span>
-                        <span className="digits text-xs text-on-surface-variant">Masuk {timeOnly(order.scanned_at)}</span>
+                        <span className="digits text-xs text-on-surface-variant">{text.board.sentAt(timeOnly(order.scanned_at))}</span>
                     </span>
                 )}
             </button>
@@ -55,7 +56,7 @@ function CookingTicket({ order, isNew, onOpen }: { order: StaffOrderSummary; isN
 function CookingList({ orders, onOpen }: { orders: StaffOrderSummary[]; onOpen: (code: string) => void }) {
     // Tiket yang sudah ada saat papan dibuka langsung terpasang; hanya yang datang belakangan yang turun dari rel.
     const [initialCodes] = useState(() => new Set(orders.map((order) => order.code)));
-    if (orders.length === 0) return <Empty icon="skillet" text="Dapur kosong. Scan QR untuk mengirim pesanan." />;
+    if (orders.length === 0) return <Empty icon="skillet" text={text.board.kitchenEmpty} />;
     return (
         <ul className="flex flex-col gap-3">
             {orders.map((order) => (
@@ -87,7 +88,7 @@ function ReadyTicket({ order, onOpen, action, ref }: { order: StaffOrderSummary;
                     <TypeBadge type={order.order_type} />
                     {order.done_at && (
                         <span className="digits text-sm text-on-surface-variant">
-                            Siap {timeOnly(order.done_at)}, {elapsed(order.done_at, now)}
+                            {text.board.readyAt(timeOnly(order.done_at), elapsed(order.done_at, now))}
                         </span>
                     )}
                 </span>
@@ -136,19 +137,19 @@ export default function CashierBoard({ readOnly = false }: { readOnly?: boolean 
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                     <Link to="/kasir/scan" className={`${buttonPrimary} sm:w-56`}>
                         <Icon name="qr_code_scanner" />
-                        Scan QR
+                        {text.board.scanQr}
                     </Link>
                     <form onSubmit={submitManual} className="flex flex-1 gap-2">
                         <input
                             value={manual}
                             onChange={(event) => setManual(event.target.value)}
-                            placeholder="Kode manual, mis. PSD-251025-0007"
-                            aria-label="Kode pesanan manual"
+                            placeholder={text.board.codePlaceholder}
+                            aria-label={text.board.manualCode}
                             className={inputClass}
                             autoCapitalize="characters"
                         />
                         <button type="submit" disabled={!manual.trim()} className={buttonGhost}>
-                            Cari
+                            {text.common.search}
                         </button>
                     </form>
                 </div>
@@ -163,13 +164,13 @@ export default function CashierBoard({ readOnly = false }: { readOnly?: boolean 
             {boardQuery.isSuccess && (
                 <div className="grid items-start gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
                     {/* Di ponsel, pesanan siap didahulukan karena itu yang harus segera dipanggil. */}
-                    <section aria-label="Sedang dimasak" className="max-md:order-last">
-                        <Rail title="Sedang dimasak" count={cooking.length} hasHeader={!readOnly} />
+                    <section aria-label={text.board.cookingNow} className="max-md:order-last">
+                        <Rail title={text.board.cookingNow} count={cooking.length} hasHeader={!readOnly} />
                         <CookingList orders={cooking} onOpen={setOpen} />
                     </section>
 
-                    <section aria-label="Selesai">
-                        <Rail title="Siap dipanggil" count={done.length} tone="ready" hasHeader={!readOnly} />
+                    <section aria-label={text.common.done}>
+                        <Rail title={text.board.readyToCall} count={done.length} tone="ready" hasHeader={!readOnly} />
                         <ul className="relative flex flex-col gap-3">
                             <AnimatePresence mode="popLayout">
                                 {done.map((order) => (
@@ -184,7 +185,7 @@ export default function CashierBoard({ readOnly = false }: { readOnly?: boolean 
                                                     disabled={pickup.isPending && pickup.variables === order.code}
                                                     className={`${buttonPrimary} shrink-0`}
                                                 >
-                                                    Tandai Diambil
+                                                    {text.board.markPickedUp}
                                                 </button>
                                             )
                                         }
@@ -192,7 +193,7 @@ export default function CashierBoard({ readOnly = false }: { readOnly?: boolean 
                                 ))}
                             </AnimatePresence>
                         </ul>
-                        {done.length === 0 && <Empty icon="notifications" text="Belum ada yang siap. Tiket pindah ke sini setelah dapur selesai." />}
+                        {done.length === 0 && <Empty icon="notifications" text={text.board.nothingReady} />}
                     </section>
                 </div>
             )}

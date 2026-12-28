@@ -8,9 +8,10 @@ import { buttonPrimary, Icon, inputClass } from '../components/ui';
 import { api, friendlyError } from '../lib/api';
 import { DEFAULT_COMPANY, homeFor, loginPath, readRecentCompanies } from '../lib/session';
 import type { Company } from '../lib/types';
+import { text } from '../lib/language';
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const ERRORS = { COMPANY_NOT_FOUND: 'Usaha tidak ditemukan. Periksa lagi alamatnya.' };
+const errorTexts = () => ({ COMPANY_NOT_FOUND: text.login.checkAddress });
 
 /** Terima "kopi-senja" maupun alamat login yang ditempel utuh. null bila bentuknya salah. */
 function slugFrom(text: string) {
@@ -48,14 +49,14 @@ export default function SwitchCompany() {
         event.preventDefault();
         if (slug) find.mutate(slug);
     };
-    const error = find.isError ? friendlyError(find.error, ERRORS) : address.trim() && !slug ? 'Hanya huruf, angka, dan tanda hubung. Contoh: kopi-senja' : undefined;
+    const error = find.isError ? friendlyError(find.error, errorTexts()) : address.trim() && !slug ? text.login.slugRules : undefined;
 
     return (
         <TicketStage>
-            <h1 className="call-name mb-5 text-4xl">Ganti usaha</h1>
+            <h1 className="call-name mb-5 text-4xl">{text.login.switchBusiness}</h1>
             {companies.length > 0 && (
                 <section aria-labelledby="company-list" className="mb-6">
-                    <h2 id="company-list" className="mb-2 text-sm font-semibold">Pilih usaha</h2>
+                    <h2 id="company-list" className="mb-2 text-sm font-semibold">{text.login.chooseBusiness}</h2>
                     <ul className="flex flex-col gap-2">
                         {companies.map((company) => (
                             <li key={company.slug}>
@@ -72,7 +73,7 @@ export default function SwitchCompany() {
                 </section>
             )}
             <form onSubmit={submit} className="flex flex-col gap-4">
-                <Field label="Usaha lain" error={error} hint={`Tulis alamatnya, misalnya kopi-senja dari ${window.location.host}/kopi-senja/login.`}>
+                <Field label={text.login.otherBusiness} error={error} hint={text.login.slugHint(window.location.host)}>
                     {(props) => (
                         <input
                             {...props}
@@ -90,11 +91,11 @@ export default function SwitchCompany() {
                     )}
                 </Field>
                 <button type="submit" disabled={!slug || find.isPending} className={buttonPrimary}>
-                    {find.isPending ? 'Mencari...' : 'Lanjut'}
+                    {find.isPending ? text.login.searching : text.login.next}
                 </button>
             </form>
             <Link to={loginPath()} className="mt-3 flex h-11 items-center justify-center text-[15px] font-semibold text-primary">
-                Kembali
+                {text.common.back}
             </Link>
         </TicketStage>
     );

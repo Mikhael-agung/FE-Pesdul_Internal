@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import type { LandingText, Language } from '../lib/landingText';
+import type { LandingText } from '../lib/landingText';
+import type { Language } from '../lib/language';
 import { loginPath } from '../lib/session';
 import { BrandMark } from './BrandMark';
 import { Icon } from './ui';

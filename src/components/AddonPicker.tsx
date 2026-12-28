@@ -2,6 +2,7 @@ import { isGroupFull, isSoldOut, limitText, toggleAddon } from '../lib/addons';
 import { rupiah } from '../lib/format';
 import type { AddonGroup } from '../lib/types';
 import { Icon } from './ui';
+import { text } from '../lib/language';
 
 export function AddonPicker({ groups, selected, onChange }: { groups: AddonGroup[]; selected: number[]; onChange: (ids: number[]) => void }) {
     return groups.map((group) => {
@@ -32,7 +33,7 @@ export function AddonPicker({ groups, selected, onChange }: { groups: AddonGroup
                             >
                                 <Icon name={isChecked ? checkedIcon : emptyIcon} />
                                 <span className="min-w-0 flex-1 font-semibold">{addon.name}</span>
-                                <span className="shrink-0 text-xs">{soldOut ? 'Habis' : addon.price > 0 ? `+${rupiah(addon.price)}` : 'Gratis'}</span>
+                                <span className="shrink-0 text-xs">{soldOut ? text.common.soldOut : addon.price > 0 ? `+${rupiah(addon.price)}` : text.common.free}</span>
                             </button>
                         );
                     })}

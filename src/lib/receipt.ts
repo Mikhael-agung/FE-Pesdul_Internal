@@ -1,6 +1,7 @@
-/** Isi struk dan catatan dapur sebagai baris teks. Kolomnya lurus karena huruf printer sama lebar. */
-import { timeZone, typeLabel } from './format';
+/** Isi struk dan catatan dapur sebagai baris teks, selalu berbahasa Indonesia seperti struk dari server. Kolomnya lurus karena huruf printer sama lebar. */
+import { timeZone } from './format';
 import type { CashierPayment, OrderType, PaymentMethod } from './types';
+import { text } from './language';
 
 /** Baris dengan `size` hurufnya diperbesar sekian kali dan dicetak di tengah. */
 export type PrintLine = { text: string; isBold?: boolean; size?: 2 | 3 };
@@ -123,7 +124,7 @@ export function kitchenLines(receipt: Pick<Receipt, 'code' | 'paidAt' | 'orderTy
     return [
         line(receipt.code, { isBold: true, size: 3 }),
         ...(receipt.isReprint ? large('Cetak ulang') : []),
-        ...large(typeLabel(receipt.orderType)),
+        ...large(receipt.orderType === 'dine_in' ? 'Makan di Tempat' : 'Takeaway'),
         ...(receipt.tableNumber ? large(`Meja ${receipt.tableNumber}`) : []),
         ...plain(receipt.paidAt ? center(printTime(receipt.paidAt), columns) : []),
         line('-'.repeat(columns)),
@@ -142,9 +143,9 @@ export function kitchenLines(receipt: Pick<Receipt, 'code' | 'paidAt' | 'orderTy
 /** Garisnya selebar kertas, jadi salah pilih lebar langsung terlihat. */
 export const testLines = (companyName: string, columns: number): PrintLine[] => [
     ...center(companyName, columns).map((row) => line(row, { isBold: true })),
-    ...plain(center('Cetak percobaan', columns)),
+    ...plain(center(text.print.testTitle, columns)),
     line('-'.repeat(columns)),
-    ...plain(pair('Rata kiri', 'Rata kanan', columns)),
+    ...plain(pair(text.print.left, text.print.right, columns)),
     line('-'.repeat(columns)),
-    ...plain(wrap('Garis di atas harus satu baris dan penuh selebar kertas. Kalau tidak, ganti lebar kertas di pengaturan printer.', columns)),
+    ...plain(wrap(text.print.testHint, columns)),
 ];

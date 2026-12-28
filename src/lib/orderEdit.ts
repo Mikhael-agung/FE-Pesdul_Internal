@@ -1,5 +1,6 @@
 import { isSelectionValid, pickAddons } from './addons';
 import type { CashierMenu, OrderItem } from './types';
+import { text } from './language';
 
 /** Satu baris pesanan yang sedang diganti kasir. */
 export type Line = {
@@ -50,15 +51,15 @@ export const hasOptions = (menu: CashierMenu) => menu.has_spice_level || menu.ad
 
 /** Alasan baris ini akan ditolak BE, atau null. */
 export function lineProblem(line: Line, menu: CashierMenu | undefined, lines: Line[]): string | null {
-  if (!menu) return 'Tidak dijual lagi. Ganti atau hapus.';
-  if (menu.stock_remaining <= 0) return 'Habis. Ganti atau hapus.';
-  if (stockLeft(menu, lines) < 0) return `Stok tidak cukup, sisa ${menu.stock_remaining}.`;
+  if (!menu) return text.replace.notSold;
+  if (menu.stock_remaining <= 0) return text.replace.soldOut;
+  if (stockLeft(menu, lines) < 0) return text.replace.notEnough(menu.stock_remaining);
 
   const selected = line.addons.flatMap((addon) => addon.id ?? []);
   const picked = pickAddons(menu.addon_groups, selected);
   const missing = line.addons.filter((addon) => !picked.some((available) => available.id === addon.id));
-  if (missing.length > 0) return `${missing.map((addon) => addon.name).join(', ')} tidak tersedia. Ubah pilihannya.`;
-  if (!isSelectionValid(menu.addon_groups, selected) || menu.has_spice_level !== (line.spice !== null)) return 'Pilihan menu ini berubah. Ubah pilihannya.';
+  if (missing.length > 0) return text.replace.addonGone(missing.map((addon) => addon.name).join(', '));
+  if (!isSelectionValid(menu.addon_groups, selected) || menu.has_spice_level !== (line.spice !== null)) return text.replace.optionsChanged;
   return null;
 }
 

@@ -1,11 +1,12 @@
 import type { Addon, AddonGroup } from './types';
+import { text } from './language';
 
 export const isSoldOut = (addon: Addon) => addon.is_available === false;
 
 /** "Wajib, pilih 1" / "Opsional, maks. 2" */
 export function limitText({ min_select: min, max_select: max }: AddonGroup) {
-  if (min === 0) return `Opsional, maks. ${max}`;
-  return `Wajib, pilih ${min === max ? max : `${min}–${max}`}`;
+  if (min === 0) return text.menu.optionalUpTo(max);
+  return text.menu.requiredChoose(min === max ? max : `${min}–${max}`);
 }
 
 const chosenIn = (group: AddonGroup, selected: number[]) =>

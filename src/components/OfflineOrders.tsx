@@ -6,6 +6,7 @@ import { usePrinter } from '../lib/printer';
 import { kitchenLines, receiptLines, receiptPayment } from '../lib/receipt';
 import { PrintActions } from './Printing';
 import { buttonGhost, buttonPrimary, Icon, Modal } from './ui';
+import { text } from '../lib/language';
 
 const describe = (item: OfflineOrder['items'][number]) =>
     [spiceLabel(item.spice_level), ...item.addons.map((addon) => addon.name), item.note && `“${item.note}”`].filter(Boolean).join(', ');
@@ -30,14 +31,14 @@ export function OfflineSlip({ order, isReprint = false, onClose }: { order: Offl
     };
 
     return (
-        <Modal title={`Pesanan ${order.number}`} onClose={onClose} persistent={!isReprint}>
+        <Modal title={text.emergency.order(order.number)} onClose={onClose} persistent={!isReprint}>
             <div className="flex flex-col gap-3 wrap-anywhere" data-testid="offline-slip">
-                <p className="font-bold">{isReady ? 'Cetak untuk dapur. Kalau printer bermasalah, tulis ini di kertas.' : 'Tulis ini di kertas untuk dapur.'}</p>
+                <p className="font-bold">{isReady ? text.emergency.printOrWrite : text.emergency.writeDown}</p>
                 <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
                     <p className="call-name text-5xl">{order.number}</p>
                     <p className="font-bold">
                         {typeLabel(order.order_type)}
-                        {order.table_number && `, Meja ${order.table_number}`}
+                        {order.table_number && text.common.andTable(order.table_number)}
                     </p>
                 </div>
                 <ul className="flex flex-col gap-1">
@@ -50,16 +51,16 @@ export function OfflineSlip({ order, isReprint = false, onClose }: { order: Offl
                         </li>
                     ))}
                 </ul>
-                <p className="font-headline font-extrabold">Diterima {rupiah(order.total)}</p>
+                <p className="font-headline font-extrabold">{text.emergency.receivedAmount(rupiah(order.total))}</p>
                 <PrintActions
                     jobs={[
-                        { label: 'Cetak untuk dapur', fileName: `dapur-${order.number}`, lines: (columns) => kitchenLines(receipt, columns), onPrinted: () => setIsKitchenTold(true) },
-                        { label: 'Cetak struk', fileName: `struk-${order.number}`, lines: (columns) => receiptLines(receipt, columns) },
+                        { label: text.print.forKitchen, fileName: `dapur-${order.number}`, lines: (columns) => kitchenLines(receipt, columns), onPrinted: () => setIsKitchenTold(true) },
+                        { label: text.print.receipt, fileName: `struk-${order.number}`, lines: (columns) => receiptLines(receipt, columns) },
                     ]}
                 />
                 {!isReprint && (
                     <button onClick={onClose} className={`${buttonPrimary} h-14`}>
-                        {isKitchenTold ? 'Selesai' : 'Sudah ditulis'}
+                        {isKitchenTold ? text.common.done : text.emergency.written}
                     </button>
                 )}
             </div>
@@ -74,16 +75,16 @@ export function OfflineQueue({ owner, queue, canSend, onClose }: { owner: string
     const rejected = queue.filter((order) => order.error).length;
 
     const discard = (order: OfflineOrder) => {
-        if (confirm(`Hapus ${order.number} (${rupiah(order.total)})? Pesanan ini tidak akan tercatat.`)) removeFromQueue(order.offline_id);
+        if (confirm(text.emergency.confirmDiscard(order.number, rupiah(order.total)))) removeFromQueue(order.offline_id);
     };
 
     return (
-        <Modal title="Belum terkirim" onClose={onClose}>
+        <Modal title={text.emergency.unsentTitle} onClose={onClose}>
             <div className="flex flex-col gap-3">
                 <p className="text-sm text-on-surface-variant">
-                    {queue.length ? `${queue.length} pesanan, ${rupiah(queue.reduce((sum, order) => sum + order.total, 0))}.` : 'Semua pesanan darurat sudah terkirim.'}
-                    {rejected > 0 && ` ${rejected} ditolak server, alasannya tertulis di bawah. Setelah dibereskan, tekan Kirim sekarang.`}
-                    {queue.length > rejected && ` ${rejected ? 'Sisanya terkirim' : 'Terkirim'} sendiri saat server tersambung lagi.`}
+                    {queue.length ? text.emergency.queueTotal(queue.length, rupiah(queue.reduce((sum, order) => sum + order.total, 0))) : text.emergency.allSent}
+                    {rejected > 0 && text.emergency.rejected(rejected)}
+                    {queue.length > rejected && ` ${rejected ? text.emergency.restSends : text.emergency.allSend}`}
                 </p>
                 <ul className="flex flex-col gap-2">
                     {queue.map((order) => (
@@ -92,12 +93,12 @@ export function OfflineQueue({ owner, queue, canSend, onClose }: { owner: string
                                 <p className="digits font-bold">
                                     {order.number} · {rupiah(order.total)}
                                 </p>
-                                <p className={`text-sm ${order.error ? 'font-bold text-error' : 'text-on-surface-variant'}`}>{order.error ?? `Pukul ${timeOnly(order.ordered_at)}, menunggu server`}</p>
+                                <p className={`text-sm ${order.error ? 'font-bold text-error' : 'text-on-surface-variant'}`}>{order.error ?? text.emergency.waitingSince(timeOnly(order.ordered_at))}</p>
                             </div>
-                            <button onClick={() => setReprinting(order)} aria-label={`Cetak ${order.number}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-surface-container-lowest">
+                            <button onClick={() => setReprinting(order)} aria-label={text.print.order(order.number)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-surface-container-lowest">
                                 <Icon name="print" />
                             </button>
-                            <button onClick={() => discard(order)} disabled={order.offline_id === sendingId} aria-label={`Hapus ${order.number}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-surface-container-lowest text-error disabled:cursor-not-allowed disabled:opacity-40">
+                            <button onClick={() => discard(order)} disabled={order.offline_id === sendingId} aria-label={text.common.delete(order.number)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-surface-container-lowest text-error disabled:cursor-not-allowed disabled:opacity-40">
                                 <Icon name="delete" />
                             </button>
                         </li>
@@ -105,7 +106,7 @@ export function OfflineQueue({ owner, queue, canSend, onClose }: { owner: string
                 </ul>
                 {queue.length > 0 && canSend && (
                     <button onClick={() => syncQueue(owner, true)} className={buttonGhost}>
-                        Kirim sekarang
+                        {text.emergency.sendNow}
                     </button>
                 )}
             </div>

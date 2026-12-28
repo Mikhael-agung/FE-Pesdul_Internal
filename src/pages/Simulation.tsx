@@ -161,7 +161,6 @@ export default function Simulation() {
                 <h2 className="call-name max-w-[12ch] text-balance text-5xl lg:text-8xl">{text.closingTitle}</h2>
                 <div className="max-lg:mt-4">
                     <p className="max-w-[46ch] text-lg leading-relaxed">{text.closingText}</p>
-                    {text.languageNote && <p className="mt-2 text-[15px]">{text.languageNote}</p>}
                     <Link to="/daftar" className="press mt-7 inline-flex h-12 items-center rounded-lg bg-white px-6 text-base font-bold text-primary focus-visible:outline-white">{text.register}</Link>
                 </div>
             </section>

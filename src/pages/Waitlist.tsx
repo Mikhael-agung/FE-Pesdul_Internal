@@ -9,15 +9,16 @@ import { TICKET_MOVE } from '../lib/motion';
 import type { CallableTable, WaitlistEntry } from '../lib/types';
 import { TableChoices } from '../components/TableChoices';
 import { Alert, buttonGhost, buttonPrimary, ErrorBox, Icon, Loading, Modal } from '../components/ui';
+import { text } from '../lib/language';
 
-const ERRORS = { NOT_FOUND: 'Nomor ini sudah tidak ada di antrean.' };
+const errorTexts = () => ({ NOT_FOUND: text.queue.numberGone });
 
 function Countdown({ until }: { until: string }) {
     const now = useNow(1000);
     const seconds = Math.max(0, Math.ceil((new Date(until).getTime() - now) / 1000));
     return (
         <span className={`digits rounded px-2 py-1 text-lg font-extrabold ${seconds <= 60 ? 'bg-error text-white' : 'bg-late text-on-late'}`}>
-            <span className="sr-only">Sisa waktu datang </span>
+            <span className="sr-only">{text.queue.timeLeft} </span>
             {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
         </span>
     );
@@ -32,13 +33,13 @@ function TablePicker({ entry, taken, onClose }: { entry: WaitlistEntry; taken: s
     });
 
     return (
-        <Modal title={`Panggil nomor ${entry.number}`} onClose={onClose}>
+        <Modal title={text.queue.callNumber(entry.number)} onClose={onClose}>
             <div className="flex flex-col gap-4">
                 <p className="text-[15px]">
-                    <strong>{entry.customer_name}</strong>, {entry.party_size} orang. Pilih meja yang kosong dan cukup.
+                    <strong>{entry.customer_name}</strong>{text.queue.pickTable(entry.party_size)}
                 </p>
-                {call.isError && <Alert>{friendlyError(call.error, ERRORS)}</Alert>}
-                <TableChoices unavailable={Object.fromEntries(taken.map((number) => [number, 'Ditawarkan']))} isBusy={call.isPending} onPick={(table) => call.mutate(table)} />
+                {call.isError && <Alert>{friendlyError(call.error, errorTexts())}</Alert>}
+                <TableChoices unavailable={Object.fromEntries(taken.map((number) => [number, text.tables.offered]))} isBusy={call.isPending} onPick={(table) => call.mutate(table)} />
             </div>
         </Modal>
     );
@@ -63,25 +64,25 @@ function EntryCard({ entry, isBusy, onCall, onConfirm, onSkip, ref }: { entry: W
                 <div className="min-w-0 flex-1">
                     <p className="text-lg font-bold leading-snug wrap-anywhere">{entry.customer_name}</p>
                     <p className="text-[15px] text-on-surface-variant">
-                        {entry.party_size} orang, menunggu {elapsed(entry.created_at, now)}
+                        {text.queue.waitingFor(entry.party_size, elapsed(entry.created_at, now))}
                     </p>
                 </div>
                 {isCalled && entry.call_expires_at && <Countdown until={entry.call_expires_at} />}
             </div>
-            {isCalled && <p className="text-[15px]">Ditawari <strong>Meja {entry.table_number}</strong>. Konfirmasi setelah orangnya datang.</p>}
+            {isCalled && <p className="text-[15px]">{text.queue.offered} <strong>{text.common.tableOf(entry.table_number)}</strong>{text.queue.confirmHint}</p>}
             <div className="flex gap-2">
                 {isCalled ? (
-                    <button onClick={onConfirm} disabled={isBusy} aria-label={`Konfirmasi nomor ${entry.number}`} className={`${buttonPrimary} flex-1`}>
-                        Sudah datang
+                    <button onClick={onConfirm} disabled={isBusy} aria-label={text.queue.confirmNumber(entry.number)} className={`${buttonPrimary} flex-1`}>
+                        {text.queue.arrived}
                     </button>
                 ) : (
-                    <button onClick={onCall} disabled={isBusy} aria-label={`Panggil nomor ${entry.number}`} className={`${buttonPrimary} flex-1`}>
+                    <button onClick={onCall} disabled={isBusy} aria-label={text.queue.callNumber(entry.number)} className={`${buttonPrimary} flex-1`}>
                         <Icon name="campaign" />
-                        Panggil
+                        {text.queue.call}
                     </button>
                 )}
-                <button onClick={onSkip} disabled={isBusy} aria-label={`Lewati nomor ${entry.number}`} className={buttonGhost}>
-                    Lewati
+                <button onClick={onSkip} disabled={isBusy} aria-label={text.queue.skipNumber(entry.number)} className={buttonGhost}>
+                    {text.queue.skip}
                 </button>
             </div>
         </motion.li>
@@ -105,8 +106,8 @@ export default function Waitlist() {
     const failed = confirmEntry.error ?? skip.error;
 
     const askSkip = (entry: WaitlistEntry) => {
-        const next = entry.status === 'called' ? ` Meja ${entry.table_number} langsung ditawarkan ke nomor berikutnya.` : '';
-        if (!confirm(`Lewati nomor ${entry.number} (${entry.customer_name})? Nomornya keluar dari antrean.${next}`)) return;
+        const next = entry.status === 'called' ? text.queue.offeredNext(entry.table_number) : '';
+        if (!confirm(text.queue.confirmSkip(entry.number, entry.customer_name, next))) return;
         confirmEntry.reset();
         skip.mutate(entry.id);
     };
@@ -116,21 +117,21 @@ export default function Waitlist() {
     const waiting = list.filter((entry) => entry.status === 'waiting');
     const people = waiting.reduce((sum, entry) => sum + entry.party_size, 0);
     const sections = [
-        { title: 'Sedang dipanggil', entries: called, empty: 'Belum ada nomor yang dipanggil.' },
-        { title: 'Menunggu', entries: waiting, empty: 'Tidak ada yang menunggu. Pelanggan bisa mengantre saat makan di tempat ditandai penuh.' },
+        { title: text.queue.beingCalled, entries: called, empty: text.queue.noneCalled },
+        { title: text.queue.waiting, entries: waiting, empty: text.queue.noneWaiting },
     ];
 
     return (
         <div className="flex flex-col gap-5">
             <div>
-                <h1 className="call-name text-4xl">Antrean Meja</h1>
+                <h1 className="call-name text-4xl">{text.nav.tableQueue}</h1>
                 {waiting.length > 0 && (
                     <p className="digits mt-1.5 text-[15px] text-on-surface-variant">
-                        {waiting.length} nomor menunggu, {people} orang
+                        {text.queue.summary(waiting.length, people)}
                     </p>
                 )}
             </div>
-            {failed && <Alert>{friendlyError(failed, ERRORS)}</Alert>}
+            {failed && <Alert>{friendlyError(failed, errorTexts())}</Alert>}
             {waitlistQuery.isLoading && <Loading />}
             {waitlistQuery.isError && <ErrorBox onRetry={() => waitlistQuery.refetch()} />}
             {waitlistQuery.data &&

@@ -17,6 +17,7 @@ import { OrderCode } from '../components/Rail';
 import { useIsTableSaving } from '../hooks/useIsTableSaving';
 import { EASE_OUT } from '../lib/motion';
 import ReplaceItems from './ReplaceItems';
+import { text } from '../lib/language';
 
 type Ref = { qr_token: string } | { code: string };
 
@@ -25,16 +26,16 @@ const lookupOrder = async (orderRef: Ref) => (await api.post('/internal/orders/l
 /** Stok satu menu dibagi semua baris menu itu. */
 function stockLabel(item: OrderItem, items: OrderItem[]) {
     const remaining = item.stock_remaining ?? 0;
-    if (item.available) return `Sisa ${remaining}`;
-    if (remaining === 0) return 'Habis';
+    if (item.available) return text.common.left(remaining);
+    if (remaining === 0) return text.common.soldOut;
     const ordered = items.filter((other) => other.menu_id === item.menu_id).reduce((sum, other) => sum + other.qty, 0);
-    return ordered > remaining ? `Tidak cukup, sisa ${remaining}` : 'Tidak dijual lagi';
+    return ordered > remaining ? text.scan.notEnough(remaining) : text.scan.notSold;
 }
 
-const CASHIER_PAYMENTS: Choice<CashierPayment>[] = [
-    { id: 'cash', label: 'Tunai' },
+const cashierPayments = (): Choice<CashierPayment>[] => [
+    { id: 'cash', label: text.payment.cash },
     { id: 'qris', label: 'QRIS' },
-    { id: 'card', label: 'Kartu' },
+    { id: 'card', label: text.payment.card },
 ];
 
 /** I-03: lookup (pratinjau) -> konfirmasi scan. Lookup tidak mengubah status. */
@@ -147,10 +148,10 @@ export default function Scan() {
     return (
         <div className="mx-auto flex max-w-xl flex-col gap-4">
             <div className="flex items-center gap-2">
-                <Link to="/kasir" aria-label="Kembali" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-surface-container-high">
+                <Link to="/kasir" aria-label={text.common.back} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-surface-container-high">
                     <Icon name="arrow_back" />
                 </Link>
-                <h1 className="font-headline text-xl font-extrabold">Scan QR Pesanan</h1>
+                <h1 className="font-headline text-xl font-extrabold">{text.scan.title}</h1>
             </div>
 
             {errorMessage && <Alert>{errorMessage}</Alert>}
@@ -165,7 +166,7 @@ export default function Scan() {
                                 {/* Pesannya dihapus = pemindai dipasang ulang dan kamera dibuka lagi. */}
                                 <button onClick={() => setCameraMessage('')} className={`${buttonGhost} mt-2`}>
                                     <Icon name="refresh" />
-                                    Coba lagi
+                                    {text.common.retry}
                                 </button>
                             </div>
                         ) : (
@@ -187,8 +188,8 @@ export default function Scan() {
                                     onError={(cameraError) => {
                                         setCameraMessage(
                                             cameraError.kind === 'permission-denied'
-                                                ? 'Akses kamera ditolak. Izinkan kamera di browser lalu coba lagi, atau pakai kode manual di bawah.'
-                                                : 'Kamera tidak bisa dibuka. Coba lagi, atau pakai kode manual di bawah.',
+                                                ? text.scan.cameraDenied
+                                                : text.scan.cameraFailed,
                                         );
                                     }}
                                 />
@@ -198,11 +199,11 @@ export default function Scan() {
                             </div>
                         )}
                     </div>
-                    {lookup.isPending && <p className="text-center text-sm text-on-surface-variant">Memeriksa pesanan...</p>}
+                    {lookup.isPending && <p className="text-center text-sm text-on-surface-variant">{text.scan.checking}</p>}
 
                     <form onSubmit={submitManual} className="flex flex-col gap-2 rounded-lg bg-surface-container-lowest p-3">
                         <label htmlFor="manual-code" className="text-sm font-semibold">
-                            Kode manual (cadangan)
+                            {text.scan.manualCode}
                         </label>
                         <div className="flex gap-2">
                             <input
@@ -214,7 +215,7 @@ export default function Scan() {
                                 autoCapitalize="characters"
                             />
                             <button type="submit" disabled={!manual.trim() || lookup.isPending} className={buttonPrimary}>
-                                Cari
+                                {text.common.search}
                             </button>
                         </div>
                     </form>
@@ -249,12 +250,12 @@ export default function Scan() {
                             </li>
                         ))}
                     </ul>
-                    {hasUnavailable && <Alert>Ada makanan yang habis atau stoknya kurang. Ganti dulu sebelum menerima uang.</Alert>}
+                    {hasUnavailable && <Alert>{text.scan.someSoldOut}</Alert>}
                     {canEdit && (
                         <div className="flex flex-wrap gap-2">
                             <button onClick={() => setEditing(true)} disabled={confirm.isPending || isTableSaving} className={`${buttonGhost} flex-1`}>
                                 <Icon name="swap_horiz" />
-                                Ganti makanan
+                                {text.replace.title}
                             </button>
                             {hasUnavailable && (
                                 <button
@@ -266,7 +267,7 @@ export default function Scan() {
                                     className={`${buttonGhost} flex-1`}
                                 >
                                     <Icon name="refresh" />
-                                    Cek ulang stok
+                                    {text.scan.checkAgain}
                                 </button>
                             )}
                         </div>
@@ -274,13 +275,13 @@ export default function Scan() {
                     {preview.requires_payment ? (
                         <>
                             <div className="rounded-lg bg-secondary-fixed p-4 text-center" data-testid="scan-amount-due">
-                                <p className="text-xs text-on-surface-variant">Bayar di kasir. Terima pembayaran:</p>
+                                <p className="text-xs text-on-surface-variant">{text.scan.payAtCashier}</p>
                                 <p className="font-headline text-2xl font-extrabold">{rupiah(preview.amount_due ?? preview.total)}</p>
                             </div>
-                            <ChoiceTiles question="Uang diterima lewat apa?" options={CASHIER_PAYMENTS} value={cashierPayment} onChange={setCashierPayment} />
+                            <ChoiceTiles question={text.scan.howPaid} options={cashierPayments()} value={cashierPayment} onChange={setCashierPayment} />
                             {isPaymentMissing && (
                                 <p id="payment-hint" className="text-sm text-on-surface-variant">
-                                    Pilih Tunai, QRIS, atau Kartu dulu, baru pesanan bisa dikirim ke dapur.
+                                    {text.scan.choosePayment}
                                 </p>
                             )}
                         </>
@@ -290,7 +291,7 @@ export default function Scan() {
                     {/* Tulisan tombolnya panjang, jadi di HP masing-masing selebar layar. */}
                     <div className="flex flex-col-reverse gap-2 sm:grid sm:grid-cols-2">
                         <button onClick={reset} className={buttonGhost} disabled={confirm.isPending}>
-                            Batal
+                            {text.common.cancel}
                         </button>
                         <button
                             onClick={() => confirm.mutate({ orderRef: ref, payment: preview.requires_payment ? cashierPayment : null })}
@@ -298,7 +299,7 @@ export default function Scan() {
                             disabled={confirm.isPending || refreshStock.isPending || isTableSaving || hasUnavailable || isPaymentMissing}
                             aria-describedby={isPaymentMissing ? 'payment-hint' : undefined}
                         >
-                            {confirm.isPending ? 'Memproses...' : preview.requires_payment ? 'Uang diterima, kirim ke dapur' : 'Konfirmasi, kirim ke dapur'}
+                            {confirm.isPending ? text.scan.processing : preview.requires_payment ? text.scan.received : text.scan.confirm}
                         </button>
                     </div>
                 </div>
@@ -338,19 +339,19 @@ export default function Scan() {
                             transition={{ duration: 0.3, delay: 0.12, ease: EASE_OUT }}
                         />
                     </svg>
-                    <p className="text-2xl font-extrabold">Pesanan masuk dapur</p>
+                    <p className="text-2xl font-extrabold">{text.scan.sent}</p>
                     <p className="text-sm text-on-surface-variant">
                         {accepted.customer_name}, {accepted.code}
                     </p>
                     <div className="mt-2 w-full">
-                        <PrintActions jobs={[{ label: 'Cetak struk', fileName: `struk-${accepted.code}`, lines: (columns) => receiptOf(accepted, columns) }]} />
+                        <PrintActions jobs={[{ label: text.print.receipt, fileName: `struk-${accepted.code}`, lines: (columns) => receiptOf(accepted, columns) }]} />
                     </div>
                     <div className="grid w-full grid-cols-2 gap-2">
                         <Link to="/kasir" className={buttonGhost}>
-                            Ke papan
+                            {text.scan.toBoard}
                         </Link>
                         <button onClick={reset} className={buttonPrimary}>
-                            Scan lagi
+                            {text.scan.scanAnother}
                         </button>
                     </div>
                 </motion.div>
@@ -358,7 +359,7 @@ export default function Scan() {
 
             {errorMessage && !scanning && (
                 <button onClick={reset} className={buttonPrimary}>
-                    Scan ulang
+                    {text.scan.rescan}
                 </button>
             )}
         </div>

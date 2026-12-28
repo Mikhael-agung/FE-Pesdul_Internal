@@ -4,10 +4,11 @@ import { useWidth } from '../hooks/useWidth';
 import { rupiah } from '../lib/format';
 import { EASE_OUT } from '../lib/motion';
 import type { Bucket } from '../lib/report';
+import { dateLocale, text } from '../lib/language';
 
 const HEIGHT = 300;
 const PAD = { top: 16, right: 20, bottom: 32, left: 60 };
-const compact = new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 });
+const compact = (amount: number) => new Intl.NumberFormat(dateLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(amount);
 
 type Point = { left: number; top: number };
 
@@ -65,7 +66,7 @@ export function RevenueChart({ data, previous }: { data: Bucket[]; previous?: Bu
     return (
         <div ref={boxRef} className="relative touch-pan-y" style={{ height: HEIGHT }} onPointerMove={track} onPointerDown={track} onPointerLeave={() => setHovered(null)}>
             {width > 0 && (
-                <svg width={width} height={HEIGHT} role="img" aria-label="Grafik pendapatan. Angka lengkap ada di tabel rincian." className="block">
+                <svg width={width} height={HEIGHT} role="img" aria-label={text.reports.chart} className="block">
                     <defs>
                         <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1">
                             <stop offset="0" stopColor="var(--color-ember)" stopOpacity="0.38" />
@@ -90,7 +91,7 @@ export function RevenueChart({ data, previous }: { data: Bucket[]; previous?: Bu
                         <g key={tick}>
                             <line x1={PAD.left} x2={width - PAD.right} y1={topAt(tick)} y2={topAt(tick)} stroke="#fff" strokeOpacity={tick === 0 ? 0.28 : 0.09} />
                             <text x={PAD.left - 12} y={topAt(tick) + 4} textAnchor="end" fontSize="12" fill="#fff" fillOpacity="0.68" className="digits">
-                                {compact.format(tick)}
+                                {compact(tick)}
                             </text>
                         </g>
                     ))}
@@ -124,8 +125,8 @@ export function RevenueChart({ data, previous }: { data: Bucket[]; previous?: Bu
                 >
                     <p className="text-on-surface-variant">{active.title}</p>
                     <p className="mt-0.5 text-lg font-extrabold">{rupiah(active.revenue)}</p>
-                    <p>{active.orders} pesanan</p>
-                    {before && <p className="mt-1.5 border-t border-surface-container-high pt-1.5 text-on-surface-variant">Sebelumnya {rupiah(before.revenue)}</p>}
+                    <p>{text.reports.orders(active.orders)}</p>
+                    {before && <p className="mt-1.5 border-t border-surface-container-high pt-1.5 text-on-surface-variant">{text.reports.before(rupiah(before.revenue))}</p>}
                 </div>
             )}
         </div>

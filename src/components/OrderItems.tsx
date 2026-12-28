@@ -1,5 +1,6 @@
 import { addonText, rupiah, spiceLabel } from '../lib/format';
 import type { OrderItem } from '../lib/types';
+import { text } from '../lib/language';
 
 type Item = Pick<OrderItem, 'name' | 'qty' | 'spice_level' | 'note' | 'subtotal' | 'refunded_qty'> & { addons: { group_name: string; name: string }[] };
 
@@ -17,7 +18,7 @@ export function OrderItems({ items }: { items: Item[] }) {
                             )}
                         </p>
                         {item.addons.length > 0 && <p className="mt-0.5 text-xs text-on-surface-variant">{addonText(item.addons)}</p>}
-                        {!!item.refunded_qty && <p className="mt-1 text-xs font-bold text-error">{item.refunded_qty} direfund</p>}
+                        {!!item.refunded_qty && <p className="mt-1 text-xs font-bold text-error">{text.refund.refundedCount(item.refunded_qty)}</p>}
                         {item.note && <p className="mt-0.5 text-xs italic text-on-surface-variant">“{item.note}”</p>}
                     </div>
                     <span className="shrink-0 text-on-surface-variant">{rupiah(item.subtotal)}</span>

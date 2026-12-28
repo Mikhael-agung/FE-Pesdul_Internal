@@ -4,6 +4,7 @@ import { useWidth } from '../hooks/useWidth';
 import { EASE_OUT } from '../lib/motion';
 import { hourText } from '../lib/report';
 import { cardClass } from './ReportParts';
+import { text } from '../lib/language';
 
 const PLOT = 190;
 const DETAIL_WIDTH = 220;
@@ -48,7 +49,7 @@ function HourChart({ bars, peak, label }: { bars: HourBar[]; peak: HourBar; labe
             </ul>
             {!hasRoomForValues && (
                 <p aria-hidden className="mt-2 text-sm text-on-surface-variant">
-                    Sentuh batangnya untuk melihat angkanya.
+                    {text.reports.touchBar}
                 </p>
             )}
             {active && touched !== null && (
@@ -58,7 +59,7 @@ function HourChart({ bars, peak, label }: { bars: HourBar[]; peak: HourBar; labe
                     className="digits pointer-events-none absolute left-0 top-0 rounded-lg bg-night p-3 text-sm text-white shadow-lg"
                     style={{ width: DETAIL_WIDTH, transform: `translateX(${Math.max(0, (touched + 1) * slot + 8 + DETAIL_WIDTH > width ? touched * slot - 8 - DETAIL_WIDTH : (touched + 1) * slot + 8)}px)` }}
                 >
-                    <p className="text-white/75">Jam {hourText(active.hour)}</p>
+                    <p className="text-white/75">{text.reports.hour(hourText(active.hour))}</p>
                     <p className="mt-0.5 font-bold">{active.text}</p>
                 </div>
             )}

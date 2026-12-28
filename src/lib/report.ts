@@ -1,4 +1,6 @@
 import type { RevenuePeriod, RevenueReport } from './types';
+import { clock } from './format';
+import { dateLocale, text } from './language';
 
 /** Tanggal "YYYY-MM-DD", dua ujungnya ikut dihitung. */
 export type DateRange = { from: string; to: string };
@@ -8,13 +10,13 @@ type Point = RevenueReport['series'][number];
 export const MAX_DAYS = 366;
 /** Baris tabel sebelum tombol "Tampilkan semua". */
 export const ROWS_SHOWN = 10;
-export const PERIOD_LABEL: Record<RevenuePeriod, string> = { daily: 'Harian', weekly: 'Mingguan', monthly: 'Bulanan' };
+export const periodLabels = (): Record<RevenuePeriod, string> => ({ daily: text.reports.daily, weekly: text.reports.weekly, monthly: text.reports.monthly });
 const DAY = 86_400_000;
 const parse = (dateText: string) => new Date(`${dateText}T00:00:00Z`);
 const toDateText = (date: Date) => date.toISOString().slice(0, 10);
 const addDays = (dateText: string, days: number) => toDateText(new Date(parse(dateText).getTime() + days * DAY));
 const mondayOf = (dateText: string) => addDays(dateText, -((parse(dateText).getUTCDay() + 6) % 7));
-const format = (dateText: string, options: Intl.DateTimeFormatOptions) => parse(dateText).toLocaleDateString('id-ID', { ...options, timeZone: 'UTC' });
+const format = (dateText: string, options: Intl.DateTimeFormatOptions) => parse(dateText).toLocaleDateString(dateLocale(), { ...options, timeZone: 'UTC' });
 
 export const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
 export const daysIn = ({ from, to }: DateRange) => Math.round((parse(to).getTime() - parse(from).getTime()) / DAY) + 1;
@@ -48,7 +50,7 @@ const BUCKET: Record<RevenuePeriod, (dateText: string) => Omit<Bucket, 'revenue'
   daily: (dateText) => ({ key: dateText, label: format(dateText, { day: 'numeric', month: 'short' }), title: format(dateText, { weekday: 'long', day: 'numeric', month: 'short' }) }),
   weekly: (dateText) => {
     const start = mondayOf(dateText);
-    return { key: start, label: format(start, { day: 'numeric', month: 'short' }), title: `Minggu ${rangeLabel({ from: start, to: addDays(start, 6) })}` };
+    return { key: start, label: format(start, { day: 'numeric', month: 'short' }), title: text.reports.week(rangeLabel({ from: start, to: addDays(start, 6) })) };
   },
   monthly: (dateText) => ({ key: dateText.slice(0, 7), label: format(dateText, { month: 'short' }), title: format(dateText, { month: 'long', year: 'numeric' }) }),
 };
@@ -68,7 +70,7 @@ export function toBuckets(range: DateRange, period: RevenuePeriod, daily: Point[
   const list = [...buckets.values()];
   // Minggu atau bulan yang belum selesai selalu tampak turun, jadi ditandai.
   const last = list.at(-1);
-  if (last && period !== 'daily' && BUCKET[period](addDays(range.to, 1)).key === last.key) last.title += ' (belum selesai)';
+  if (last && period !== 'daily' && BUCKET[period](addDays(range.to, 1)).key === last.key) last.title += text.reports.unfinished;
   return list;
 }
 
@@ -81,10 +83,10 @@ export function weekdayAverages(range: DateRange, daily: Point[]) {
     slot.sum += byDay.get(day) ?? 0;
     slot.days++;
   }
-  return ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'].map((name, index) => ({ name, average: totals[index].days ? Math.round(totals[index].sum / totals[index].days) : 0 }));
+  return [text.day.monday, text.day.tuesday, text.day.wednesday, text.day.thursday, text.day.friday, text.day.saturday, text.day.sunday].map((name, index) => ({ name, average: totals[index].days ? Math.round(totals[index].sum / totals[index].days) : 0 }));
 }
 
-export const hourText = (hour: number) => `${String(hour).padStart(2, '0')}.00`;
+export const hourText = (hour: number) => clock(`${String(hour).padStart(2, '0')}:00`);
 
 /** Jam tanpa data di antara jam pertama dan terakhir ikut tampil, supaya jam sepi terlihat. */
 export function fillHours<Entry extends { hour: number }>(entries: Entry[], empty: Omit<Entry, 'hour'>): Entry[] {
@@ -95,4 +97,4 @@ export function fillHours<Entry extends { hour: number }>(entries: Entry[], empt
 }
 
 /** Dibulatkan ke menit, karena "12,4 menit" sulit dibayangkan. */
-export const minutesText = (minutes: number, round: (value: number) => number = Math.round) => (minutes < 1 ? 'kurang dari 1 menit' : `${round(minutes)} menit`);
+export const minutesText = (minutes: number, round: (value: number) => number = Math.round) => (minutes < 1 ? text.time.underMinute : text.time.minutes(round(minutes)));

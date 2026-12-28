@@ -1,7 +1,9 @@
 import axios from 'axios';
 import { reportFailure, reportSuccess } from './connection';
 import { waitLabel } from './format';
+import { englishFieldMessage, englishMessage } from './serverText';
 import { clearSession, homeFor, loginPath, readBranch, readStaff, saveStaff, TOKEN_KEY } from './session';
+import { isEnglish, text } from './language';
 
 declare module 'axios' {
   interface InternalAxiosRequestConfig {
@@ -69,27 +71,34 @@ export type ApiError = {
   retryAfter?: number;
 };
 
+const inEnglish = (error: ApiError): ApiError => ({
+  ...error,
+  message: englishMessage(error.message, error.code),
+  errors: error.errors && Object.fromEntries(Object.entries(error.errors).map(([field, messages]) => [field, messages.map(englishFieldMessage)])),
+});
+
 export function parseError(error: unknown): ApiError {
   if (axios.isAxiosError(error) && error.response?.data?.message) {
     const details = error.response.data as ApiError & { retry_after?: number };
     const header = Number(error.response.headers?.['retry-after']);
-    return { ...details, retryAfter: header || details.retry_after };
+    const answer = { ...details, retryAfter: header || details.retry_after };
+    return isEnglish() ? inEnglish(answer) : answer;
   }
-  return { message: 'Tidak bisa terhubung ke server.' };
+  return { message: text.errors.noConnection };
 }
 
 /** Pesan ramah per kode error bisnis; jatuh ke pesan server bila tidak dikenal. */
-const CODE_MESSAGE: Record<string, string> = {
-  QR_INVALID: 'QR sudah tidak berlaku atau tidak dikenal.',
-  QR_ALREADY_SCANNED: 'Pesanan ini sudah pernah discan.',
-  ORDER_UNPAID: 'Pesanan belum dibayar.',
-  ORDER_EXPIRED: 'Pesanan sudah kedaluwarsa.',
-  NOT_FOUND: 'Pesanan tidak ditemukan.',
-  INVALID_STATUS_TRANSITION: 'Status pesanan sudah berubah. Perbarui daftar.',
-  CATEGORY_NOT_EMPTY: 'Kategori masih berisi menu, tidak bisa dihapus.',
-  STOCK_BELOW_SOLD: 'Stok tidak boleh kurang dari jumlah terjual dan ditahan.',
-  ORDER_NOT_EDITABLE: 'Isi pesanan ini sudah tidak bisa diganti.',
-};
+const codeMessages = (): Record<string, string> => ({
+  QR_INVALID: text.errors.qrInvalid,
+  QR_ALREADY_SCANNED: text.errors.alreadyScanned,
+  ORDER_UNPAID: text.errors.orderUnpaid,
+  ORDER_EXPIRED: text.errors.orderExpired,
+  NOT_FOUND: text.errors.orderNotFound,
+  INVALID_STATUS_TRANSITION: text.errors.statusChanged,
+  CATEGORY_NOT_EMPTY: text.errors.categoryNotEmpty,
+  STOCK_BELOW_SOLD: text.errors.stockBelowSold,
+  ORDER_NOT_EDITABLE: text.errors.orderNotEditable,
+});
 
 /** Permintaannya bisa saja sudah diproses server, hanya jawabannya yang tidak sampai. */
 export const isUnanswered = (error: unknown) => axios.isAxiosError(error) && !error.response;
@@ -100,6 +109,6 @@ export const detailedError = (error: unknown) => Object.values(parseError(error)
 /** `messages` menimpa pesan bawaan, misalnya NOT_FOUND di halaman yang bukan tentang pesanan. */
 export const friendlyError = (error: unknown, messages: Record<string, string> = {}) => {
   const parsedError = parseError(error);
-  if (parsedError.code === 'TOO_MANY_ATTEMPTS') return `Terlalu banyak percobaan. Coba lagi dalam ${waitLabel(parsedError.retryAfter ?? 60)}.`;
-  return (parsedError.code && (messages[parsedError.code] ?? CODE_MESSAGE[parsedError.code])) || parsedError.message;
+  if (parsedError.code === 'TOO_MANY_ATTEMPTS') return text.errors.tooManyAttempts(waitLabel(parsedError.retryAfter ?? 60));
+  return (parsedError.code && (messages[parsedError.code] ?? codeMessages()[parsedError.code])) || parsedError.message;
 };

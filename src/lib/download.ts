@@ -1,7 +1,8 @@
 import { api, detailedError, parseError } from './api';
-import { EXPORT_LABEL, waitLabel } from './format';
+import { exportLabels, waitLabel } from './format';
 import type { DateRange } from './report';
 import type { ExportType } from './types';
+import { text } from './language';
 
 const readJson = (body: ArrayBuffer) => {
     try {
@@ -22,7 +23,7 @@ export async function downloadReport(type: ExportType, { from, to }: DateRange) 
         // Jawaban gagal tetap JSON seperti biasa, supaya kode errornya terbaca.
         transformResponse: (body, _headers, status) => (status && status >= 400 ? readJson(body) : body),
     });
-    const name = /filename="?([^";]+)/.exec(String(headers['content-disposition'] ?? ''))?.[1] ?? `${EXPORT_LABEL[type].toLowerCase()}_${from}_${to}.csv`;
+    const name = /filename="?([^";]+)/.exec(String(headers['content-disposition'] ?? ''))?.[1] ?? `${exportLabels()[type].toLowerCase()}_${from}_${to}.csv`;
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([data], { type: 'text/csv;charset=utf-8' }));
     link.download = name;
@@ -33,5 +34,5 @@ export async function downloadReport(type: ExportType, { from, to }: DateRange) 
 
 export const downloadError = (error: unknown) => {
     const { code, retryAfter } = parseError(error);
-    return code === 'TOO_MANY_ATTEMPTS' ? `Terlalu sering mengunduh. Coba lagi dalam ${waitLabel(retryAfter ?? 60)}.` : `Gagal mengunduh. ${detailedError(error)}`;
+    return code === 'TOO_MANY_ATTEMPTS' ? text.errors.tooManyDownloads(waitLabel(retryAfter ?? 60)) : text.errors.downloadFailed(detailedError(error));
 };

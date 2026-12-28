@@ -6,6 +6,7 @@ import { homeFor, loginPath } from '../lib/session';
 import { Field } from '../components/Field';
 import { TicketStage } from '../components/Rail';
 import { Alert, buttonPrimary, inputClass } from '../components/ui';
+import { text } from '../lib/language';
 
 const EMPTY = { company_name: '', slug: '', owner_name: '', email: '', password: '', password_confirmation: '' };
 const SLUG_MAX = 40;
@@ -47,10 +48,10 @@ export default function Register() {
 
     return (
         <TicketStage>
-            <h1 className="call-name text-4xl">Daftar usaha</h1>
-            <p className="mb-5 mt-1.5 text-[15px] text-on-surface-variant">Akun pemilik dan cabang pertama langsung dibuat.</p>
+            <h1 className="call-name text-4xl">{text.register.title}</h1>
+            <p className="mb-5 mt-1.5 text-[15px] text-on-surface-variant">{text.register.hint}</p>
             <form onSubmit={submit} className="flex flex-col gap-4">
-                <Field label="Nama usaha" error={errors.of('company_name')}>
+                <Field label={text.business.name} error={errors.of('company_name')}>
                     {(props) => (
                         <input
                             {...props}
@@ -63,7 +64,7 @@ export default function Register() {
                         />
                     )}
                 </Field>
-                <Field label="Alamat usaha" error={errors.of('slug')} hint={`Halaman login: ${window.location.host}/${form.slug || 'nama-usaha'}/login. Tidak bisa diganti nanti.`}>
+                <Field label={text.business.address} error={errors.of('slug')} hint={text.register.slugHint(window.location.host, form.slug || text.register.slugExample)}>
                     {(props) => (
                         <input
                             {...props}
@@ -82,25 +83,25 @@ export default function Register() {
                         />
                     )}
                 </Field>
-                <Field label="Nama pemilik" error={errors.of('owner_name')}>
+                <Field label={text.register.ownerName} error={errors.of('owner_name')}>
                     {(props) => <input {...props} value={form.owner_name} onChange={set('owner_name')} required maxLength={100} autoComplete="name" className={inputClass} />}
                 </Field>
                 <Field label="Email" error={errors.of('email')}>
                     {(props) => <input {...props} type="email" value={form.email} onChange={set('email')} required maxLength={255} autoComplete="username" className={inputClass} />}
                 </Field>
-                <Field label="Password" error={errors.of('password')} hint="Minimal 8 karakter, berisi huruf dan angka.">
+                <Field label="Password" error={errors.of('password')} hint={text.account.passwordHint}>
                     {(props) => <input {...props} type="password" value={form.password} onChange={set('password')} required minLength={8} maxLength={72} autoComplete="new-password" className={inputClass} />}
                 </Field>
-                <Field label="Ulangi password" error={errors.of('password_confirmation')}>
+                <Field label={text.register.repeatPassword} error={errors.of('password_confirmation')}>
                     {(props) => <input {...props} type="password" value={form.password_confirmation} onChange={set('password_confirmation')} required maxLength={72} autoComplete="new-password" className={inputClass} />}
                 </Field>
                 {errors.general && <Alert>{errors.general}</Alert>}
                 <button type="submit" disabled={isBusy} className={buttonPrimary}>
-                    {isBusy ? 'Mendaftarkan...' : 'Daftar'}
+                    {isBusy ? text.register.registering : text.register.register}
                 </button>
             </form>
             <Link to={loginPath()} className="mt-3 flex h-11 items-center justify-center text-[15px] font-semibold text-primary">
-                Sudah punya usaha? Masuk
+                {text.register.haveBusiness}
             </Link>
         </TicketStage>
     );

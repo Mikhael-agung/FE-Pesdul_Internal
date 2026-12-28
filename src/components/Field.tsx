@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Alert, buttonGhost, buttonPrimary } from './ui';
+import { text } from '../lib/language';
 
 type FieldProps = { id: string; 'aria-invalid': boolean; 'aria-describedby': string | undefined };
 
@@ -22,16 +23,16 @@ export function Field({ label, error, hint, children }: { label: string; error?:
 }
 
 /** Pesan umum dan tombol di bawah form dialog. */
-export function FormFooter({ error, isBusy, isDisabled, submitLabel = 'Simpan', onCancel }: { error?: string; isBusy: boolean; isDisabled?: boolean; submitLabel?: string; onCancel: () => void }) {
+export function FormFooter({ error, isBusy, isDisabled, submitLabel = text.common.save, onCancel }: { error?: string; isBusy: boolean; isDisabled?: boolean; submitLabel?: string; onCancel: () => void }) {
     return (
         <>
             {error && <Alert>{error}</Alert>}
             <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={onCancel} className={buttonGhost}>
-                    Batal
+                    {text.common.cancel}
                 </button>
                 <button type="submit" disabled={isBusy || isDisabled} className={buttonPrimary}>
-                    {isBusy ? 'Menyimpan...' : submitLabel}
+                    {isBusy ? text.common.saving : submitLabel}
                 </button>
             </div>
         </>
