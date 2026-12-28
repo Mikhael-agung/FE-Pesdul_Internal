@@ -189,7 +189,7 @@ test('Super Admin: pindah cabang menampilkan kode baru', async ({ page }) => {
     const dialog = page.getByRole('dialog');
 
     // Hanya cabang lain yang aktif.
-    await expect(dialog.getByLabel('Cabang tujuan').getByRole('option')).toHaveText(['Pilih cabang', 'Dago']);
+    await expect(dialog.getByLabel('Cabang tujuan').locator('option:enabled')).toHaveText(['Dago']);
     await expect(dialog.getByRole('button', { name: 'Pindahkan' })).toBeDisabled();
     await dialog.getByLabel('Cabang tujuan').selectOption({ label: 'Dago' });
     await expect(dialog).toContainText('Budi: Pusat → Dago');

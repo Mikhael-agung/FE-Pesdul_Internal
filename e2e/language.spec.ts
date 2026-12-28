@@ -6,7 +6,6 @@ const CODE = 'PSD-261226-0007';
 const AT = '2026-12-26T08:05:00Z';
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const ENGLISH = { name: 'Switch to English' };
-const INDONESIAN = { name: 'Switch to Indonesian' };
 
 /** Kata yang hanya ada di teks aplikasi. Data tes di bawah sengaja tidak memakainya. */
 const INDONESIAN_WORDS = /\b(yang|dan|atau|untuk|dengan|dari|sudah|belum|sedang|tidak|bisa|kamu|semua|pesanan|dibayar|bayar|tambah|tambahkan|ubah|hapus|simpan|menyimpan|batal|batalkan|ganti|kembali|lagi|cari|pilih|pilihan|masuk|keluar|akun|karyawan|cabang|usaha|meja|nomor|antrean|menunggu|dipanggil|panggil|lewati|dapur|kasir|stok|habis|sisa|terjual|ditahan|harga|kategori|laporan|pendapatan|penjualan|unduh|rincian|sebelumnya|hari|jam|menit|mnt|detik|minggu|bulan|senin|selasa|rabu|kamis|jumat|sabtu|perangkat|cetak|struk|nonaktif|aktif|dijual|opsional|wajib|gratis|catatan|alasan|orang|uang|tunai|kartu|selesai|siap|diambil|dimasak|discan|direfund|kedaluwarsa|dibatalkan|memuat|gagal|perbarui|tutup|buka|dibuat|diubah|dihapus|sekarang|baru|jumlah|biasanya|kurang|lebih|sampai|slogan|tersimpan|minta|coba)\b/gi;

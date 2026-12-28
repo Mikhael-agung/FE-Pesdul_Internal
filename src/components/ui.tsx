@@ -112,6 +112,8 @@ const FOCUSABLE_SELECTORS =
     'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 
+/** Daftar pilihan sedang terbuka: Escape atau klik di luar hanya menutup daftarnya, bukan dialognya. */
+const isPickerOpen = () => CSS.supports('selector(select:open)') && document.querySelector('select:open') !== null;
 
 export function Modal({
     title,
@@ -130,6 +132,8 @@ export function Modal({
 
     const dialogRef = useRef<HTMLDivElement>(null);
     const onCloseRef = useRef(onClose);
+    // Dicatat saat ditekan, karena daftarnya sudah tertutup waktu klik sampai.
+    const hadPickerOpen = useRef(false);
     useEffect(() => {
         onCloseRef.current = onClose;
     });
@@ -153,7 +157,7 @@ export function Modal({
             // Dialog di atas dialog, misalnya pengaturan printer: hanya yang paling atas yang menanggapi.
             if (Array.from(document.querySelectorAll('[role="dialog"]')).at(-1) !== dialogRef.current) return;
             if (keyboardEvent.key === 'Escape') {
-                if (!persistent) onCloseRef.current();
+                if (!persistent && !isPickerOpen()) onCloseRef.current();
                 return;
             }
             if (keyboardEvent.key !== 'Tab') return;
@@ -184,7 +188,12 @@ export function Modal({
     return createPortal(
         <motion.div
             className="fixed inset-0 z-50 flex items-end justify-center bg-inverse-surface/60 p-0 sm:items-center sm:p-4"
-            onClick={persistent ? undefined : onClose}
+            onPointerDownCapture={() => {
+                hadPickerOpen.current = isPickerOpen();
+            }}
+            onClick={() => {
+                if (!persistent && !hadPickerOpen.current) onClose();
+            }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, pointerEvents: 'none' }}
