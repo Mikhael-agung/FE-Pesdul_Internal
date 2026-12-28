@@ -1,0 +1,60 @@
+/*
+ * Bayangan halaman depan dan simulasi. Cahaya datang dari atas.
+ * Blur dijaga di bawah 25px dan tanpa filter: blur besar dan drop-shadow membuat WebKit tanpa GPU telat beberapa detik menampilkan halaman.
+ */
+.lit-device {
+    box-shadow:
+        0 0 0 1.5px #6b7880,
+        inset 0 1px 0 rgb(255 255 255 / 0.25),
+        0 16px 24px -8px rgb(8 12 15 / 0.6);
+}
+.lit-photo {
+    box-shadow:
+        0 1px 2px rgb(26 33 38 / 0.16),
+        0 18px 24px -12px rgb(26 33 38 / 0.4);
+}
+.lit-paper .ticket {
+    box-shadow:
+        0 0 1px rgb(26 33 38 / 0.3),
+        0 18px 20px -8px rgb(26 33 38 / 0.38);
+}
+/* Lampu penghangat di atas meja saji. */
+.heat-lamp {
+    background-image: radial-gradient(ellipse 60% 55% at 50% 62%, rgb(198 70 0 / 0.38), transparent 72%);
+}
+.steel {
+    background-image: linear-gradient(#edf1f2, #d3dadd);
+}
+.rail {
+    background: linear-gradient(#56636b, #2c363c 35%, #171e22);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.7), 0 10px 14px -4px rgb(26 33 38 / 0.35);
+}
+/* Penjepit logam di atas tiket. */
+.ticket-clip::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: -20px;
+    left: calc(50% - 26px);
+    width: 52px;
+    height: 28px;
+    border-radius: 5px 5px 3px 3px;
+    background: linear-gradient(#f2f5f6, #9aa6ad 55%, #6d7a82);
+    box-shadow: 0 2px 4px rgb(26 33 38 / 0.45), inset 0 1px 0 #ffffff;
+}
+/* Tinggi layar di atas rel. Di laptop pendek mengecil supaya tiket dan keterangannya tetap muat. */
+.journey-screens {
+    --screens-height: clamp(7.5rem, calc(100svh - 33rem), 27rem);
+    height: var(--screens-height);
+}
+.journey-screens img {
+    width: auto;
+    height: auto;
+    max-height: var(--screens-height);
+}
+/* Alas foto layar di bagian intip; di layar sempit menyatu dengan latar putihnya. */
+@media (min-width: 64rem) {
+    .steel-stage {
+        background-image: linear-gradient(#edf1f2, #cfd7da);
+    }
+}

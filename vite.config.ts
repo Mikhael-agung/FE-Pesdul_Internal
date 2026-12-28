@@ -42,13 +42,16 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
-/** Simpan seluruh file app dan foto menu di perangkat (sw.js), supaya bisa dibuka saat server atau internet mati. API tidak disimpan. */
+/**
+ * Simpan seluruh file app dan foto menu di perangkat (sw.js), supaya bisa dibuka saat server atau internet mati. API tidak disimpan.
+ * Foto halaman depan (landing-*.webp) dilewati, karena karyawan tidak pernah membukanya.
+ */
 function offlineShell(): Plugin {
   return {
     name: 'offline-shell',
     apply: 'build',
     generateBundle(_options, bundle) {
-      const files = ['/index.html', ...[...Object.keys(bundle), ...readdirSync('public')].filter((file) => file !== 'index.html' && !/\.(map|woff|ttf)$/.test(file)).map((file) => `/${file}`)];
+      const files = ['/index.html', ...[...Object.keys(bundle), ...readdirSync('public')].filter((file) => file !== 'index.html' && !/\.(map|woff|ttf)$/.test(file) && !/^assets\/landing-.*\.webp$/.test(file)).map((file) => `/${file}`)];
       // Isi file public ikut dihitung: namanya tetap walau gambarnya diganti.
       const version = createHash('sha256').update(files.join()).update(readdirSync('public').map((file) => readFileSync(`public/${file}`, 'base64')).join()).digest('hex').slice(0, 12);
       this.emitFile({

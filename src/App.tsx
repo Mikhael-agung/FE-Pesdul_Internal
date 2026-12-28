@@ -34,6 +34,9 @@ import { Loading } from './components/ui';
 
 // Pemindai kamera cukup berat; dimuat hanya saat halaman scan dibuka.
 const Scan = lazy(() => import('./pages/Scan'));
+// Hanya untuk pengunjung yang belum login, jadi tidak membebani perangkat karyawan.
+const Landing = lazy(() => import('./pages/Landing'));
+const Simulation = lazy(() => import('./pages/Simulation'));
 
 /** Guard per role. Backend tetap penentu akhir (403 ROLE_FORBIDDEN). */
 function RequireRole({ roles }: { roles: StaffRole[] }) {
@@ -49,9 +52,16 @@ function UnlessDown() {
   return useIsDown() ? <Navigate to={OFFLINE_PATH} replace /> : <Outlet />;
 }
 
-function Home() {
+/** Alamat lama yang tersimpan di perangkat karyawan tetap menuju login, bukan halaman depan. */
+function UnknownAddress() {
   const { staff } = useStaff();
   return <Navigate to={staff ? homeFor(staff.role) : loginPath()} replace />;
+}
+
+function Home() {
+  const { staff } = useStaff();
+  if (staff) return <Navigate to={homeFor(staff.role)} replace />;
+  return <Suspense fallback={<Loading />}><Landing /></Suspense>;
 }
 
 export default function App() {
@@ -65,6 +75,7 @@ export default function App() {
       <Route path="/pin-baru" element={<NewPin />} />
       <Route path="/verifikasi-email" element={<VerifyEmail />} />
       <Route path="/" element={<Home />} />
+      <Route path="/simulasi" element={<Suspense fallback={<Loading />}><Simulation /></Suspense>} />
 
       <Route element={<RequireRole roles={['kasir']} />}>
         <Route element={<UnlessDown />}>
@@ -111,7 +122,7 @@ export default function App() {
         </Route>
       </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<UnknownAddress />} />
     </Routes>
   );
 }

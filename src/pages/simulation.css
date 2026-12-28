@@ -1,0 +1,148 @@
+/* Panggung mengukur dirinya sendiri, jadi perangkat selalu muat di HP maupun laptop pengunjung. */
+.device-stage {
+    container-type: size;
+    display: grid;
+    place-items: center;
+}
+
+/* Satu bingkai yang berubah bentuk. Ukuran di bawah adalah ukuran layarnya; border menjadi tepi perangkat. */
+.device {
+    /* Atur besar perangkat di sini: tinggi layar paling besar, dalam piksel. */
+    --device-max-height: 700px;
+    --screen-width: 280;
+    --screen-height: 520;
+    --bezel: 9px;
+    --stand: 0px;
+    --side-room: 0px;
+    --height: min(
+        var(--device-max-height),
+        100cqh - 2 * var(--bezel) - var(--stand) - 6px,
+        (100cqw - 2 * var(--bezel) - var(--side-room) - 6px) * var(--screen-height) / var(--screen-width)
+    );
+    position: relative;
+    box-sizing: content-box;
+    height: var(--height);
+    width: calc(var(--height) * var(--screen-width) / var(--screen-height));
+    margin-bottom: var(--stand);
+    border: var(--bezel) solid #0d1215;
+    border-radius: 38px;
+    box-shadow:
+        0 0 0 1.5px #6b7880,
+        inset 0 1px 0 rgb(255 255 255 / 0.25),
+        0 16px 24px -8px rgb(8 12 15 / 0.6);
+    transition-property: width, height, margin, border-width, border-radius;
+    transition-duration: 0.7s;
+    transition-timing-function: var(--ease-drawer);
+}
+.device[data-shape="tablet"] {
+    --screen-width: 520;
+    --screen-height: 390;
+    --bezel: 14px;
+    border-radius: 26px;
+}
+.device[data-shape="laptop"] {
+    --screen-width: 600;
+    --screen-height: 375;
+    --bezel: 10px;
+    --stand: 14px;
+    --side-room: 40px;
+    border-radius: 14px 14px 4px 4px;
+}
+
+.device-screen {
+    container-type: inline-size;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 28px;
+    background: var(--color-surface);
+    transition: border-radius 0.7s var(--ease-drawer);
+}
+.device[data-shape="tablet"] .device-screen {
+    border-radius: 12px;
+}
+.device[data-shape="laptop"] .device-screen {
+    border-radius: 4px;
+}
+
+/* Alas laptop, muncul setelah layarnya selesai melebar. */
+.device::after {
+    content: "";
+    position: absolute;
+    top: calc(100% + var(--bezel) + 2px);
+    left: calc(-20px - var(--bezel));
+    right: calc(-20px - var(--bezel));
+    height: 12px;
+    border-radius: 2px 2px 12px 12px;
+    background: #8e9aa1;
+    opacity: 0;
+    transform: scaleX(0.7);
+    transition: opacity 0.15s, transform 0.15s;
+}
+.device[data-shape="laptop"]::after {
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.25s 0.45s, transform 0.35s 0.45s var(--ease-out);
+}
+
+/*
+ * Isi layar ditulis dengan ukuran tetap (HP 280, tablet 520, laptop 600), lalu ikut membesar dan mengecil bersama
+ * perangkatnya. Caranya: satuan jarak, huruf, dan sudut Tailwind diganti dengan bagian dari lebar layar.
+ */
+.simulation {
+    --unit: calc(100cqw / var(--screen-units));
+    --spacing: calc(var(--unit) * 4);
+    --text-xs: calc(var(--unit) * 12.5);
+    --text-sm: calc(var(--unit) * 14);
+    --text-base: calc(var(--unit) * 16);
+    --text-2xl: calc(var(--unit) * 25);
+    --text-3xl: calc(var(--unit) * 30);
+    --text-5xl: calc(var(--unit) * 46);
+    --radius-sm: calc(var(--unit) * 4);
+    --radius-md: calc(var(--unit) * 6);
+    --radius-lg: calc(var(--unit) * 9);
+    --radius-xl: calc(var(--unit) * 14);
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-surface);
+    font-size: var(--text-sm);
+    outline: none;
+}
+.simulation[data-shape="phone"] {
+    --screen-units: 280;
+}
+.simulation[data-shape="tablet"] {
+    --screen-units: 520;
+}
+.simulation[data-shape="laptop"] {
+    --screen-units: 600;
+}
+
+/* Denyut di tombol berikutnya. */
+.simulation-next {
+    animation: simulation-pulse 1.8s ease-out infinite;
+}
+@keyframes simulation-pulse {
+    0% {
+        box-shadow: 0 0 0 0 rgb(198 70 0 / 0.55);
+    }
+    70%,
+    100% {
+        box-shadow: 0 0 0 calc(var(--unit) * 10) rgb(198 70 0 / 0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .simulation-next {
+        animation: none;
+        box-shadow: 0 0 0 2px var(--color-primary);
+    }
+    .device,
+    .device-screen,
+    .device::after,
+    .device[data-shape="laptop"]::after {
+        transition: none;
+    }
+}
